@@ -1388,7 +1388,7 @@ td.email {
 .program-admin .add-row { align-items: flex-end; }
 
 @media (min-width: 640px) {
-  .mentor-row { grid-template-columns: 1fr 1.4fr 110px auto; }
+  .mentor-row { grid-template-columns: 1fr 1.4fr auto; }
   .item-row { grid-template-columns: 1fr 1.4fr auto; }
 }
 

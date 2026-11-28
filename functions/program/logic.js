@@ -79,11 +79,9 @@ function normalizeMentors(mentors) {
     if (!name) fail(`Add a name for ${email}.`);
     if (seen.has(email)) fail(`${email} is listed twice.`);
     seen.add(email);
-    return { email, name, meet: text(mentor.meet, 300), slots: whole(mentor.slots, `Student slots for ${name}`, 1, 100) };
+    return { email, name, meet: text(mentor.meet, 300) };
   });
 }
-
-const mentorSlots = (tribe) => tribe.mentors.reduce((sum, m) => sum + m.slots, 0);
 
 const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 const lastDay = (startDate) => addDays(startDate, WEEKS * 7 - 1);
@@ -169,8 +167,6 @@ function signupBlockers(tribe) {
     if (!week.goal || !week.passCriteria) out.push(`Week ${i + 1} needs a goal and pass criteria.`);
   });
   if (tribe.seats < 1) out.push("Set at least 1 seat.");
-  const slots = mentorSlots(tribe);
-  if (tribe.seats > slots) out.push(`${tribe.seats} seats but only ${slots} mentor slots. Add mentors or lower seats.`);
   if (tribe.shortlistedAt) out.push("The shortlist is confirmed, so the tribe stays closed to new students.");
   return out;
 }
@@ -399,9 +395,6 @@ function shortlistBlockers(tribe, enrollments, today) {
     .filter((e) => e.status === "approved")
     .reduce((sum, e) => sum + [1, 2].filter((n) => e.goals?.[n]?.status === "pending").length, 0);
   if (waiting) out.push(`Week 1 or 2 goals still waiting for review: ${waiting}.`);
-  const earned = enrollments.filter(qualifies).length;
-  const slots = mentorSlots(tribe);
-  if (earned > slots) out.push(`${earned} students qualify but there are only ${slots} mentor slots. Add slots in Setup.`);
   return out;
 }
 
@@ -413,27 +406,22 @@ const isMentored = (e) => e.status === "approved" && e.track === "mentored";
 const mentorOf = (tribe, e) => (isMentored(e) && tribe.mentorEmails.includes(e.mentorEmail) ? e.mentorEmail : null);
 
 /**
- * Gives each mentored student without a mentor the one with the most free slots (ties: fewest students).
- * Never moves an existing assignment or fills past a mentor's slots.
+ * Gives each mentored student without a mentor the one with the fewest students, so they spread out.
+ * Never moves an existing assignment.
  */
 function autoAssign(tribe, enrollments) {
-  const free = new Map(tribe.mentors.map((m) => [m.email, m.slots]));
+  const load = new Map(tribe.mentors.map((m) => [m.email, 0]));
   const students = enrollments.filter(isMentored);
-  for (const e of students) {
-    const email = mentorOf(tribe, e);
-    if (email) free.set(email, free.get(email) - 1);
-  }
-  const assignments = [];
-  for (const e of students.filter((s) => !mentorOf(tribe, s))) {
-    const load = (m) => m.slots - free.get(m.email);
-    const [best] = [...tribe.mentors].sort((a, b) => free.get(b.email) - free.get(a.email) || load(a) - load(b));
-    if (!best || free.get(best.email) <= 0) break;
-    const { email } = best;
-    const slots = free.get(email);
-    free.set(email, slots - 1);
-    assignments.push({ uid: e.uid, mentorEmail: email });
-  }
-  return assignments;
+  const take = (email) => load.set(email, load.get(email) + 1);
+  for (const e of students) if (mentorOf(tribe, e)) take(e.mentorEmail);
+  if (!load.size) return [];
+  return students
+    .filter((e) => !mentorOf(tribe, e))
+    .map((e) => {
+      const [email] = [...load].sort((a, b) => a[1] - b[1])[0];
+      take(email);
+      return { uid: e.uid, mentorEmail: email };
+    });
 }
 
 // ——— Completion and recognition ———
@@ -491,7 +479,6 @@ module.exports = {
   autoAssign,
   review,
   qualifies,
-  mentorSlots,
   shortlistBlockers,
   ROLE_IDS,
   MAX_FILE_BYTES,

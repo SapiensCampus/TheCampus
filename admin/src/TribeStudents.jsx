@@ -215,24 +215,22 @@ function Group({ title, rows, empty, action }) {
   )
 }
 
-/** How many students each mentor has, with automatic filling of the free slots. */
+/** How many students each mentor has, with automatic assignment of the rest. */
 function Mentors({ mentors, students, busy, onAuto }) {
   const load = (email) => students.filter((r) => r.mentorEmail === email).length
   const unassigned = students.filter((r) => !r.mentorEmail).length
-  const free = mentors.reduce((sum, m) => sum + Math.max(0, m.slots - load(m.email)), 0)
   return (
     <div className="callout">
       <strong>{unassigned ? `${unassigned} without a mentor.` : 'Everyone has a mentor.'}</strong>
       <span>
-        {mentors.map((m) => `${m.name} ${load(m.email)}/${m.slots}${load(m.email) > m.slots ? ' (over)' : ''}`).join(', ') ||
+        {mentors.map((m) => `${m.name} ${load(m.email)}`).join(', ') ||
           'Add mentors in Setup.'}
       </span>
       {unassigned > 0 && (
         <div>
-          <button type="button" className="btn sm dark" disabled={busy || !free} onClick={onAuto}>
+          <button type="button" className="btn sm dark" disabled={busy || !mentors.length} onClick={onAuto}>
             Assign automatically
           </button>
-          {!free && <p className="muted">No free slots. Pick a mentor by hand, or add slots in Setup.</p>}
         </div>
       )}
     </div>
@@ -272,7 +270,7 @@ export function Shortlist({ tribe, unsaved, onTribe }) {
           <p role="status">
             <strong>
               {confirmed
-                ? `Confirmed on ${showDate(confirmed)}. ${mentored.length} of ${data.slots} mentor slots used.`
+                ? `Confirmed on ${showDate(confirmed)}. ${mentored.length} in the mentor weeks.`
                 : 'Students with week 1 and week 2 approved get the mentor weeks.'}
             </strong>
           </p>
@@ -306,7 +304,7 @@ export function Shortlist({ tribe, unsaved, onTribe }) {
                 <button
                   type="button"
                   className="btn sm"
-                  disabled={busy || mentored.length >= data.slots}
+                  disabled={busy}
                   aria-label={`Add ${nameOf(r)} to mentor weeks`}
                   onClick={() => window.confirm(`Give ${nameOf(r)} the mentor weeks?`) && change(() => addToShortlist(tribe.id, r.uid))}
                 >
@@ -315,9 +313,6 @@ export function Shortlist({ tribe, unsaved, onTribe }) {
               ))
             }
           />
-          {confirmed && rest.length > 0 && mentored.length >= data.slots && (
-            <p className="muted">All mentor slots are used. Add slots in Setup to add more students.</p>
-          )}
           {!confirmed && (
             <>
               {data.blockers.length > 0 && (

@@ -12,7 +12,7 @@ const ready = (patch = {}) => ({
   roleId: "builders",
   startDate: "2027-01-04",
   seats: 5,
-  mentors: [{ email: "Asha@Example.com", name: "Asha", slots: 5 }],
+  mentors: [{ email: "Asha@Example.com", name: "Asha" }],
   weeks: [week, week, week, week],
   ...patch,
 });
@@ -30,8 +30,8 @@ test("bad input is refused", () => {
     [{ startDate: "2027-02-30" }, /start date/i],
     [{ week2Deadline: "2027-01-19" }, /deadline/i],
     [{ seats: 1.5 }, /Seats/],
-    [{ mentors: [{ email: "x", name: "X", slots: 1 }] }, /email/i],
-    [{ mentors: [{ email: "a@b.co", name: "A", slots: 1 }, { email: "A@b.co", name: "A", slots: 1 }] }, /twice/],
+    [{ mentors: [{ email: "x", name: "X" }] }, /email/i],
+    [{ mentors: [{ email: "a@b.co", name: "A" }, { email: "A@b.co", name: "A" }] }, /twice/],
     [{ weeks: [{ items: [{ title: "x", url: "javascript:alert(1)" }] }] }, /https/],
   ];
   for (const [patch, message] of bad) assert.throws(() => normalizeTribe(ready(patch)), message);
@@ -45,10 +45,12 @@ test("counters come from the stored tribe and seats cannot drop below approvals"
   assert.throws(() => normalizeTribe(ready({ seats: 2 }), existing), /already approved/);
 });
 
-test("opening a tribe needs full weeks and enough mentor slots", () => {
+test("opening a tribe needs full weeks and a seat", () => {
   assert.deepStrictEqual(signupBlockers(normalizeTribe(ready())), []);
-  const blocked = signupBlockers(normalizeTribe(ready({ seats: 6, weeks: [week] })));
+  const blocked = signupBlockers(normalizeTribe(ready({ seats: 0, weeks: [week] })));
   assert.strictEqual(blocked.length, 4);
+  // Seats and mentors are independent: a tribe can open with no mentor listed yet.
+  assert.deepStrictEqual(signupBlockers(normalizeTribe(ready({ seats: 40, mentors: [] }))), []);
 });
 
 test("programs hold one tribe per role, share dates and adopt older tribes", async (t) => {

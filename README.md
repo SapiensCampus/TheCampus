@@ -37,7 +37,7 @@ Student web includes **Firebase Analytics** + **Performance Monitoring**. Key fu
 | `publicProfiles/{uid}` | XP, weekly XP, streak, daily quest progress and the league opt-in. Only opted-in students appear in league or search, with name, college, role, XP and streak. Cloud Functions only. |
 | `follows/{from}_{to}` | One-way follow between students. Cloud Functions only. |
 | `programs/{id}` | A 4-week mentorship program: title, start and end date. Cloud Functions only. |
-| `tribes/{id}` | One role's batch inside a program: the program's title and dates (copied here), seats, an open-to-students flag (`signupOpen`), mentors with student slots, weekly goal, pass criteria and learning items. Cloud Functions only. |
+| `tribes/{id}` | One role's batch inside a program: the program's title and dates (copied here), seats, an open-to-students flag (`signupOpen`), mentors, weekly goal, pass criteria and learning items. Cloud Functions only. |
 | `enrollments/{tribeId_uid}` | One student's application to a program and place in a tribe (a tribe added later takes the id `programId_roleId`, so waiting applications join it): path, reason, status and the proof sent for each weekly goal. Cloud Functions only. |
 
 Roadmap counts use the existing Cloud Firestore Native `(default)` database in `asia-south1` through the Admin SDK. The web client cannot read or write these documents. Notes are not included in admin or public responses.
@@ -112,12 +112,12 @@ firebase deploy --only firestore,functions,hosting
 - `POST /api/admin/departments`, `PUT /api/admin/departments/:id`
 - `GET|PUT /api/admin/campus`
 - `GET|POST /api/admin/programs`, `PUT /api/admin/programs/:id` — new dates or title apply to the program's tribes
-- `POST /api/admin/programs/:id/tribes` (one per role; `adopt` moves in a tribe made before programs), `PUT /api/admin/tribes/:id` — a tribe opens to students only with 4 complete weeks and seats within mentor slots
+- `POST /api/admin/programs/:id/tribes` (one per role; `adopt` moves in a tribe made before programs), `PUT /api/admin/tribes/:id` — a tribe opens to students only with 4 complete weeks and at least 1 seat
 - `GET /api/admin/tribes/:id/applications`, `POST /api/admin/tribes/:id/applications/:uid` (`approved` or `declined`)
 - `POST /api/admin/tribes/:id/applications/:uid/goals/:week` (`approved` or `changes` with a comment, plus the `revision` reviewed) and `GET .../file` — review a goal, download its file
 - `GET /api/admin/programs/:id/applications` — everyone who applied to the program; approving works before the role has a tribe
-- `POST /api/admin/tribes/:id/shortlist` — after the week 2 deadline and with no week 1–2 goals waiting: gives qualifiers the mentor weeks, closes the tribe to new students, declines waiting applications. `POST .../shortlist/:uid` adds one student later while a mentor slot is free
-- `POST /api/admin/tribes/:id/assign` (fill unassigned students from free mentor slots), `POST /api/admin/tribes/:id/applications/:uid/mentor` (set or clear one; may exceed slots)
+- `POST /api/admin/tribes/:id/shortlist` — after the week 2 deadline and with no week 1–2 goals waiting: gives qualifiers the mentor weeks, closes the tribe to new students, declines waiting applications. `POST .../shortlist/:uid` adds one student later
+- `POST /api/admin/tribes/:id/assign` (spread unassigned students evenly across mentors), `POST /api/admin/tribes/:id/applications/:uid/mentor` (set or clear one)
 - `POST /api/admin/tribes/:id/applications/:uid/recognition` — `certificate` (`issue`, `revoke`, `restore`), `goodiesSent`, `admitted`. CSV export and WhatsApp-ready messages are built in the admin page.
 - `GET /api/admin/users` — paginated directory with scores and join dates
 - `GET /api/admin/users/:uid` — full student profile

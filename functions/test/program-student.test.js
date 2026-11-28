@@ -13,7 +13,7 @@ const body = (patch = {}) => ({
   startDate: "2027-01-04",
   seats: 1,
   signupOpen: true,
-  mentors: [{ email: "asha@example.com", name: "Asha", slots: 1 }],
+  mentors: [{ email: "asha@example.com", name: "Asha" }],
   weeks: [week, week, week, week],
   ...patch,
 });
@@ -185,7 +185,7 @@ test("a review matches the version seen, needs a comment to send back, and locks
   assert.throws(() => act({ ...sent(), status: "declined" }), /Nothing was sent/);
 });
 
-test("shortlist waits for the deadline, reviews and mentor slots", () => {
+test("shortlist waits for the deadline and reviews", () => {
   const both = approved({ goals: { 1: { status: "approved" }, 2: { status: "approved" } } });
   assert.strictEqual(logic.qualifies(both), true);
   assert.strictEqual(logic.qualifies(approved({ goals: { 1: { status: "approved" } } })), false);
@@ -193,7 +193,7 @@ test("shortlist waits for the deadline, reviews and mentor slots", () => {
   assert.match(why([both], "2027-01-15"), /open until/);
   assert.strictEqual(why([both], "2027-01-16"), "");
   assert.match(why([approved({ goals: { 2: { status: "pending" } } })], "2027-01-16"), /review: 1/);
-  assert.match(why([both, both], "2027-01-16"), /only 1 mentor slots/);
+  assert.strictEqual(why([both, both], "2027-01-16"), "");
   assert.match(logic.shortlistBlockers(tribe({ shortlistedAt: "2027-01-16" }), [], "2027-01-17")[0], /already/);
 });
 
@@ -236,7 +236,7 @@ test("review goals, download a file, confirm the shortlist and add a late studen
     return { status: res.status, ...(await res.json().catch(() => ({}))) };
   };
 
-  const setup = body({ seats: 3, mentors: [{ email: "asha@example.com", name: "Asha", slots: 3 }] });
+  const setup = body({ seats: 3, mentors: [{ email: "asha@example.com", name: "Asha" }] });
   const { tribe: made } = await addTribe(call, setup);
   const base = `/admin/tribes/${made.id}`;
   for (const uid of ["ana", "ben", "cara", "dev"]) {
@@ -285,12 +285,8 @@ test("review goals, download a file, confirm the shortlist and add a late studen
   assert.match((await call(`${base}/applications/dev`, { json: { decision: "approved" } })).error, /no new students/);
   assert.match((await call(base, { method: "PUT", json: setup })).error, /stays closed/);
 
-  // Late work: approve what was sent back, then add the student while a slot is free.
+  // Late work: approve what was sent back, then add the student.
   await judge("ben", 2);
-  const full = { ...setup, signupOpen: false, mentors: [{ email: "asha@example.com", name: "Asha", slots: 1 }] };
-  await call(base, { method: "PUT", json: { ...full, seats: 3 } });
-  assert.match((await call(`${base}/shortlist/ben`, { method: "POST" })).error, /No mentor slot/);
-  await call(base, { method: "PUT", json: { ...setup, signupOpen: false } });
   const added = await call(`${base}/shortlist/ben`, { method: "POST" });
   assert.strictEqual(added.applications.find((a) => a.uid === "ben").track, "mentored");
 
@@ -300,11 +296,8 @@ test("review goals, download a file, confirm the shortlist and add a late studen
   assert.strictEqual(after.applications.find((a) => a.uid === "ben").track, null);
 });
 
-test("auto-assign fills the freest mentor without moving anyone or overfilling", () => {
-  const t = tribe({
-    mentors: [{ email: "a@x.co", slots: 2 }, { email: "b@x.co", slots: 1 }],
-    mentorEmails: ["a@x.co", "b@x.co"],
-  });
+test("auto-assign spreads students across mentors without moving anyone", () => {
+  const t = tribe({ mentors: [{ email: "a@x.co" }, { email: "b@x.co" }], mentorEmails: ["a@x.co", "b@x.co"] });
   const student = (uid, patch) => ({ uid, status: "approved", track: "mentored", ...patch });
   const rows = [
     student("kept", { mentorEmail: "a@x.co" }),
@@ -313,13 +306,12 @@ test("auto-assign fills the freest mentor without moving anyone or overfilling",
     student("extra"),
     student("self", { track: "selfpaced" }),
   ];
-  const result = logic.autoAssign(t, rows);
-  assert.deepStrictEqual(result.map((r) => r.uid), ["orphan", "new"]);
-  assert.deepStrictEqual(result.map((r) => r.mentorEmail).sort(), ["a@x.co", "b@x.co"]);
+  assert.deepStrictEqual(logic.autoAssign(t, rows), [
+    { uid: "orphan", mentorEmail: "b@x.co" },
+    { uid: "new", mentorEmail: "a@x.co" },
+    { uid: "extra", mentorEmail: "b@x.co" },
+  ]);
   assert.deepStrictEqual(logic.autoAssign(tribe({ mentors: [], mentorEmails: [] }), rows), []);
-  // On a tie in free slots the mentor with fewer students goes first, so students spread out.
-  const two = tribe({ mentors: [{ email: "a@x.co", slots: 2 }, { email: "b@x.co", slots: 1 }], mentorEmails: t.mentorEmails });
-  assert.deepStrictEqual(logic.autoAssign(two, [student("p"), student("q")]).map((r) => r.mentorEmail), ["a@x.co", "b@x.co"]);
 });
 
 test("mentors see and review only their own students", async (t) => {
@@ -357,8 +349,8 @@ test("mentors see and review only their own students", async (t) => {
   };
 
   const mentors = [
-    { email: "asha@example.com", name: "Asha", slots: 1, meet: "Saturdays 6 pm" },
-    { email: "ravi@example.com", name: "Ravi", slots: 1 },
+    { email: "asha@example.com", name: "Asha", meet: "Saturdays 6 pm" },
+    { email: "ravi@example.com", name: "Ravi" },
   ];
   const setup = body({ seats: 2, mentors });
   const { tribe: made } = await addTribe(call, setup);
@@ -410,7 +402,7 @@ test("mentors see and review only their own students", async (t) => {
   assert.strictEqual((await file("asha")).status, 200);
   assert.strictEqual((await file("ravi")).status, 404);
 
-  // A mentor who leaves loses access at once; the student can be moved past another mentor's slots.
+  // A mentor who leaves loses access at once; the student can be moved to another mentor.
   await call(base, { method: "PUT", json: { ...setup, signupOpen: false, mentors: [mentors[1]], seats: 2 } });
   assert.deepStrictEqual((await call("/me/mentor", { uid: "asha" })).tribes, []);
   assert.strictEqual((await file("asha")).status, 404);
@@ -467,7 +459,7 @@ test("certificate, public verify, goodies and a gated campus link", async (t) =>
     });
     return { status: res.status, ...(await res.json().catch(() => ({}))) };
   };
-  const mentors = [{ email: "asha@example.com", name: "Asha", slots: 2 }];
+  const mentors = [{ email: "asha@example.com", name: "Asha" }];
   const { tribe: made } = await addTribe(call, body({ seats: 2, mentors }));
   const base = `/admin/tribes/${made.id}`;
   for (const uid of ["ana", "ben"]) {

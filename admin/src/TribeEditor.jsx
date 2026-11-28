@@ -6,7 +6,6 @@ import Finish from './TribeFinish'
 import { STUDENT_APP } from './exports'
 
 function Setup({ tribe, patch }) {
-  const slots = tribe.mentors.reduce((sum, m) => sum + (Number(m.slots) || 0), 0)
   const patchMentor = (i, change) =>
     patch({ mentors: tribe.mentors.map((m, n) => (n === i ? { ...m, ...change } : m)) })
 
@@ -25,10 +24,6 @@ function Setup({ tribe, patch }) {
 
       <h3>Mentors</h3>
       <p className="muted">Mentors sign in with this Google email at {STUDENT_APP}/#/mentor.</p>
-      <p className={Number(tribe.seats) > slots ? 'flash err' : 'muted'} role="status">
-        {slots} mentor slots for {Number(tribe.seats) || 0} seats.
-        {Number(tribe.seats) > slots ? ' Add slots or lower seats before opening it to students.' : ''}
-      </p>
       {tribe.mentors.map((m, i) => (
         <div className="mentor-row" key={i}>
           <label className="field">
@@ -38,10 +33,6 @@ function Setup({ tribe, patch }) {
           <label className="field">
             <span>Google email</span>
             <input type="email" value={m.email} onChange={(e) => patchMentor(i, { email: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>Students</span>
-            <input type="number" min={1} max={100} value={m.slots} onChange={(e) => patchMentor(i, { slots: e.target.value })} />
           </label>
           <button type="button" className="btn sm" aria-label={`Remove ${m.name || 'mentor'}`} onClick={() => patch({ mentors: tribe.mentors.filter((_, n) => n !== i) })}>
             Remove
@@ -53,7 +44,7 @@ function Setup({ tribe, patch }) {
         </div>
       ))}
       <div>
-        <button type="button" className="btn sm" onClick={() => patch({ mentors: [...tribe.mentors, { name: '', email: '', meet: '', slots: 5 }] })}>
+        <button type="button" className="btn sm" onClick={() => patch({ mentors: [...tribe.mentors, { name: '', email: '', meet: '' }] })}>
           Add mentor
         </button>
       </div>

@@ -205,7 +205,6 @@ function createProgramRouter({
       ok: true,
       today: day,
       tribe: view(tribeId, tribe),
-      slots: logic.mentorSlots(tribe),
       blockers: logic.shortlistBlockers(tribe, rows, day),
       applications: rows.map((row) => ({
         ...row,
@@ -332,7 +331,7 @@ function createProgramRouter({
     res.json(await roster(tribeId));
   }));
 
-  /** Add one student after the shortlist, for late work, while a mentor slot is free. */
+  /** Add one student after the shortlist, for late work. */
   router.post("/admin/tribes/:id/shortlist/:uid", requireAdmin, handle(async (req, res) => {
     const tribeId = String(req.params.id);
     const uid = String(req.params.uid);
@@ -342,9 +341,6 @@ function createProgramRouter({
       const row = rows.find((r) => r.uid === uid && r.status === "approved");
       if (!row) throw new ProgramError(404, "Student not found.");
       if (row.track === "mentored") return;
-      if (rows.filter((r) => r.track === "mentored").length >= logic.mentorSlots(tribe)) {
-        throw new ProgramError(400, "No mentor slot is free. Add slots in Setup.");
-      }
       if (await busyElsewhere(tx, uid, tribeId)) throw new ProgramError(400, "This student is already active in another tribe.");
       patchRow(tx, row, { track: "mentored" });
     });
@@ -353,7 +349,7 @@ function createProgramRouter({
 
   // ——— Admin: mentor assignment ———
 
-  /** Fill every unassigned mentored student from the free slots. */
+  /** Give every unassigned mentored student a mentor. */
   router.post("/admin/tribes/:id/assign", requireAdmin, handle(async (req, res) => {
     const tribeId = String(req.params.id);
     await db.runTransaction(async (tx) => {
@@ -366,7 +362,7 @@ function createProgramRouter({
     res.json(await roster(tribeId));
   }));
 
-  /** Set or clear one student's mentor. The admin may go past a mentor's slots, e.g. when one drops out. */
+  /** Set or clear one student's mentor. */
   router.post("/admin/tribes/:id/applications/:uid/mentor", requireAdmin, handle(async (req, res) => {
     const tribeId = String(req.params.id);
     const mentorEmail = String(req.body?.mentorEmail || "").trim().toLowerCase() || null;
