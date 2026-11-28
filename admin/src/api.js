@@ -99,6 +99,14 @@ export const getUser = (uid) => request(`/api/admin/users/${encodeURIComponent(u
 export const getUserRoadmap = (uid) =>
   request(`/api/admin/users/${encodeURIComponent(uid)}/roadmap`)
 
+export const listTribes = () => request('/api/admin/tribes')
+export const saveTribe = (id, body) =>
+  request(id ? `/api/admin/tribes/${encodeURIComponent(id)}` : '/api/admin/tribes', {
+    method: id ? 'PUT' : 'POST',
+    body: JSON.stringify(body),
+  })
+export const getRoleTrail = (roleId) => request(`/api/roadmaps/${encodeURIComponent(roleId)}`)
+
 export const getRoadmapCatalog = () => request('/api/admin/roadmaps')
 export const getRoadmapEditor = (roleId) =>
   request(`/api/admin/roadmaps/editor/${encodeURIComponent(roleId)}`)

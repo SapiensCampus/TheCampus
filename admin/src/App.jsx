@@ -22,6 +22,7 @@ import {
   updateQuestion,
 } from './api'
 import RoadmapAdmin from './RoadmapAdmin'
+import ProgramAdmin from './ProgramAdmin'
 import UsersAdmin from './UsersAdmin'
 import './App.css'
 
@@ -549,6 +550,12 @@ export default function App() {
       desc: 'Build each role trail, then see who is on which step. Student notes stay private.',
       sticker: 'Versioned ✳',
     },
+    tribes: {
+      mono: 'Mentorship',
+      title: 'Tribes',
+      desc: 'Set up each role’s 4-week tribe: dates, seats, weekly goals and mentors.',
+      sticker: '4 weeks ✳',
+    },
   }[tab] || {
     mono: 'Admin',
     title: 'Admin',
@@ -960,6 +967,13 @@ export default function App() {
             active={tab === 'roadmaps'}
             onClick={switchTab}
           />
+          <NavItem
+            id="tribes"
+            label="Tribes"
+            code="07"
+            active={tab === 'tribes'}
+            onClick={switchTab}
+          />
           <button
             type="button"
             className="btn sm block mobile-signout"
@@ -1013,6 +1027,13 @@ export default function App() {
               label="Roadmaps"
               code="06"
               active={tab === 'roadmaps'}
+              onClick={switchTab}
+            />
+            <NavItem
+              id="tribes"
+              label="Tribes"
+              code="07"
+              active={tab === 'tribes'}
               onClick={switchTab}
             />
           </nav>
@@ -1599,6 +1620,8 @@ export default function App() {
           )}
 
           {tab === 'roadmaps' && <RoadmapAdmin />}
+
+          {tab === 'tribes' && <ProgramAdmin />}
 
           {tab === 'campus' && (
             <Window title="WhatsApp campus group">

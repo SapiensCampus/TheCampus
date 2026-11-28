@@ -1472,6 +1472,8 @@ try {
   console.error("roadmap routes unavailable", err && err.message ? err.message : "invalid seed");
 }
 
+router.use(require("./program/routes").createProgramRouter({ db, requireAdmin }));
+
 app.use("/api", router);
 app.use(router);
 
