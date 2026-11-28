@@ -55,7 +55,7 @@ test("admin saves, lists and opens one tribe per role", async (t) => {
   const app = express();
   app.use(express.json());
   const requireAdmin = (req, res, next) => (req.headers.authorization ? next() : res.status(401).end());
-  app.use(createProgramRouter({ db: fakeDb(), requireAdmin }));
+  app.use(createProgramRouter({ db: fakeDb(), requireAdmin, requireStudent: requireAdmin }));
   const server = app.listen(0);
   t.after(() => server.close());
   const call = async (method, path, body, auth = true) => {

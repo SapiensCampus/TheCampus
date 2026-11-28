@@ -1359,6 +1359,8 @@ td.email {
 }
 
 .tribe-card .row { grid-column: 1 / -1; }
+.tribe-card p { overflow-wrap: anywhere; }
+.tribe-card .why { margin: 6px 0; white-space: pre-line; }
 
 .mentor-row,
 .item-row {

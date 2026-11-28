@@ -1456,23 +1456,48 @@ router.get("/admin/users/:uid", requireAdmin, async (req, res) => {
   }
 });
 
+let roadmaps = null;
 try {
   const { createProductionRouter } = require("./roadmap/routes");
-  router.use(
-    createProductionRouter({
-      db,
-      users: USERS,
-      admins: ADMINS,
-      bootstrapEmails: BOOTSTRAP_ADMIN_EMAILS,
-      requireStudent,
-      requireAdmin,
-    })
-  );
+  const roadmapRouter = createProductionRouter({
+    db,
+    users: USERS,
+    admins: ADMINS,
+    bootstrapEmails: BOOTSTRAP_ADMIN_EMAILS,
+    requireStudent,
+    requireAdmin,
+  });
+  roadmaps = roadmapRouter.service;
+  router.use(roadmapRouter);
 } catch (err) {
   console.error("roadmap routes unavailable", err && err.message ? err.message : "invalid seed");
 }
 
-router.use(require("./program/routes").createProgramRouter({ db, requireAdmin }));
+router.use(
+  require("./program/routes").createProgramRouter({
+    db,
+    requireAdmin,
+    requireStudent,
+    async getLearner(uid) {
+      const data = (await USERS.doc(uid).get()).data() || {};
+      return {
+        roleId: data.selectedRole?.id || "",
+        displayName: data.displayName || "",
+        collegeId: data.collegeId || "",
+      };
+    },
+    // A student's "path" is one of the careers on their role's published roadmap.
+    async getCareers(roleId) {
+      if (!roadmaps || !roleId) return [];
+      await roadmaps.hydrate();
+      return roadmaps.publicRole(roleId, null).role.careers || [];
+    },
+    getBucket: () =>
+      require("firebase-admin/storage")
+        .getStorage()
+        .bucket(process.env.STORAGE_BUCKET || "sapienscampus-97b6a.firebasestorage.app"),
+  })
+);
 
 app.use("/api", router);
 app.use(router);

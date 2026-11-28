@@ -105,6 +105,13 @@ export const saveTribe = (id, body) =>
     method: id ? 'PUT' : 'POST',
     body: JSON.stringify(body),
   })
+export const listApplications = (tribeId) =>
+  request(`/api/admin/tribes/${encodeURIComponent(tribeId)}/applications`)
+export const decideApplication = (tribeId, uid, decision) =>
+  request(`/api/admin/tribes/${encodeURIComponent(tribeId)}/applications/${encodeURIComponent(uid)}`, {
+    method: 'POST',
+    body: JSON.stringify({ decision }),
+  })
 export const getRoleTrail = (roleId) => request(`/api/roadmaps/${encodeURIComponent(roleId)}`)
 
 export const getRoadmapCatalog = () => request('/api/admin/roadmaps')

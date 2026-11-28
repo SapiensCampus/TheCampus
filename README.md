@@ -37,6 +37,7 @@ Student web includes **Firebase Analytics** + **Performance Monitoring**. Key fu
 | `publicProfiles/{uid}` | XP, weekly XP, streak, daily quest progress and the league opt-in. Only opted-in students appear in league or search, with name, college, role, XP and streak. Cloud Functions only. |
 | `follows/{from}_{to}` | One-way follow between students. Cloud Functions only. |
 | `tribes/{id}` | 4-week mentorship batch for one role: dates, seats, signup flag, mentors with student slots, weekly goal, pass criteria and learning items. Cloud Functions only. |
+| `enrollments/{tribeId_uid}` | One student's application and place in a tribe: path, reason, status and the proof sent for each weekly goal. Cloud Functions only. |
 
 Roadmap counts use the existing Cloud Firestore Native `(default)` database in `asia-south1` through the Admin SDK. The web client cannot read or write these documents. Notes are not included in admin or public responses.
 
@@ -91,6 +92,7 @@ firebase deploy --only firestore,functions,hosting
 - `GET /api/me/social`, `POST /api/me/social/visibility|chest` — XP, streak, daily quests and the league opt-in (+10 XP a lesson, +20 for the quiz, IST days)
 - `GET /api/league?scope=college|campus|friends`, `GET /api/classmates?q=`, `POST /api/follow|unfollow`, `GET /api/users/:uid/public` — weekly league and friends
 - `GET /api/admin/roadmaps`, `POST /api/admin/roadmaps/reconcile` — catalog check and count repair, never student notes  
+- `GET /api/me/program`, `POST /api/me/program/apply`, `POST /api/me/program/:tribeId/goals/:week` (link) and `.../file` (PDF or image, 10 MB) — mentorship program. Once any tribe has opened signup, the student app shows My Program instead of the lesson path, quests and league. Files need Cloud Storage enabled; they are stored under `submissions/{uid}/`.
 - `POST /api/waitlist` — legacy `{ email, consent, company?, answers?, scores? }`  
 
 ## Admin API (Bearer Firebase ID token)
@@ -104,6 +106,7 @@ firebase deploy --only firestore,functions,hosting
 - `POST /api/admin/departments`, `PUT /api/admin/departments/:id`
 - `GET|PUT /api/admin/campus`
 - `GET|POST /api/admin/tribes`, `PUT /api/admin/tribes/:id` — signup opens only with 4 complete weeks, seats within mentor slots, and one open tribe per role
+- `GET /api/admin/tribes/:id/applications`, `POST /api/admin/tribes/:id/applications/:uid` (`approved` or `declined`)
 - `GET /api/admin/users` — paginated directory with scores and join dates
 - `GET /api/admin/users/:uid` — full student profile
 - `GET /api/admin/users/:uid/roadmap` — trail progress only (notes stay private)

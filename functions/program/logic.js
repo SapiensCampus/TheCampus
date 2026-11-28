@@ -123,6 +123,8 @@ function normalizeTribe(input = {}, existing = null) {
     mentorEmails: mentors.map((m) => m.email),
     weeks,
     shortlistedAt: existing?.shortlistedAt || null,
+    // The first signup opening switches students from the old journey to the program.
+    openedAt: existing?.openedAt || (input.signupOpen === true ? todayIST() : null),
   };
 }
 
@@ -139,4 +141,158 @@ function signupBlockers(tribe, others = []) {
   return out;
 }
 
-module.exports = { ProgramError, ROLE_IDS, addDays, normalizeTribe, signupBlockers };
+// ——— Student side ———
+
+/** Today in India, as "YYYY-MM-DD". */
+function todayIST(ms = Date.now()) {
+  return new Date(ms + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** 0 before the start date, then 1 to 4. Stays 4 after the last week. */
+function currentWeek(tribe, today) {
+  const day = Math.round((Date.parse(today) - Date.parse(tribe.startDate)) / 86400000) + 1;
+  return day < 1 ? 0 : Math.min(WEEKS, Math.ceil(day / 7));
+}
+
+const isOver = (tribe, today) => today > addDays(tribe.startDate, WEEKS * 7 - 1);
+
+/** A student holds one active application or place at a time. */
+function isActive(enrollment, tribe, today) {
+  if (enrollment.status === "applied") return !isOver(tribe, today);
+  if (enrollment.status !== "approved" || enrollment.track === "selfpaced") return false;
+  if (enrollment.track === "mentored") return !enrollment.completedAt;
+  return !isOver(tribe, today);
+}
+
+/** Which tribe the student's home screen is about. `tribes` carry their ids. */
+function studentState({ roleId, tribes, enrollments, today }) {
+  const mine = enrollments
+    .map((enrollment) => ({ enrollment, tribe: tribes.find((t) => t.id === enrollment.tribeId) }))
+    .filter((m) => m.tribe)
+    .sort((a, b) => b.tribe.startDate.localeCompare(a.tribe.startDate));
+  const open = tribes.find((t) => t.roleId === roleId && t.signupOpen && !mine.some((m) => m.tribe.id === t.id)) || null;
+  const as = (state, m) => ({ state, tribe: m.tribe, enrollment: m.enrollment, next: null });
+
+  const active = mine.find((m) => isActive(m.enrollment, m.tribe, today));
+  if (active) return as(active.enrollment.status === "applied" ? "applied" : "enrolled", active);
+  const past = mine.find((m) => m.enrollment.status === "approved");
+  if (past) return { ...as("enrolled", past), next: open };
+  if (open) return { state: "open", tribe: open, enrollment: null, next: null };
+  const declined = mine.find((m) => m.enrollment.status === "declined" && m.tribe.roleId === roleId && !isOver(m.tribe, today));
+  if (declined) return as("declined", declined);
+  return { state: "none", tribe: null, enrollment: null, next: null };
+}
+
+/** Weeks 1 and 2 close at the week 2 deadline. Weeks 3 and 4 are for mentored students. */
+function canSubmit(tribe, enrollment, n, today) {
+  if (enrollment.status !== "approved" || enrollment.goals?.[n]?.status === "approved") return false;
+  if (currentWeek(tribe, today) < n) return false;
+  if (n <= 2) return today <= tribe.week2Deadline;
+  return Boolean(tribe.shortlistedAt) && enrollment.track === "mentored";
+}
+
+/** What an approved student may see. Locked weeks carry the goal title only. */
+function programView(tribe, enrollment, today) {
+  const week = currentWeek(tribe, today);
+  let phase = "foundation";
+  if (week === 0) phase = "upcoming";
+  // The track stays hidden until the admin confirms the shortlist.
+  else if (tribe.shortlistedAt) phase = enrollment.track === "mentored" ? "mentor" : "selfpaced";
+  else if (today > tribe.week2Deadline) phase = "reviewing";
+
+  const open = { upcoming: 1, selfpaced: WEEKS, mentor: Math.max(2, week) }[phase] ?? Math.min(week, 2);
+  const weeks = tribe.weeks.map((content, i) => {
+    const n = i + 1;
+    const unlocked = n <= open;
+    const saved = enrollment.goals?.[n];
+    return {
+      n,
+      unlocked,
+      goal: content.goal,
+      passCriteria: unlocked ? content.passCriteria : "",
+      items: unlocked ? content.items : [],
+      due: n === 2 ? tribe.week2Deadline : addDays(tribe.startDate, n * 7 - 1),
+      closes: n <= 2 ? tribe.week2Deadline : null,
+      canSubmit: canSubmit(tribe, enrollment, n, today),
+      submission: saved
+        ? {
+            status: saved.status,
+            link: saved.link || "",
+            fileName: saved.fileName || "",
+            comment: saved.comment || "",
+            submittedOn: saved.submittedOn,
+            revision: saved.revision,
+          }
+        : null,
+    };
+  });
+  const mentor = phase === "mentor" ? tribe.mentors.find((m) => m.email === enrollment.mentorEmail) : null;
+  return { week, phase, weeks, mentor: mentor ? { name: mentor.name } : null };
+}
+
+const tribeSummary = (tribe) => ({
+  id: tribe.id,
+  roleId: tribe.roleId,
+  startDate: tribe.startDate,
+  endDate: addDays(tribe.startDate, WEEKS * 7 - 1),
+  week2Deadline: tribe.week2Deadline,
+  resultsBy: addDays(tribe.startDate, 13),
+  goals: tribe.weeks.map((w) => w.goal),
+});
+
+function normalizeApplication(input = {}, careers = []) {
+  const why = text(input.why, 600);
+  if (why.length < 10) fail("Say why you want this role, in a sentence or two.");
+  const career = careers.find((c) => c.id === input.path);
+  if (careers.length && !career) fail("Choose your path.");
+  return { why, path: career?.id || "", pathTitle: career?.title || "" };
+}
+
+/** The next saved version of one goal. `proof` is { link } or { filePath, fileName }. */
+function submission(tribe, enrollment, n, proof, today) {
+  if (!Number.isInteger(n) || n < 1 || n > WEEKS) fail("That week does not exist.");
+  if (!canSubmit(tribe, enrollment, n, today)) fail("This goal is not open for sending right now.");
+  const clean = proof.filePath
+    ? { filePath: proof.filePath, fileName: proof.fileName }
+    : { link: webUrl(text(proof.link, 500), "Your work") };
+  return {
+    ...clean,
+    status: "pending",
+    comment: "",
+    submittedOn: today,
+    revision: (enrollment.goals?.[n]?.revision || 0) + 1,
+  };
+}
+
+const FILE_TYPES = [
+  { ext: "pdf", type: "application/pdf", match: (b) => b.subarray(0, 5).toString() === "%PDF-" },
+  { ext: "png", type: "image/png", match: (b) => b.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" },
+  { ext: "jpg", type: "image/jpeg", match: (b) => b.subarray(0, 3).toString("hex") === "ffd8ff" },
+  { ext: "webp", type: "image/webp", match: (b) => b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WEBP" },
+];
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+/** The type comes from the file's own bytes, never from what the browser claims. */
+function fileType(bytes) {
+  if (!Buffer.isBuffer(bytes) || !bytes.length) fail("Choose a file to send.");
+  if (bytes.length > MAX_FILE_BYTES) throw new ProgramError(413, "Files can be up to 10 MB.");
+  return FILE_TYPES.find((t) => t.match(bytes)) || fail("Send a PDF, PNG, JPG or WEBP file.");
+}
+
+module.exports = {
+  ProgramError,
+  ROLE_IDS,
+  MAX_FILE_BYTES,
+  addDays,
+  todayIST,
+  currentWeek,
+  isActive,
+  studentState,
+  programView,
+  tribeSummary,
+  normalizeApplication,
+  submission,
+  fileType,
+  normalizeTribe,
+  signupBlockers,
+};

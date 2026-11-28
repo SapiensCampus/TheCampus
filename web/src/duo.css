@@ -271,3 +271,50 @@
   .side-col li.done { background: var(--mint); }
 }
 .league .who small .cap { text-transform: capitalize; }
+
+/* ——— My Program ——— */
+.program .field-label { font: 700 15px/1.4 var(--body); text-transform: none; letter-spacing: 0; }
+.program h1 { font-size: 30px; }
+.program h3 { margin: 6px 0 0; font-size: 18px; }
+.program p { overflow-wrap: anywhere; }
+.program textarea { width: 100%; border: var(--b); padding: 12px; font: inherit; background: var(--paper); box-shadow: var(--sh); }
+.program fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
+.program legend { font-weight: 700; padding: 0 0 8px; }
+.apply, .send, .week { display: grid; gap: 14px; min-width: 0; }
+.goal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.goal-list li { border: var(--b); background: var(--paper); padding: 12px 14px; }
+.goal-list b { display: block; }
+
+/* The four-week strip: the one bold element on the screen. */
+.weeks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr 14px 1fr 1fr; gap: 6px; }
+.weeks button {
+  width: 100%; min-height: 72px; display: grid; justify-items: center; align-content: center; gap: 2px;
+  border: var(--b); background: var(--paper); color: var(--ink); cursor: pointer; padding: 6px 2px;
+}
+.weeks b { font: 800 24px/1 var(--h); }
+.weeks small { font-size: 12px; line-height: 1.2; }
+.weeks button[aria-current] { box-shadow: inset 0 -6px 0 var(--ink); }
+.weeks button[aria-pressed='true'] { background: var(--y); transform: translateY(-2px); outline: 2px solid var(--ink); }
+.weeks button:disabled { border-style: dashed; color: var(--muted); cursor: default; }
+.gate { justify-self: center; width: 8px; border-left: 3px solid var(--ink); border-right: 3px solid var(--ink); }
+.gate-note { margin: 0; font-size: 15px; }
+
+.pg-status { border: var(--b); box-shadow: var(--sh); padding: 14px; display: grid; gap: 6px; background: var(--paper); min-width: 0; }
+.pg-status h2, .pg-status h3 { margin: 0; }
+.pg-status.waiting { background: var(--sky); }
+.pg-status.approved { background: var(--mint); }
+.pg-status.changes { background: var(--peach); }
+.pg-status .comment { font-weight: 700; white-space: pre-line; }
+.pg-status .linkish { justify-self: start; min-height: 44px; }
+.switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.learn { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.learn a, .learn button {
+  width: 100%; min-height: 56px; display: grid; gap: 2px; text-align: left; padding: 10px 14px;
+  border: var(--b); background: var(--paper); color: var(--ink); text-decoration: none; cursor: pointer; font: inherit;
+}
+.learn small { color: var(--muted); }
+.lesson-read[open] { display: grid; gap: 12px; max-height: 85dvh; overflow: auto; }
+.lesson-read p { margin: 0; overflow-wrap: anywhere; }
+
+.tabbar.two { grid-template-columns: repeat(2, 1fr); }

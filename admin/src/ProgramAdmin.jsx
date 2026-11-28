@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getRoleTrail, listTribes, saveTribe } from './api'
+import { decideApplication, getRoleTrail, listApplications, listTribes, saveTribe } from './api'
 
 const ROLES = ['builders', 'hackers', 'creators', 'connectors', 'leaders', 'planners']
 const roleName = (id) => id.charAt(0).toUpperCase() + id.slice(1)
@@ -216,6 +216,90 @@ function Weeks({ tribe, patch }) {
   )
 }
 
+const STATUS = { applied: 'Applied', approved: 'Approved', declined: 'Declined' }
+
+function Applications({ tribe, onSeats }) {
+  const [rows, setRows] = useState(null)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+
+  const load = () =>
+    listApplications(tribe.id)
+      .then((d) => {
+        setRows(d.applications)
+        setError('')
+      })
+      .catch((e) => setError(e.message))
+  useEffect(() => {
+    load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tribe.id])
+
+  async function decide(row, decision) {
+    if (row.status === 'approved' && !window.confirm(`Remove ${row.name || row.email} from this tribe?`)) return
+    setBusy(row.uid)
+    setError('')
+    try {
+      const res = await decideApplication(tribe.id, row.uid, decision)
+      setRows((list) => list.map((r) => (r.uid === row.uid ? { ...r, status: res.status } : r)))
+      onSeats(res.approvedCount)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const count = (status) => (rows || []).filter((r) => r.status === status).length
+
+  return (
+    <div className="stack">
+      <p role="status">
+        <strong>{tribe.approvedCount} of {tribe.seats} seats filled.</strong>
+        {rows ? ` ${count('applied')} waiting, ${count('declined')} declined.` : ''}
+      </p>
+      {error && (
+        <div className="flash err" role="alert">
+          <div>{error}</div>
+          <button type="button" className="btn sm" onClick={load}>Reload</button>
+        </div>
+      )}
+      {!rows && !error && <p className="muted" aria-busy="true">Loading applications…</p>}
+      {rows && !rows.length && (
+        <div className="empty">
+          <strong>No applications yet</strong>
+          <p>They appear here once signup is open and students apply.</p>
+        </div>
+      )}
+      <ul className="tribe-list">
+        {(rows || []).map((r) => (
+          <li key={r.uid} className="tribe-card">
+            <div>
+              <h3>{r.name || r.email}</h3>
+              <p className="muted">{[r.email, r.collegeId, r.pathTitle].filter(Boolean).join(', ')}</p>
+              <p className="why">{r.why}</p>
+              <p className="muted">Applied {showDate(r.appliedOn)}</p>
+            </div>
+            <span className={`tag${r.status === 'approved' ? ' mint' : r.status === 'declined' ? ' peach' : ''}`}>{STATUS[r.status]}</span>
+            <div className="row">
+              {r.status !== 'approved' && (
+                <button type="button" className="btn sm dark" disabled={Boolean(busy)} aria-label={`Approve ${r.name || r.email}`} onClick={() => decide(r, 'approved')}>
+                  Approve
+                </button>
+              )}
+              {r.status !== 'declined' && (
+                <button type="button" className="btn sm" disabled={Boolean(busy)} aria-label={`Decline ${r.name || r.email}`} onClick={() => decide(r, 'declined')}>
+                  {r.status === 'approved' ? 'Remove' : 'Decline'}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export default function ProgramAdmin() {
   const [tribes, setTribes] = useState(null)
   const [draft, setDraft] = useState(null)
@@ -269,6 +353,12 @@ export default function ProgramAdmin() {
     }
   }
 
+  // Approvals are saved at once, so they don't count as unsaved edits.
+  function seatsChanged(approvedCount) {
+    setDraft((cur) => ({ ...cur, approvedCount }))
+    load()
+  }
+
   function back() {
     if (dirty && !window.confirm('Leave without saving your changes?')) return
     setDraft(null)
@@ -315,18 +405,25 @@ export default function ProgramAdmin() {
           <div className="roadmap-modes" role="group" aria-label="Edit">
             <button type="button" className={`btn sm${view === 'setup' ? ' dark' : ''}`} aria-pressed={view === 'setup'} onClick={() => setView('setup')}>Setup</button>
             <button type="button" className={`btn sm${view === 'weeks' ? ' dark' : ''}`} aria-pressed={view === 'weeks'} onClick={() => setView('weeks')}>Weeks</button>
+            {draft.id && (
+              <button type="button" className={`btn sm${view === 'applications' ? ' dark' : ''}`} aria-pressed={view === 'applications'} onClick={() => setView('applications')}>Applications</button>
+            )}
           </div>
 
-          {view === 'setup' ? <Setup tribe={draft} patch={patch} /> : <Weeks tribe={draft} patch={patch} />}
+          {view === 'setup' && <Setup tribe={draft} patch={patch} />}
+          {view === 'weeks' && <Weeks tribe={draft} patch={patch} />}
+          {view === 'applications' && <Applications tribe={draft} onSeats={seatsChanged} />}
 
           {error && <p className="flash err" role="alert">{error}</p>}
           {message && <p className="flash ok" role="status">{message}</p>}
-          <div className="roadmap-actions">
-            <button type="submit" className="btn dark" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-            <button type="button" className="btn" disabled={busy} onClick={() => save(!draft.signupOpen)}>
-              {draft.signupOpen ? 'Save and close signup' : 'Save and open signup'}
-            </button>
-          </div>
+          {view !== 'applications' && (
+            <div className="roadmap-actions">
+              <button type="submit" className="btn dark" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+              <button type="button" className="btn" disabled={busy} onClick={() => save(!draft.signupOpen)}>
+                {draft.signupOpen ? 'Save and close signup' : 'Save and open signup'}
+              </button>
+            </div>
+          )}
         </form>
       )}
     </section>

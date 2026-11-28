@@ -258,3 +258,15 @@ export const fetchClassmates = (q = '') => authRequest(`/api/classmates?q=${enco
 export const followStudent = (uid) => post('/api/follow', { uid })
 export const unfollowStudent = (uid) => post('/api/unfollow', { uid })
 export const fetchStudent = (uid) => authRequest(`/api/users/${encodeURIComponent(uid)}/public`)
+
+// Mentorship program. Always fresh, never cached.
+export const fetchProgram = () => authRequest('/api/me/program')
+export const applyToTribe = (body) => post('/api/me/program/apply', body)
+const goalPath = (tribeId, week) => `/api/me/program/${encodeURIComponent(tribeId)}/goals/${week}`
+export const sendGoalLink = (tribeId, week, link) => post(goalPath(tribeId, week), { link })
+export const sendGoalFile = (tribeId, week, file) =>
+  authRequest(`${goalPath(tribeId, week)}/file?name=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  })

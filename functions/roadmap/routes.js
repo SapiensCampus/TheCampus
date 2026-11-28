@@ -375,6 +375,7 @@ function createProductionRouter({ db, users, admins, bootstrapEmails, requireStu
     social,
   });
   router.use(createSocialRouter({ social, requireStudent, resolveLearner }));
+  router.service = service;
   return router;
 }
 

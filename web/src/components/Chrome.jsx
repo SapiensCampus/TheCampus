@@ -4,6 +4,7 @@ import { fetchLeague } from '../lib/api'
 import { useSession } from '../lib/session'
 import { useTrail } from '../lib/trail'
 import { avatarForRole } from '../lib/roleAvatars'
+import { useProgram } from '../lib/program'
 
 export function Header({ note = true }) {
   const { user, onSignOut, go } = useSession()
@@ -91,6 +92,11 @@ const TABS = [
   { to: '/me', label: 'Profile', icon: svg(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1-5 15-5 16 0" /></>) },
 ]
 
+const PROGRAM_TABS = [
+  { to: '/program', label: 'My Program', icon: TABS[0].icon },
+  TABS[3],
+]
+
 /** Wide screens only: today's quests and your league spot, so the right half is not empty. */
 function SideColumn({ me }) {
   const [rank, setRank] = useState(null)
@@ -116,15 +122,17 @@ function SideColumn({ me }) {
 export function AppShell() {
   const { profile } = useSession()
   const { me } = useTrail()
+  const { live } = useProgram()
+  const tabs = live ? PROGRAM_TABS : TABS
   const avatar = profile?.selectedRole ? avatarForRole(profile.selectedRole) : null
   return (
     <div className="shell">
-      <nav className="tabbar" aria-label="Main">
-        <a className="rail-brand" href="#/path">
+      <nav className={`tabbar${live ? ' two' : ''}`} aria-label="Main">
+        <a className="rail-brand" href={live ? '#/program' : '#/path'}>
           <img src="/lufy-icon.webp" alt="" />
           <span>SapiensCampus</span>
         </a>
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <NavLink key={t.to} to={t.to} className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>
             <span aria-hidden="true">{t.icon}</span>
             <b>{t.label}</b>
@@ -132,13 +140,15 @@ export function AppShell() {
         ))}
       </nav>
       <main className="shell-main">
-        <div className="shell-top">
-          <StatRow me={me} />
-          {avatar && <img className="shell-avatar" src={avatar.src} alt="" width="40" height="40" />}
-        </div>
+        {!live && (
+          <div className="shell-top">
+            <StatRow me={me} />
+            {avatar && <img className="shell-avatar" src={avatar.src} alt="" width="40" height="40" />}
+          </div>
+        )}
         <Outlet />
       </main>
-      <SideColumn me={me} />
+      {!live && <SideColumn me={me} />}
     </div>
   )
 }
