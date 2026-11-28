@@ -550,10 +550,10 @@ export default function App() {
       desc: 'Build each role trail, then see who is on which step. Student notes stay private.',
       sticker: 'Versioned ✳',
     },
-    tribes: {
+    programs: {
       mono: 'Mentorship',
-      title: 'Tribes',
-      desc: 'Set up each role’s 4-week tribe: dates, seats, weekly goals and mentors.',
+      title: 'Programs',
+      desc: 'Create a 4-week mentorship program, then add a tribe for each role.',
       sticker: '4 weeks ✳',
     },
   }[tab] || {
@@ -968,10 +968,10 @@ export default function App() {
             onClick={switchTab}
           />
           <NavItem
-            id="tribes"
-            label="Tribes"
+            id="programs"
+            label="Programs"
             code="07"
-            active={tab === 'tribes'}
+            active={tab === 'programs'}
             onClick={switchTab}
           />
           <button
@@ -1030,10 +1030,10 @@ export default function App() {
               onClick={switchTab}
             />
             <NavItem
-              id="tribes"
-              label="Tribes"
+              id="programs"
+              label="Programs"
               code="07"
-              active={tab === 'tribes'}
+              active={tab === 'programs'}
               onClick={switchTab}
             />
           </nav>
@@ -1621,7 +1621,7 @@ export default function App() {
 
           {tab === 'roadmaps' && <RoadmapAdmin />}
 
-          {tab === 'tribes' && <ProgramAdmin />}
+          {tab === 'programs' && <ProgramAdmin />}
 
           {tab === 'campus' && (
             <Window title="WhatsApp campus group">

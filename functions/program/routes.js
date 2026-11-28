@@ -30,6 +30,7 @@ function createProgramRouter({
   today = logic.todayIST,
 }) {
   const router = express.Router();
+  const programs = db.collection("programs");
   const tribes = db.collection("tribes");
   const enrollments = db.collection("enrollments");
   const enrollmentRef = (tribeId, uid) => enrollments.doc(`${tribeId}_${uid}`);
@@ -46,41 +47,103 @@ function createProgramRouter({
     }
   };
 
-  // ——— Admin: tribes ———
+  // ——— Admin: programs and tribes ———
 
-  /** Create when `id` is empty, otherwise update. */
-  function save(id, body) {
-    return db.runTransaction(async (tx) => {
-      const ref = id ? tribes.doc(id) : tribes.doc();
-      let existing = null;
-      if (id) {
-        const snap = await tx.get(ref);
-        if (!snap.exists) throw new ProgramError(404, "Tribe not found.");
-        existing = snap.data();
-      }
-      const tribe = normalizeTribe(body, existing);
-      if (tribe.signupOpen) {
-        const sameRole = await tx.get(tribes.where("roleId", "==", tribe.roleId));
-        const others = sameRole.docs.filter((d) => d.id !== ref.id).map((d) => d.data());
-        const blockers = signupBlockers(tribe, others);
-        if (blockers.length) throw new ProgramError(400, `Signup can’t open yet, so nothing was saved. ${blockers.join(" ")}`);
-      }
-      tx.set(ref, touched({ ...tribe, createdAt: existing?.createdAt || FieldValue.serverTimestamp() }));
-      return view(ref.id, tribe);
-    });
+  /** Writes a tribe after checking that open signup is allowed. `existing` is the stored tribe, if any. */
+  async function writeTribe(tx, ref, input, existing) {
+    const tribe = normalizeTribe(input, existing);
+    if (tribe.signupOpen) {
+      const sameRole = await tx.get(tribes.where("roleId", "==", tribe.roleId));
+      const others = sameRole.docs.filter((d) => d.id !== ref.id).map((d) => d.data());
+      const blockers = signupBlockers(tribe, others);
+      if (blockers.length) throw new ProgramError(400, `Signup can’t open yet, so nothing was saved. ${blockers.join(" ")}`);
+    }
+    tx.set(ref, touched({ ...tribe, createdAt: existing?.createdAt || FieldValue.serverTimestamp() }));
+    return view(ref.id, tribe);
   }
 
-  router.get("/admin/tribes", requireAdmin, handle(async (_req, res) => {
-    const list = all(await tribes.get()).sort((a, b) => b.startDate.localeCompare(a.startDate));
-    res.json({ ok: true, tribes: list });
+  const newestFirst = (a, b) => b.startDate.localeCompare(a.startDate);
+
+  /** Programs with their tribes. `loose` holds tribes made before programs existed. */
+  router.get("/admin/programs", requireAdmin, handle(async (_req, res) => {
+    const [programSnap, tribeSnap] = await Promise.all([programs.get(), tribes.get()]);
+    const every = all(tribeSnap).sort(newestFirst);
+    res.json({
+      ok: true,
+      programs: all(programSnap)
+        .sort(newestFirst)
+        .map((p) => ({ ...p, tribes: every.filter((t) => t.programId === p.id) })),
+      loose: every.filter((t) => !t.programId),
+    });
   }));
 
-  router.post("/admin/tribes", requireAdmin, handle(async (req, res) => {
-    res.json({ ok: true, tribe: await save("", req.body || {}) });
+  router.post("/admin/programs", requireAdmin, handle(async (req, res) => {
+    const program = logic.normalizeProgram(req.body || {});
+    const id = await db.runTransaction(async (tx) => {
+      const ref = programs.doc();
+      tx.set(ref, touched({ ...program, createdAt: FieldValue.serverTimestamp() }));
+      return ref.id;
+    });
+    res.json({ ok: true, program: { id, ...program, tribes: [] } });
+  }));
+
+  /** A new title or new dates apply to every tribe in the program. */
+  router.put("/admin/programs/:id", requireAdmin, handle(async (req, res) => {
+    const id = String(req.params.id);
+    const program = logic.normalizeProgram(req.body || {});
+    await db.runTransaction(async (tx) => {
+      const ref = programs.doc(id);
+      if (!(await tx.get(ref)).exists) throw new ProgramError(404, "Program not found.");
+      const inside = all(await tx.get(tribes.where("programId", "==", id)));
+      tx.update(ref, touched(program));
+      for (const tribe of inside) {
+        tx.update(tribes.doc(tribe.id), touched(logic.programFields(id, program, tribe)));
+      }
+    });
+    res.json({ ok: true, program: { id, ...program } });
+  }));
+
+  /** Adds a tribe for one role, or moves a tribe made before programs existed (`adopt`) into this one. */
+  router.post("/admin/programs/:id/tribes", requireAdmin, handle(async (req, res) => {
+    const programId = String(req.params.id);
+    const adopt = String(req.body?.adopt || "");
+    const tribe = await db.runTransaction(async (tx) => {
+      const programSnap = await tx.get(programs.doc(programId));
+      if (!programSnap.exists) throw new ProgramError(404, "Program not found.");
+      const program = programSnap.data();
+      const inside = all(await tx.get(tribes.where("programId", "==", programId)));
+      const ref = adopt ? tribes.doc(adopt) : tribes.doc();
+      let moving = null;
+      if (adopt) {
+        const snap = await tx.get(ref);
+        if (!snap.exists || snap.data().programId) throw new ProgramError(404, "That tribe can’t be moved.");
+        moving = snap.data();
+      }
+      const roleId = moving ? moving.roleId : String(req.body?.roleId || "");
+      if (inside.some((t) => t.roleId === roleId)) {
+        throw new ProgramError(400, "This program already has a tribe for that role.");
+      }
+      if (moving) {
+        const patch = logic.programFields(programId, program, moving);
+        tx.update(ref, touched(patch));
+        return view(ref.id, { ...moving, ...patch });
+      }
+      return writeTribe(tx, ref, { ...req.body, ...logic.programFields(programId, program) }, null);
+    });
+    res.json({ ok: true, tribe });
   }));
 
   router.put("/admin/tribes/:id", requireAdmin, handle(async (req, res) => {
-    res.json({ ok: true, tribe: await save(String(req.params.id), req.body || {}) });
+    const tribe = await db.runTransaction(async (tx) => {
+      const ref = tribes.doc(String(req.params.id));
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new ProgramError(404, "Tribe not found.");
+      const existing = snap.data();
+      // Dates and the program come from the stored tribe; only the program screen changes them.
+      const { programId, programTitle, startDate, endDate } = existing;
+      return writeTribe(tx, ref, { ...req.body, programId, programTitle, startDate, endDate }, existing);
+    });
+    res.json({ ok: true, tribe });
   }));
 
   // ——— Admin: applications ———
@@ -324,6 +387,7 @@ function createProgramRouter({
         id,
         valid: true,
         name: found.certificate.name,
+        programTitle: tribe.programTitle || "",
         roleId: tribe.roleId,
         pathTitle: found.pathTitle || "",
         startDate: tribe.startDate,
@@ -348,6 +412,7 @@ function createProgramRouter({
       const rows = all(await enrollments.where("tribeId", "==", tribe.id).get());
       return {
         id: tribe.id,
+        title: tribe.programTitle || "",
         roleId: tribe.roleId,
         startDate: tribe.startDate,
         weeks: tribe.weeks.map(({ goal, passCriteria }) => ({ goal, passCriteria })),
@@ -405,11 +470,10 @@ function createProgramRouter({
       getLearner(uid),
     ]);
     const list = all(tribeSnap);
-    if (!list.some((t) => t.openedAt)) return { ok: true, live: false };
     const day = today();
     const mine = all(mineSnap);
     const found = logic.studentState({ roleId: learner.roleId, tribes: list, enrollments: mine, today: day });
-    const { state, tribe, enrollment, next } = found;
+    const { state, tribe, enrollment, next, elsewhere } = found;
     // Certificates and campus admission stay with the student after they join another tribe.
     const certificates = mine.filter(logic.certificateValid).map((e) => ({
       id: e.certificate.id,
@@ -419,7 +483,7 @@ function createProgramRouter({
     const link = admitted ? await getCampusLink() : "";
     return {
       ok: true,
-      live: true,
+      elsewhere,
       certificates,
       campus: admitted ? { link: /^https:\/\//.test(link) ? link : "" } : null,
       today: day,
@@ -446,7 +510,9 @@ function createProgramRouter({
       const mine = all(await tx.get(enrollments.where("uid", "==", uid)));
       const tribe = every.find((t) => t.id === tribeId);
       const day = today();
-      if (!tribe || !tribe.signupOpen) throw new ProgramError(400, "Signup for this tribe is closed.");
+      if (!tribe || !tribe.signupOpen || logic.isOver(tribe, day)) {
+        throw new ProgramError(400, "Signup for this tribe is closed.");
+      }
       if (tribe.roleId !== learner.roleId) throw new ProgramError(400, "This tribe is for a different role.");
       if (mine.some((e) => e.tribeId === tribeId)) throw new ProgramError(400, "You have already applied to this tribe.");
       const busy = mine.some((e) => {

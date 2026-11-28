@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { applyToTribe, fetchRoadmap, sendGoalFile, sendGoalLink } from '../lib/api'
 import { useProgram } from '../lib/program'
 import { useSession } from '../lib/session'
@@ -17,6 +18,18 @@ function Title({ roleId, children }) {
         <h1>{roleName(roleId)} tribe</h1>
         {children}
       </div>
+    </div>
+  )
+}
+
+/** Shown instead of the form while the student holds a place under another role. */
+function Elsewhere({ role }) {
+  return (
+    <div className="notice">
+      <p>
+        You’re already in the {roleName(role)} tribe, and you can join one tribe at a time. To see it, switch your role back to{' '}
+        {roleName(role)} on <Link to="/me">Profile</Link>.
+      </p>
     </div>
   )
 }
@@ -166,7 +179,7 @@ function ApplyForm({ tribe }) {
   )
 }
 
-function OpenTribe({ tribe }) {
+function OpenTribe({ tribe, elsewhere }) {
   return (
     <>
       <p>
@@ -188,7 +201,7 @@ function OpenTribe({ tribe }) {
           <strong>Pass your final goal with your mentor:</strong> certificate, goodies and an invite to the campus group.
         </p>
       </div>
-      <ApplyForm tribe={tribe} />
+      {elsewhere ? <Elsewhere role={elsewhere} /> : <ApplyForm tribe={tribe} />}
     </>
   )
 }
@@ -374,6 +387,7 @@ function Enrolled({ tribe, program, application, today, earned }) {
   return (
     <>
       <Title roleId={tribe.roleId}>
+        {tribe.title && <p>{tribe.title}</p>}
         <p>
           {program.phase === 'upcoming' ? `You’re in. Starts ${day(tribe.startDate)}.` : application?.pathTitle}
         </p>
@@ -397,24 +411,14 @@ function Enrolled({ tribe, program, application, today, earned }) {
   )
 }
 
-function NoTribe({ roleId }) {
-  const [items, setItems] = useState([])
-  useEffect(() => {
-    fetchRoadmap(roleId)
-      .then((d) => setItems(d.role.steps.map((s) => ({ title: s.title, lessonId: s.id, version: d.role.version }))))
-      .catch(() => {}) // Lessons are a bonus here; the message above stands on its own.
-  }, [roleId])
+function NoTribe({ roleId, elsewhere }) {
   return (
     <>
       <Title roleId={roleId}>
-        <p>Next tribe opens soon.</p>
+        <p>The next mentorship opens soon.</p>
       </Title>
-      {items.length > 0 && (
-        <section className="week">
-          <h2>Read ahead</h2>
-          <Learning roleId={roleId} items={items} />
-        </section>
-      )}
+      <p>A four-week mentorship for {roleName(roleId)}. When signup opens, you can apply here.</p>
+      {elsewhere && <Elsewhere role={elsewhere} />}
     </>
   )
 }
@@ -444,24 +448,26 @@ export default function Program() {
     )
   }
 
-  const { state, tribe, next, program, application, today } = data
+  const { state, tribe, next, program, application, today, elsewhere } = data
   const earned = <Earned data={data} />
   const finishedHere = state === 'enrolled' && program.completion
   return (
     <div className="pad program">
       {error && <p className="form-error" role="alert">Couldn’t refresh. {error}</p>}
-      {state === 'none' && <NoTribe roleId={roleId} />}
+      {state === 'none' && <NoTribe roleId={roleId} elsewhere={elsewhere} />}
       {state === 'open' && (
         <>
           <Title roleId={tribe.roleId}>
+            {tribe.title && <p>{tribe.title}</p>}
             <p>Signup is open.</p>
           </Title>
-          <OpenTribe tribe={tribe} />
+          <OpenTribe tribe={tribe} elsewhere={elsewhere} />
         </>
       )}
       {state === 'applied' && (
         <>
           <Title roleId={tribe.roleId}>
+            {tribe.title && <p>{tribe.title}</p>}
             <p>Application sent.</p>
           </Title>
           <div className="pg-status waiting" role="status">
@@ -486,7 +492,8 @@ export default function Program() {
       {next && (
         <section className="week">
           <h2>Next {roleName(next.roleId)} tribe is open</h2>
-          <OpenTribe tribe={next} />
+          {next.title && <p>{next.title}</p>}
+          <OpenTribe tribe={next} elsewhere={elsewhere} />
         </section>
       )}
     </div>

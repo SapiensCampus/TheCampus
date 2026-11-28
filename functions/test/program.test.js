@@ -51,11 +51,12 @@ test("signup needs full weeks, enough mentor slots and no other open tribe", () 
   assert.strictEqual(blocked.length, 5);
 });
 
-test("admin saves, lists and opens one tribe per role", async (t) => {
+test("programs hold one tribe per role, share dates and adopt older tribes", async (t) => {
   const app = express();
   app.use(express.json());
   const requireAdmin = (req, res, next) => (req.headers.authorization ? next() : res.status(401).end());
-  app.use(createProgramRouter({ db: fakeDb(), requireAdmin, requireStudent: requireAdmin }));
+  const db = fakeDb();
+  app.use(createProgramRouter({ db, requireAdmin, requireStudent: requireAdmin }));
   const server = app.listen(0);
   t.after(() => server.close());
   const call = async (method, path, body, auth = true) => {
@@ -66,18 +67,54 @@ test("admin saves, lists and opens one tribe per role", async (t) => {
     });
     return { status: res.status, ...(await res.json().catch(() => ({}))) };
   };
+  const spring = { title: "Spring 2027", startDate: "2027-01-04" };
 
-  assert.strictEqual((await call("GET", "/admin/tribes", null, false)).status, 401);
-  const draft = await call("POST", "/admin/tribes", ready({ weeks: [] }));
-  assert.strictEqual(draft.status, 200);
-  const early = await call("PUT", `/admin/tribes/${draft.tribe.id}`, ready({ weeks: [], signupOpen: true }));
-  assert.strictEqual(early.status, 400);
+  assert.strictEqual((await call("GET", "/admin/programs", null, false)).status, 401);
+  assert.match((await call("POST", "/admin/programs", { ...spring, title: "a" })).error, /title/);
+  assert.match((await call("POST", "/admin/programs", { ...spring, endDate: "2027-01-20" })).error, /2027-01-31/);
+  const { program } = await call("POST", "/admin/programs", spring);
+  assert.strictEqual(program.endDate, "2027-01-31");
+  const add = (id, body) => call("POST", `/admin/programs/${id}/tribes`, body);
+
+  // The program sets the dates, whatever the tribe form sends.
+  const draft = await add(program.id, ready({ weeks: [], startDate: "2030-01-01", programId: "other" }));
+  assert.deepStrictEqual(
+    [draft.tribe.programId, draft.tribe.programTitle, draft.tribe.startDate, draft.tribe.endDate],
+    [program.id, "Spring 2027", "2027-01-04", "2027-01-31"]
+  );
+  assert.match((await add(program.id, ready())).error, /already has a tribe/);
+  assert.strictEqual((await add("missing", ready())).status, 404);
+
+  const url = `/admin/tribes/${draft.tribe.id}`;
+  const early = await call("PUT", url, ready({ weeks: [], signupOpen: true }));
   assert.match(early.error, /Week 1/);
-  assert.strictEqual((await call("PUT", `/admin/tribes/${draft.tribe.id}`, ready({ signupOpen: true }))).status, 200);
-  const second = await call("POST", "/admin/tribes", ready({ signupOpen: true }));
-  assert.match(second.error, /already open/);
+  const opened = await call("PUT", url, ready({ signupOpen: true, startDate: "2030-01-01", programId: "other" }));
+  assert.deepStrictEqual([opened.tribe.startDate, opened.tribe.programId], ["2027-01-04", program.id]);
+  const later = (await call("POST", "/admin/programs", { title: "Summer 2027", startDate: "2027-05-03" })).program;
+  assert.match((await add(later.id, ready({ signupOpen: true }))).error, /already open/);
   assert.strictEqual((await call("PUT", "/admin/tribes/missing", ready())).status, 404);
-  const list = await call("GET", "/admin/tribes");
-  assert.strictEqual(list.tribes.length, 1);
-  assert.deepStrictEqual(list.tribes[0].mentorEmails, ["asha@example.com"]);
+
+  // Moving a program moves its tribes, and the week 2 deadline stays the same number of days in.
+  await call("PUT", `/admin/programs/${program.id}`, { title: "Late spring", startDate: "2027-02-01", endDate: "2027-03-07" });
+  let list = await call("GET", "/admin/programs");
+  const moved = list.programs.find((p) => p.id === program.id).tribes[0];
+  assert.deepStrictEqual(
+    [moved.programTitle, moved.startDate, moved.week2Deadline, moved.endDate, moved.signupOpen, moved.mentors.length],
+    ["Late spring", "2027-02-01", "2027-02-12", "2027-03-07", true, 1]
+  );
+
+  // A tribe saved before programs existed can be moved in, keeping its students.
+  const old = { ...normalizeTribe(ready({ roleId: "hackers", startDate: "2026-12-06" })), approvedCount: 1 };
+  delete old.programId;
+  delete old.endDate;
+  db.collection("tribes").doc("old1").write(old);
+  list = await call("GET", "/admin/programs");
+  assert.deepStrictEqual(list.loose.map((x) => x.id), ["old1"]);
+  const adopted = await add(program.id, { adopt: "old1" });
+  assert.deepStrictEqual(
+    [adopted.tribe.programId, adopted.tribe.startDate, adopted.tribe.week2Deadline, adopted.tribe.approvedCount],
+    [program.id, "2027-02-01", "2027-02-12", 1]
+  );
+  assert.match((await add(later.id, { adopt: "old1" })).error, /can’t be moved/);
+  assert.deepStrictEqual((await call("GET", "/admin/programs")).loose, []);
 });

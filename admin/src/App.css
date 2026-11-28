@@ -1338,6 +1338,8 @@ td.email {
 
 /* ——— Tribes ——— */
 .program-admin { max-width: 820px; }
+.program-admin h2 { overflow-wrap: anywhere; }
+.program-form { padding: 16px; border: var(--b); background: var(--paper); }
 
 .tribe-list {
   list-style: none;

@@ -5,13 +5,11 @@ import {
   fetchCollegeStats,
   fetchColleges,
   fetchMe,
-  fetchMyRoadmap,
   fetchQuestions,
   peekColleges,
   peekQuestions,
   saveDiscovery,
   saveProfile,
-  switchRoadmap,
 } from './api'
 import {
   QUIZ_LENGTH,
@@ -105,7 +103,7 @@ export const PATHS = {
   intro: '/start/intro',
   quiz: '/quiz',
   result: '/result',
-  path: '/path',
+  program: '/program',
 }
 const ENTRY_PATHS = new Set(['/', PATHS.invite, PATHS.signin])
 
@@ -171,7 +169,7 @@ export function SessionProvider({ children }) {
 
   /** Where a signed-in student belongs. */
   function homeFor(me) {
-    if (me?.selectedRole?.id) return PATHS.path
+    if (me?.selectedRole?.id) return PATHS.program
     if (me?.hasAnswers && me?.roles?.length) return PATHS.result
     if (me?.collegeId && me?.mobile) return PATHS.intro
     return PATHS.profile
@@ -560,20 +558,12 @@ export function SessionProvider({ children }) {
       if (Object.keys(answers).length) payload.answers = answers
       if (scoresForSave) payload.scores = scoresForSave
       await saveDiscovery(payload)
-      try {
-        const mine = await fetchMyRoadmap()
-        if (mine?.active && mine.active.roleId !== selectedRole.id) {
-          await switchRoadmap({ roleId: selectedRole.id, opId: crypto.randomUUID() })
-        }
-      } catch {
-        // Role is saved; the trail switch can be retried from the path.
-      }
       setRoleConfirmed(true)
       setProfile((p) =>
         p ? { ...p, hasAnswers: true, roles: rolesForSave, selectedRole, scores: scoresForSave || p.scores || null } : p
       )
       track('role_selected', { selected_role: selectedRole.id, suggested_count: rolesForSave.length, animal: selectedRole.animal })
-      go(PATHS.path)
+      go(PATHS.program)
     } catch (err) {
       track('role_select_failed', { error: String(err.message || '').slice(0, 80), code: String(err.code || '').slice(0, 40) })
       setError(err.message || 'Couldn’t save your role choice.')
@@ -610,13 +600,6 @@ export function SessionProvider({ children }) {
     else go(inviteCode ? PATHS.signin : PATHS.landing)
   }
 
-  /** Switching role from the path (trail hook calls this once the server accepted it). */
-  function applySelectedRole(selectedRole) {
-    setProfile((p) => (p ? { ...p, selectedRole } : p))
-    setSelectedRoleId(selectedRole.id)
-    setRoleConfirmed(true)
-  }
-
   const value = {
     // data
     pack, colleges, departments, loading, authChecked, error, user, profile,
@@ -629,7 +612,7 @@ export function SessionProvider({ children }) {
     setError, setCollegeId, setDepartmentId, setPassoutYear, setMobile, setNickname, setSelectedRoleId, setRoleConfirmed,
     // actions
     go, goGetStarted, homeFor, onCheckInvite, onGoogleAuth, onEmailAuth, onSaveProfile, startQuiz, answer, quizBack,
-    confirmSelectedRole, onSignOut, retakeQuiz, applySelectedRole,
+    confirmSelectedRole, onSignOut, retakeQuiz,
   }
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

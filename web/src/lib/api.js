@@ -1,12 +1,11 @@
 import { auth } from '../firebase'
-import { cachedFetch, peekMemory, readLocal, writeLocal, invalidateCache } from './cache'
+import { cachedFetch, peekMemory, readLocal, writeLocal } from './cache'
 
 const API_BASE = import.meta.env.VITE_API_BASE || ''
 
 const PUBLIC_TTL_MS = 10 * 60_000
 const STATS_TTL_MS = 60_000
 const ROADMAP_TTL_MS = 30 * 60_000
-const ME_ROADMAP_TTL_MS = 15_000
 
 let meInflight = null
 let meUid = null
@@ -149,7 +148,6 @@ export function saveProfile(payload) {
 
 export function saveDiscovery(payload) {
   invalidateMeCache()
-  invalidateCache(`my-roadmap`)
   return authRequest('/api/me/discovery', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -160,12 +158,6 @@ export function joinWaitlist(payload) {
   return request('/api/waitlist', {
     method: 'POST',
     body: JSON.stringify(payload),
-  })
-}
-
-export function fetchRoadmapCatalog() {
-  return cachedFetch('roadmap-catalog', () => request('/api/roadmaps'), {
-    memoryTtlMs: ROADMAP_TTL_MS,
   })
 }
 
@@ -191,73 +183,7 @@ export function fetchRoadmap(roleId, version) {
   return pending
 }
 
-export function fetchRoadmapCounts(roleId, version) {
-  const id = String(roleId || '').trim()
-  const ver = version == null || version === '' ? 'latest' : String(version)
-  const key = `roadmap-counts:${id}:${ver}`
-  const query = version == null || version === '' ? '' : `?version=${encodeURIComponent(version)}`
-  return cachedFetch(
-    key,
-    () => request(`/api/roadmaps/${encodeURIComponent(id)}/counts${query}`),
-    { memoryTtlMs: STATS_TTL_MS }
-  )
-}
-
-export function fetchMyRoadmap() {
-  const user = auth.currentUser
-  if (!user) throw new Error('Not signed in')
-  const key = `my-roadmap:${user.uid}`
-  return cachedFetch(key, () => authRequest('/api/me/roadmap'), {
-    memoryTtlMs: ME_ROADMAP_TTL_MS,
-  })
-}
-
-function postRoadmap(path, body) {
-  const user = auth.currentUser
-  if (user) invalidateCache(`my-roadmap:${user.uid}`)
-  return authRequest(path, { method: 'POST', body: JSON.stringify(body) })
-}
-
-export function startRoadmap(body) {
-  return postRoadmap('/api/me/roadmap/start', body)
-}
-
-export function switchRoadmap(body) {
-  return postRoadmap('/api/me/roadmap/switch', body)
-}
-
-export function saveRoadmapChecklist(body) {
-  return postRoadmap('/api/me/roadmap/checklist', body)
-}
-
-export function completeRoadmapStep(body) {
-  return postRoadmap('/api/me/roadmap/complete', body)
-}
-
-export function undoRoadmapStep(body) {
-  return postRoadmap('/api/me/roadmap/undo', body)
-}
-
-export function saveRoadmapNotes(body) {
-  return postRoadmap('/api/me/roadmap/notes', body)
-}
-
-export function restartRoadmap(body) {
-  return postRoadmap('/api/me/roadmap/restart', body)
-}
-
-// Social: XP, streak, quests, league, follows. Always fresh, never cached.
 const post = (path, body = {}) => authRequest(path, { method: 'POST', body: JSON.stringify(body) })
-
-export const fetchSocial = () => authRequest('/api/me/social')
-export const setLeagueVisible = (visible) => post('/api/me/social/visibility', { visible })
-export const setCareerGoal = (careerId) => post('/api/me/social/goal', { careerId })
-export const claimChest = () => post('/api/me/social/chest')
-export const fetchLeague = (scope) => authRequest(`/api/league?scope=${encodeURIComponent(scope)}`)
-export const fetchClassmates = (q = '') => authRequest(`/api/classmates?q=${encodeURIComponent(q)}`)
-export const followStudent = (uid) => post('/api/follow', { uid })
-export const unfollowStudent = (uid) => post('/api/unfollow', { uid })
-export const fetchStudent = (uid) => authRequest(`/api/users/${encodeURIComponent(uid)}/public`)
 
 // Mentorship program. Always fresh, never cached.
 export const fetchProgram = () => authRequest('/api/me/program')
