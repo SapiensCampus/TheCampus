@@ -6,8 +6,8 @@ Monorepo for the SapiensCampus interest-discovery experience:
 
 | App | Stack | Role |
 |---|---|---|
-| `web/` | Vite + React | Student quiz + waitlist signup |
-| `admin/` | Vite + React + Google Sign-In | Manage questions & view waitlist (`sapienscampus.in@gmail.com`) |
+| `web/` | Vite + React | Student quiz and 4-week mentorship program |
+| `admin/` | Vite + React + Google Sign-In | Manage programs, tribes, students and the quiz (`sapienscampus.in@gmail.com`) |
 | `functions/` | Firebase Functions (Express) | `/api/questions`, `/api/waitlist`, admin APIs |
 | `shared/questions.template.json` | JSON | Import/export template for quiz content |
 
@@ -32,15 +32,9 @@ Student web includes **Firebase Analytics** + **Performance Monitoring**. Key fu
 | `users/{uid}` | Student profiles + discovery answers/scores/roles |
 | `waitlist/{id}` | Legacy signup emails + optional answers/scores |
 | `admins/{email}` | Allowlisted admin emails |
-| `roadmapPrivate/{id}` | Owner enrolment, attempts, notes, and operation ids. Cloud Functions only. |
-| `roadmapCounts/{id}` | Anonymous per-version step counts. Cloud Functions only. |
-| `publicProfiles/{uid}` | XP, weekly XP, streak, daily quest progress and the league opt-in. Only opted-in students appear in league or search, with name, college, role, XP and streak. Cloud Functions only. |
-| `follows/{from}_{to}` | One-way follow between students. Cloud Functions only. |
 | `programs/{id}` | A 4-week mentorship program: title, start and end date. Cloud Functions only. |
 | `tribes/{id}` | One role's batch inside a program: the program's title and dates (copied here), seats, an open-to-students flag (`signupOpen`), mentors, weekly goal, pass criteria and learning items. Cloud Functions only. |
 | `enrollments/{tribeId_uid}` | One student's application to a program and place in a tribe (a tribe added later takes the id `programId_roleId`, so waiting applications join it): path, reason, status and the proof sent for each weekly goal. Cloud Functions only. |
-
-Roadmap counts use the existing Cloud Firestore Native `(default)` database in `asia-south1` through the Admin SDK. The web client cannot read or write these documents. Notes are not included in admin or public responses.
 
 Client SDK access is denied by rules — all reads/writes go through Cloud Functions.
 
@@ -88,13 +82,7 @@ firebase deploy --only firestore,functions,hosting
 - `GET /api/colleges` — active colleges + departments  
 - `GET /api/colleges/:id/stats` — signed-up count  
 - `GET /api/me`, `POST /api/me/profile`, `POST /api/me/discovery` — student Bearer token
-- `GET /api/roadmaps` and `GET /api/roadmaps/:roleId` — published trail content
-- `GET /api/roadmaps/:roleId/counts` — anonymous per-step counts for one version
-- `GET /api/me/roadmap`, `POST /api/me/roadmap/start|switch|checklist|complete|undo|notes|restart` — owner progress and private notes. Trails with `units` unlock per unit: lessons in order, skill units after the Try it unit.
-- `GET /api/me/social`, `POST /api/me/social/visibility|chest` — XP, streak, daily quests and the league opt-in (+10 XP a lesson, +20 for the quiz, IST days)
-- `GET /api/league?scope=college|campus|friends`, `GET /api/classmates?q=`, `POST /api/follow|unfollow`, `GET /api/users/:uid/public` — weekly league and friends
-- `GET /api/admin/roadmaps`, `POST /api/admin/roadmaps/reconcile` — catalog check and count repair, never student notes  
-- `GET /api/me/program`, `POST /api/me/program/apply`, `POST /api/me/program/:tribeId/goals/:week` (link) and `.../file` (PDF or image, 10 MB) — mentorship program. Students apply to the soonest program that hasn't started, under their chosen role; no tribe is needed to apply. Approved students get the four weeks once their role's tribe is open to students. The older lesson path, quests and league screens are gone; their APIs and data remain. Files need Cloud Storage enabled; they are stored under `submissions/{uid}/`.
+- `GET /api/me/program`, `POST /api/me/program/apply`, `POST /api/me/program/:tribeId/goals/:week` (link) and `.../file` (PDF or image, 10 MB) — mentorship program. Students apply to the soonest program that hasn't started, under their chosen role; no tribe is needed to apply. Approved students get the four weeks once their role's tribe is open to students. Files need Cloud Storage enabled; they are stored under `submissions/{uid}/`.
 - `GET /api/me/mentor`, `POST /api/me/mentor/:tribeId/:uid/goals/:week` (weeks 3 and 4) and `.../file` — mentor page at `/#/mentor`. Open to a verified sign-in email listed as a tribe mentor, and only for students assigned to that email.
 - `POST /api/me/program/:tribeId/certificate` (`name`, `address`) — a student whose week 4 goal is approved confirms the certificate name and delivery address
 - `GET /api/certificates/:id` — public check. The certificate page at `/#/verify/:id` is also the printable copy.
@@ -121,4 +109,3 @@ firebase deploy --only firestore,functions,hosting
 - `POST /api/admin/tribes/:id/applications/:uid/recognition` — `certificate` (`issue`, `revoke`, `restore`), `goodiesSent`, `admitted`. CSV export and WhatsApp-ready messages are built in the admin page.
 - `GET /api/admin/users` — paginated directory with scores and join dates
 - `GET /api/admin/users/:uid` — full student profile
-- `GET /api/admin/users/:uid/roadmap` — trail progress only (notes stay private)

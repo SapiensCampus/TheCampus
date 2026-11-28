@@ -1,24 +1,4 @@
 {
-  "indexes": [
-    {
-      "collectionGroup": "publicProfiles",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "visible", "order": "ASCENDING" },
-        { "fieldPath": "weekId", "order": "ASCENDING" },
-        { "fieldPath": "collegeId", "order": "ASCENDING" },
-        { "fieldPath": "xpWeek", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "publicProfiles",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "visible", "order": "ASCENDING" },
-        { "fieldPath": "weekId", "order": "ASCENDING" },
-        { "fieldPath": "xpWeek", "order": "DESCENDING" }
-      ]
-    }
-  ],
+  "indexes": [],
   "fieldOverrides": []
 }

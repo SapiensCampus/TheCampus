@@ -5,7 +5,6 @@ const API_BASE = import.meta.env.VITE_API_BASE || ''
 
 const PUBLIC_TTL_MS = 10 * 60_000
 const STATS_TTL_MS = 60_000
-const ROADMAP_TTL_MS = 30 * 60_000
 
 let meInflight = null
 let meUid = null
@@ -159,28 +158,6 @@ export function joinWaitlist(payload) {
     method: 'POST',
     body: JSON.stringify(payload),
   })
-}
-
-export function fetchRoadmap(roleId, version) {
-  const id = String(roleId || '').trim()
-  const ver = version == null || version === '' ? 'latest' : String(version)
-  const key = `roadmap:${id}:${ver}`
-  const query = version == null || version === '' ? '' : `?version=${encodeURIComponent(version)}`
-  const local = peekMemory(key, ROADMAP_TTL_MS) || readLocal(key, ROADMAP_TTL_MS)
-  const pending = cachedFetch(
-    key,
-    async () => {
-      const data = await request(`/api/roadmaps/${encodeURIComponent(id)}${query}`)
-      writeLocal(key, data)
-      return data
-    },
-    { memoryTtlMs: ROADMAP_TTL_MS }
-  )
-  if (local) {
-    pending.catch(() => {})
-    return Promise.resolve(local)
-  }
-  return pending
 }
 
 const post = (path, body = {}) => authRequest(path, { method: 'POST', body: JSON.stringify(body) })

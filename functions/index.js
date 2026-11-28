@@ -30,8 +30,6 @@ const INVITE_CODES = db.collection("inviteCodes");
 const COLLEGES = db.collection("colleges");
 const DEPARTMENTS = db.collection("departments");
 const USERS = db.collection("users");
-const { SocialService, FirestoreRepo } = require("./social/service");
-const social = new SocialService({ repo: new FirestoreRepo(db) });
 /** Always-allowed admin Google accounts (in addition to Firestore `admins`). */
 const BOOTSTRAP_ADMIN_EMAILS = new Set(["sapienscampus@gmail.com"]);
 
@@ -822,17 +820,6 @@ router.post("/me/discovery", requireStudent, async (req, res) => {
     }
 
     await userRef.set(payload, { merge: true });
-    // +20 XP once, for finishing the quiz. quizDone is idempotent; XP must never fail this save.
-    try {
-      await social.quizDone({
-        uid: req.student.uid,
-        displayName: existingData.displayName || "",
-        collegeId: existingData.collegeId || "",
-        roleId: normalizedSelected?.id || existingData.selectedRole?.id || "",
-      });
-    } catch (_err) {
-      console.error("quiz xp failed");
-    }
     res.json({ ok: true, selectedRole: normalizedSelected });
   } catch (err) {
     console.error(err);
@@ -1398,13 +1385,7 @@ router.get("/admin/users", requireAdmin, async (req, res) => {
     const [snap, totalSnap] = await Promise.all([query.get(), USERS.count().get()]);
     const bare = snap.docs.map((doc) => serializeAdminUser(doc));
     const names = await resolveDirectoryNames(bare);
-    // XP and streak live on the opt-in social profile; read them for this page only.
-    const xp = {};
-    const profileSnaps = await Promise.all(snap.docs.map((doc) => db.collection("publicProfiles").doc(doc.id).get()));
-    profileSnaps.forEach((p) => {
-      if (p.exists) xp[p.id] = { xpTotal: p.data().xpTotal || 0, streak: p.data().streak || 0 };
-    });
-    const users = snap.docs.map((doc) => ({ ...serializeAdminUser(doc, names), ...(xp[doc.id] || {}) }));
+    const users = snap.docs.map((doc) => serializeAdminUser(doc, names));
     const nextCursor = snap.docs.length === limit ? snap.docs[snap.docs.length - 1].id : null;
     res.json({
       ok: true,
@@ -1450,23 +1431,6 @@ router.get("/admin/users/:uid", requireAdmin, async (req, res) => {
   }
 });
 
-let roadmaps = null;
-try {
-  const { createProductionRouter } = require("./roadmap/routes");
-  const roadmapRouter = createProductionRouter({
-    db,
-    users: USERS,
-    admins: ADMINS,
-    bootstrapEmails: BOOTSTRAP_ADMIN_EMAILS,
-    requireStudent,
-    requireAdmin,
-  });
-  roadmaps = roadmapRouter.service;
-  router.use(roadmapRouter);
-} catch (err) {
-  console.error("roadmap routes unavailable", err && err.message ? err.message : "invalid seed");
-}
-
 router.use(
   require("./program/routes").createProgramRouter({
     db,
@@ -1482,11 +1446,12 @@ router.use(
       };
     },
     getCampusLink: async () => String((await QUIZ_META.get()).data()?.whatsappUrl || ""),
-    // A student's "path" is one of the careers on their role's published roadmap.
+    // A student's "path" is one of the careers listed for their role in the quiz settings.
     async getCareers(roleId) {
-      if (!roadmaps || !roleId) return [];
-      await roadmaps.hydrate();
-      return roadmaps.publicRole(roleId, null).role.careers || [];
+      const roleMap = (await QUIZ_META.get()).data()?.roleMap;
+      const roles = Object.values(roleMap && Object.keys(roleMap).length ? roleMap : DEFAULT_ROLE_MAP);
+      const careers = roles.find((r) => r.id === roleId)?.careers || [];
+      return careers.map((c) => ({ id: c.title, title: c.title }));
     },
     getBucket: () =>
       require("firebase-admin/storage")

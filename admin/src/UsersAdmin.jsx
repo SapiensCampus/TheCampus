@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { getUser, getUserRoadmap, listUsers } from './api'
+import { getUser, listUsers } from './api'
 
 const PAGE_SIZE = 25
 const RIASEC_ORDER = ['R', 'I', 'A', 'S', 'E', 'C']
@@ -69,17 +69,8 @@ function Pager({ page, pageSize, total, hasNext, hasPrev, onPrev, onNext, busy }
   )
 }
 
-function progressLabel(trail) {
-  if (!trail) return 'Not started'
-  if (trail.state === 'finished') return 'Finished'
-  if (trail.state === 'on-step') return 'On a step'
-  if (trail.state === 'unknown-trail') return 'Trail missing'
-  return 'In progress'
-}
-
-function UserDetail({ uid, onClose }) {
+export function UserDetail({ uid, onClose }) {
   const [user, setUser] = useState(null)
-  const [roadmap, setRoadmap] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(true)
 
@@ -87,11 +78,9 @@ function UserDetail({ uid, onClose }) {
     let alive = true
     setBusy(true)
     setError('')
-    Promise.all([getUser(uid), getUserRoadmap(uid)])
-      .then(([profile, progress]) => {
-        if (!alive) return
-        setUser(profile.user || null)
-        setRoadmap(progress || null)
+    getUser(uid)
+      .then((profile) => {
+        if (alive) setUser(profile.user || null)
       })
       .catch((err) => {
         if (alive) setError(err.message || 'Failed to load student')
@@ -111,9 +100,6 @@ function UserDetail({ uid, onClose }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
-
-  const trails = roadmap?.trails || []
-  const active = roadmap?.active || null
 
   return (
     <div className="modal-backdrop" onClick={onClose} role="presentation">
@@ -142,8 +128,7 @@ function UserDetail({ uid, onClose }) {
             {busy && (
               <div className="empty">
                 <strong>Loading student…</strong>
-                <p className="muted">Profile and trail progress.</p>
-              </div>
+                              </div>
             )}
             {!busy && error && (
               <div className="flash err" role="alert">
@@ -225,89 +210,6 @@ function UserDetail({ uid, onClose }) {
                           {role.score != null ? ` · ${role.score}` : ''}
                         </span>
                       ))}
-                    </div>
-                  )}
-                </section>
-
-                <section className="user-detail-section">
-                  <div className="user-detail-section-head">
-                    <h3>Trail progress</h3>
-                    <span className="muted">
-                      {roadmap?.noteAccess || 'Notes stay private'}
-                    </span>
-                  </div>
-                  {roadmap?.excluded && (
-                    <p className="callout yellove">This account is excluded from public trail counts.</p>
-                  )}
-                  {!active && trails.length === 0 && (
-                    <div className="empty compact">
-                      <strong>No trail yet</strong>
-                      <p className="muted">Progress appears after they start a role trail.</p>
-                    </div>
-                  )}
-                  {active && (
-                    <div className="trail-active">
-                      <div className="trail-active-top">
-                        <div>
-                          <span className="label">Active trail</span>
-                          <strong>
-                            {active.title || active.roleId}
-                            {active.version ? ` · v${active.version}` : ''}
-                          </strong>
-                        </div>
-                        <span className="tag mint">{progressLabel(active)}</span>
-                      </div>
-                      <div className="trail-meter" aria-hidden="true">
-                        <i
-                          style={{
-                            width: active.total
-                              ? `${Math.round((active.done / active.total) * 100)}%`
-                              : '0%',
-                          }}
-                        />
-                      </div>
-                      <p className="muted">
-                        {active.total ? `${active.done} / ${active.total} steps` : 'No steps'}
-                        {active.currentStep ? ` · now: ${active.currentStep}` : ''}
-                      </p>
-                      {Array.isArray(active.steps) && active.steps.length > 0 && (
-                        <ol className="trail-steps">
-                          {active.steps.map((step) => (
-                            <li
-                              key={step.id}
-                              className={step.completed ? 'done' : ''}
-                            >
-                              <span>{step.title || step.id}</span>
-                              <span className="mono">
-                                {step.completed ? 'Done' : 'Open'}
-                              </span>
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                    </div>
-                  )}
-                  {trails.filter((trail) => !trail.active).length > 0 && (
-                    <div className="trail-other">
-                      <span className="label">Other trails</span>
-                      <ul>
-                        {trails
-                          .filter((trail) => !trail.active)
-                          .map((trail) => (
-                            <li key={`${trail.roleId}:${trail.version}`}>
-                              <strong>{trail.title || trail.roleId}</strong>
-                              <span className="muted">
-                                {progressLabel(trail)}
-                                {trail.total ? ` · ${trail.done}/${trail.total}` : ''}
-                                {trail.archivedAttempts
-                                  ? ` · ${trail.archivedAttempts} restart${
-                                      trail.archivedAttempts === 1 ? '' : 's'
-                                    }`
-                                  : ''}
-                              </span>
-                            </li>
-                          ))}
-                      </ul>
                     </div>
                   )}
                 </section>
@@ -434,7 +336,6 @@ export default function UsersAdmin() {
                       <th>College</th>
                       <th>Role</th>
                       <th>Scores</th>
-                      <th>XP · streak</th>
                       <th>Joined</th>
                       <th />
                     </tr>
@@ -475,7 +376,6 @@ export default function UsersAdmin() {
                         <td>
                           <ScoreChips scores={row.scores} />
                         </td>
-                        <td>{row.xpTotal ? `${row.xpTotal} XP · ${row.streak || 0}d` : '—'}</td>
                         <td>{formatWhen(row.createdAt)}</td>
                         <td className="users-row-action">
                           <span className="btn sm ghost">View</span>

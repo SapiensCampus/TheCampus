@@ -5,9 +5,7 @@
  * Inside a program, one "tribe" per role holds the weeks, seats and mentors.
  */
 
-const { AVATARS } = require("../roadmap/validate");
-
-const ROLE_IDS = Object.keys(AVATARS);
+const ROLE_IDS = ["builders", "hackers", "creators", "connectors", "leaders", "planners"];
 const WEEKS = 4;
 const MAX_ITEMS = 12;
 const MAX_MENTORS = 30;
@@ -53,17 +51,14 @@ function webUrl(value, label) {
   return fail(`${label} needs a link starting with https://`);
 }
 
-/** A learning item is either an existing lesson or a web link. Empty rows are dropped. */
+/** A learning item is a web link. Empty rows are dropped, as are lessons saved by the old roadmaps. */
 function normalizeItems(items, week) {
-  const rows = (Array.isArray(items) ? items : []).filter((i) => i && (i.lessonId || text(i.title, 1) || text(i.url, 1)));
+  const rows = (Array.isArray(items) ? items : []).filter((i) => i && !i.lessonId && (text(i.title, 1) || text(i.url, 1)));
   if (rows.length > MAX_ITEMS) fail(`Week ${week} can have up to ${MAX_ITEMS} learning items.`);
   return rows.map((item, index) => {
     const label = `Week ${week}, item ${index + 1}`;
     const title = text(item.title, 140);
     if (!title) fail(`${label} needs a title.`);
-    if (item.lessonId) {
-      return { title, lessonId: text(item.lessonId, 80), version: Number(item.version) || 1 };
-    }
     return { title, url: webUrl(text(item.url, 500), label) };
   });
 }
@@ -280,7 +275,7 @@ function programView(tribe, enrollment, today) {
       unlocked,
       goal: content.goal,
       passCriteria: unlocked ? content.passCriteria : "",
-      items: unlocked ? content.items : [],
+      items: unlocked ? content.items.filter((item) => item.url) : [],
       due: n === 2 ? tribe.week2Deadline : n === WEEKS ? endOf(tribe) : addDays(tribe.startDate, n * 7 - 1),
       closes: n <= 2 ? tribe.week2Deadline : null,
       canSubmit: canSubmit(tribe, enrollment, n, today),

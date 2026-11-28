@@ -75,7 +75,7 @@ export function Applications({ tribe, onTribe }) {
 }
 
 /** One application with its approve and decline buttons. `closed` means no new approvals. */
-export function ApplicationCard({ row: r, role, closed, busy, onDecide }) {
+export function ApplicationCard({ row: r, role, closed, busy, onDecide, onView }) {
   return (
     <li className="tribe-card">
       <div>
@@ -87,6 +87,11 @@ export function ApplicationCard({ row: r, role, closed, busy, onDecide }) {
       </div>
       <span className={`tag${r.status === 'approved' ? ' mint' : r.status === 'declined' ? ' peach' : ''}`}>{STATUS[r.status]}</span>
       <div className="row">
+        {onView && (
+          <button type="button" className="btn sm" aria-label={`View profile of ${nameOf(r)}`} onClick={() => onView(r.uid)}>
+            View profile
+          </button>
+        )}
         {r.status !== 'approved' && !closed && (
           <button type="button" className="btn sm dark" disabled={busy} aria-label={`Approve ${nameOf(r)}`} onClick={() => onDecide(r, 'approved')}>
             Approve

@@ -927,9 +927,7 @@ td.email {
 }
 
 .user-detail-card .label,
-.user-detail-section .label,
-.trail-active .label,
-.trail-other .label {
+.user-detail-section .label {
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -977,84 +975,9 @@ td.email {
   gap: 6px;
 }
 
-.trail-active {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border: var(--b);
-  background: var(--cream);
-}
-
-.trail-active-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.trail-meter {
-  height: 10px;
-  border: var(--b);
-  background: var(--paper);
-  overflow: hidden;
-}
-
-.trail-meter i {
-  display: block;
-  height: 100%;
-  background: var(--mint);
-  transition: width 220ms ease;
-}
-
-.trail-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.trail-steps li {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 10px;
-  border: var(--b);
-  background: var(--paper);
-  font-size: 13px;
-}
-
-.trail-steps li.done {
-  background: var(--mint);
-}
-
-.trail-other ul {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.trail-other li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 0;
-  border-bottom: var(--b);
-}
-
-.trail-other li:last-child {
-  border-bottom: 0;
-}
-
 .user-detail-meta {
   font-size: 11px;
   color: var(--muted);
-}
-
-.empty.compact {
-  padding: 18px 12px;
 }
 
 @media (max-width: 640px) {
@@ -1069,8 +992,7 @@ td.email {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .users-table .users-row,
-  .trail-meter i {
+  .users-table .users-row {
     transition: none;
   }
 }
@@ -1276,64 +1198,11 @@ td.email {
   }
 }
 
-.roadmap-admin .btn {
-  min-height: 44px;
-}
-
-.roadmap-modes,
-.role-switch,
-.roadmap-actions {
+.mode-tabs,
+.form-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.roadmap-editor {
-  display: grid;
-  grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-.step-picker ol {
-  list-style: none;
-  margin: 8px 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.step-picker button {
-  width: 100%;
-  min-height: 44px;
-  text-align: left;
-  padding: 8px 10px;
-  border: 1.5px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.step-picker button.active {
-  background: var(--y);
-}
-
-.roadmap-editor fieldset {
-  border: 1.5px solid var(--ink);
-  padding: 12px;
-  margin: 0;
-}
-
-@media (max-width: 800px) {
-  .roadmap-editor {
-    grid-template-columns: 1fr;
-  }
-}
-
-.path-panel {
-  display: grid;
-  gap: 16px;
-  max-width: 720px;
 }
 
 /* ——— Tribes ——— */
@@ -1372,6 +1241,7 @@ td.email {
 .mentor-row .meet { grid-column: 1 / -1; }
 .program-admin ul.callout { margin: 0; list-style: disc inside; }
 .program-admin h3 { overflow-wrap: anywhere; }
+.role-counts td { padding-block: 6px; vertical-align: middle; }
 
 .mentor-row,
 .item-row {
@@ -1385,19 +1255,7 @@ td.email {
 
 .item-row > p { align-self: center; }
 
-.program-admin .add-row { align-items: flex-end; }
-
 @media (min-width: 640px) {
   .mentor-row { grid-template-columns: 1fr 1.4fr auto; }
   .item-row { grid-template-columns: 1fr 1.4fr auto; }
-}
-
-.path-editor h3 {
-  margin: 8px 0 0;
-}
-
-.path-editor fieldset {
-  border: 1.5px solid var(--ink);
-  padding: 12px;
-  margin: 0;
 }

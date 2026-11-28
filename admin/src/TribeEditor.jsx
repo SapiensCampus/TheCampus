@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { addTribe, getRoleTrail, saveTribe } from './api'
+import { useState } from 'react'
+import { addTribe, saveTribe } from './api'
 import { addDays, roleName, showDate, weekReady } from './dates'
 import { Applications, Review, Shortlist } from './TribeStudents'
 import Finish from './TribeFinish'
@@ -54,31 +54,14 @@ function Setup({ tribe, patch }) {
 
 function Weeks({ tribe, patch }) {
   const [index, setIndex] = useState(0)
-  const [trail, setTrail] = useState({ roleId: '', version: 1, steps: [], error: '' })
-  const week = tribe.weeks[index]
-
-  useEffect(() => {
-    let alive = true
-    getRoleTrail(tribe.roleId)
-      .then((d) => alive && setTrail({ roleId: tribe.roleId, version: d.role.version, steps: d.role.steps, error: '' }))
-      .catch((e) => alive && setTrail({ roleId: tribe.roleId, version: 1, steps: [], error: e.message }))
-    return () => {
-      alive = false
-    }
-  }, [tribe.roleId])
-
+  // Lessons saved by the old roadmaps are gone; only links remain.
+  const week = { ...tribe.weeks[index], items: tribe.weeks[index].items.filter((item) => !item.lessonId) }
   const patchWeek = (change) => patch({ weeks: tribe.weeks.map((w, n) => (n === index ? { ...w, ...change } : w)) })
   const patchItem = (i, change) => patchWeek({ items: week.items.map((it, n) => (n === i ? { ...it, ...change } : it)) })
-  const addItem = (item) => patchWeek({ items: [...week.items, item] })
-
-  function addLesson(stepId) {
-    const step = trail.steps.find((s) => s.id === stepId)
-    if (step) addItem({ title: step.title, lessonId: step.id, version: trail.version })
-  }
 
   return (
     <div className="stack">
-      <div className="roadmap-modes" role="group" aria-label="Week">
+      <div className="mode-tabs" role="group" aria-label="Week">
         {tribe.weeks.map((w, i) => (
           <button key={i} type="button" className={`btn sm${i === index ? ' dark' : ''}`} aria-pressed={i === index} onClick={() => setIndex(i)}>
             Week {i + 1} {weekReady(w) ? '✓' : ''}
@@ -96,39 +79,27 @@ function Weeks({ tribe, patch }) {
       </label>
 
       <h3>Learning items</h3>
-      {!week.items.length && <p className="muted">No items yet. Add a lesson or a link.</p>}
+      {!week.items.length && <p className="muted">No items yet. Add a link.</p>}
       {week.items.map((item, i) => (
         <div className="item-row" key={i}>
           <label className="field">
-            <span>{item.lessonId ? 'Lesson title' : 'Link title'}</span>
+            <span>Link title</span>
             <input value={item.title} onChange={(e) => patchItem(i, { title: e.target.value })} />
           </label>
-          {item.lessonId ? (
-            <p className="muted">Lesson: {trail.steps.find((s) => s.id === item.lessonId)?.title || item.lessonId}</p>
-          ) : (
-            <label className="field">
-              <span>Web address</span>
-              <input type="url" value={item.url} onChange={(e) => patchItem(i, { url: e.target.value })} placeholder="https://" />
-            </label>
-          )}
+          <label className="field">
+            <span>Web address</span>
+            <input type="url" value={item.url} onChange={(e) => patchItem(i, { url: e.target.value })} placeholder="https://" />
+          </label>
           <button type="button" className="btn sm" aria-label={`Remove ${item.title || 'item'}`} onClick={() => patchWeek({ items: week.items.filter((_, n) => n !== i) })}>
             Remove
           </button>
         </div>
       ))}
       {week.items.length < 12 && (
-        <div className="row add-row">
-          <button type="button" className="btn sm" onClick={() => addItem({ title: '', url: '' })}>Add link</button>
-          <label className="field">
-            <span>Add a lesson</span>
-            <select value="" disabled={trail.roleId !== tribe.roleId || !trail.steps.length} onChange={(e) => addLesson(e.target.value)}>
-              <option value="">Choose a {roleName(tribe.roleId)} lesson</option>
-              {trail.steps.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
-            </select>
-          </label>
+        <div>
+          <button type="button" className="btn sm" onClick={() => patchWeek({ items: [...week.items, { title: '', url: '' }] })}>Add link</button>
         </div>
       )}
-      {trail.error && <p className="flash err" role="alert">Lessons didn’t load: {trail.error}</p>}
     </div>
   )
 }
@@ -194,11 +165,15 @@ export default function TribeEditor({ tribe, onBack, onChanged }) {
       <p className="muted">
         {draft.endDate ? `${showDate(draft.startDate)} to ${showDate(draft.endDate)}` : `Starts ${showDate(draft.startDate)}`}
       </p>
-      <div className="roadmap-modes" role="group" aria-label="Edit">
+      <div className="mode-tabs" role="group" aria-label="Edit">
         <button type="button" className={`btn sm${view === 'setup' ? ' dark' : ''}`} aria-pressed={view === 'setup'} onClick={() => setView('setup')}>Setup</button>
         <button type="button" className={`btn sm${view === 'weeks' ? ' dark' : ''}`} aria-pressed={view === 'weeks'} onClick={() => setView('weeks')}>Weeks</button>
         {draft.id &&
-          [['applications', 'Applications'], ['review', 'Review'], ['shortlist', 'Shortlist'], ['finish', 'Finish']].map(([id, label]) => (
+          [
+            // Applications are handled on the program page; only an older tribe without a program needs them here.
+            ...(draft.programId ? [] : [['applications', 'Applications']]),
+            ['review', 'Review'], ['shortlist', 'Shortlist'], ['finish', 'Finish'],
+          ].map(([id, label]) => (
             <button key={id} type="button" className={`btn sm${view === id ? ' dark' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>
           ))}
       </div>
@@ -213,7 +188,7 @@ export default function TribeEditor({ tribe, onBack, onChanged }) {
       {error && <p className="flash err" role="alert">{error}</p>}
       {message && <p className="flash ok" role="status">{message}</p>}
       {(view === 'setup' || view === 'weeks') && (
-        <div className="roadmap-actions">
+        <div className="form-actions">
           <button type="submit" className="btn dark" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
           {!draft.shortlistedAt && (
             <button type="button" className="btn" disabled={busy} onClick={() => save(!draft.signupOpen)}>

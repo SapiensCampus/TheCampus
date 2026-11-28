@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { applyToProgram, fetchRoadmap, sendGoalFile, sendGoalLink } from '../lib/api'
+import { applyToProgram, sendGoalFile, sendGoalLink } from '../lib/api'
 import { useProgram } from '../lib/program'
 import { useSession } from '../lib/session'
 import { day, roleName } from '../lib/format'
@@ -34,104 +34,32 @@ function Elsewhere({ role }) {
   )
 }
 
-/** A lesson to read. No locks, ticks or points. */
-function LessonDialog({ roleId, lesson, onClose }) {
-  const ref = useRef(null)
-  const [step, setStep] = useState(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    ref.current?.showModal()
-    let alive = true
-    fetchRoadmap(roleId, lesson.version)
-      .then((d) => {
-        if (!alive) return
-        const found = d.role.steps.find((s) => s.id === lesson.lessonId)
-        if (found) setStep(found)
-        else setError('This lesson is no longer available.')
-      })
-      .catch((e) => alive && setError(e.message))
-    return () => {
-      alive = false
-    }
-  }, [roleId, lesson])
-
+function Learning({ items }) {
   return (
-    <dialog ref={ref} className="notes-dialog lesson-read" onClose={onClose} aria-label={lesson.title}>
-      <h2>{lesson.title}</h2>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      {!step && !error && <p className="muted" aria-busy="true">Loading the lesson…</p>}
-      {step && (
-        <>
-          <p>{step.goal}</p>
-          <p>{step.task}</p>
-          <p className="muted">You will make: {step.requiredOutput}</p>
-          {[step.resource, ...(step.links || [])].filter((r) => r?.url).map((r) => (
-            <p key={r.url}>
-              <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a>
-              <span className="muted"> {r.publisher}</span>
-            </p>
-          ))}
-          {step.checklist?.length > 0 && (
-            <>
-              <h3>Check yourself</h3>
-              <ul>{step.checklist.map((c) => <li key={c}>{c}</li>)}</ul>
-            </>
-          )}
-        </>
-      )}
-      <button type="button" className="btn dark block" onClick={() => ref.current?.close()}>Close</button>
-    </dialog>
-  )
-}
-
-function Learning({ roleId, items }) {
-  const [lesson, setLesson] = useState(null)
-  return (
-    <>
-      <ul className="learn">
-        {items.map((item, i) => (
-          <li key={`${item.lessonId || item.url}-${i}`}>
-            {item.lessonId ? (
-              <button type="button" onClick={() => setLesson(item)}>
-                <strong>{item.title}</strong>
-                <small>Lesson</small>
-              </button>
-            ) : (
-              <a href={item.url} target="_blank" rel="noreferrer">
-                <strong>{item.title}</strong>
-                <small>Opens in a new tab</small>
-              </a>
-            )}
-          </li>
-        ))}
-      </ul>
-      {lesson && <LessonDialog roleId={roleId} lesson={lesson} onClose={() => setLesson(null)} />}
-    </>
+    <ul className="learn">
+      {items.map((item, i) => (
+        <li key={`${item.url}-${i}`}>
+          <a href={item.url} target="_blank" rel="noreferrer">
+            <strong>{item.title}</strong>
+            <small>Opens in a new tab</small>
+          </a>
+        </li>
+      ))}
+    </ul>
   )
 }
 
 function ApplyForm({ programId, roleId }) {
   const { show } = useProgram()
-  const [careers, setCareers] = useState(null)
+  const { pack } = useSession()
   const [path, setPath] = useState('')
   const [why, setWhy] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // The paths are the careers listed for this role in the quiz settings.
+  const careers = Object.values(pack?.roleMap || {}).find((r) => r.id === roleId)?.careers || []
 
-  const load = () =>
-    fetchRoadmap(roleId)
-      .then((d) => {
-        setCareers(d.role.careers || [])
-        setError('')
-      })
-      .catch((e) => setError(e.message))
-  useEffect(() => {
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roleId])
-
-  const missing = careers?.length && !path ? 'Choose your path.' : why.trim().length < 10 ? 'Write a sentence about why.' : ''
+  const missing = careers.length && !path ? 'Choose your path.' : why.trim().length < 10 ? 'Write a sentence about why.' : ''
 
   async function submit(e) {
     e.preventDefault()
@@ -148,15 +76,14 @@ function ApplyForm({ programId, roleId }) {
   return (
     <form className="apply" onSubmit={submit}>
       <h2>Apply</h2>
-      {careers?.length > 0 && (
+      {careers.length > 0 && (
         <fieldset>
           <legend>Choose your path</legend>
           {careers.map((c) => (
-            <label key={c.id} className={`check-card${path === c.id ? ' on' : ''}`}>
-              <input type="radio" name="path" value={c.id} checked={path === c.id} onChange={() => setPath(c.id)} />
+            <label key={c.title} className={`check-card${path === c.title ? ' on' : ''}`}>
+              <input type="radio" name="path" value={c.title} checked={path === c.title} onChange={() => setPath(c.title)} />
               <span>
                 <strong>{c.title}</strong>
-                <small>{c.blurb}</small>
               </span>
             </label>
           ))}
@@ -166,13 +93,9 @@ function ApplyForm({ programId, roleId }) {
         <span className="field-label">Why this role?</span>
         <textarea rows={4} maxLength={600} value={why} onChange={(e) => setWhy(e.target.value)} />
       </label>
-      {error && (
-        <p className="form-error" role="alert">
-          {error} {!careers && <button type="button" className="linkish" onClick={load}>Try again</button>}
-        </p>
-      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
       {missing && <p className="muted">{missing}</p>}
-      <button type="submit" className="btn dark lg block" disabled={busy || !careers || Boolean(missing)}>
+      <button type="submit" className="btn dark lg block" disabled={busy || Boolean(missing)}>
         {busy ? 'Applying…' : 'Apply'}
       </button>
     </form>
@@ -361,7 +284,7 @@ function WeekPanel({ tribe, program, week, today }) {
       {week.items.length > 0 && (
         <>
           <h3>This week’s learning</h3>
-          <Learning roleId={tribe.roleId} items={week.items} />
+          <Learning items={week.items} />
         </>
       )}
     </section>

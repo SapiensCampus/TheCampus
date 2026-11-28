@@ -21,7 +21,6 @@ import {
   updateInvite,
   updateQuestion,
 } from './api'
-import RoadmapAdmin from './RoadmapAdmin'
 import ProgramAdmin from './ProgramAdmin'
 import UsersAdmin from './UsersAdmin'
 import './App.css'
@@ -517,7 +516,7 @@ export default function App() {
     users: {
       mono: 'Students',
       title: 'Users',
-      desc: 'Signed-up students with scores, join date, and trail progress in one place.',
+      desc: 'Signed-up students with scores and join date in one place.',
       sticker: 'Directory ✳',
     },
     questions: {
@@ -543,12 +542,6 @@ export default function App() {
       title: 'Campus',
       desc: 'The campus WhatsApp group that students join after finishing the mentorship.',
       sticker: 'Connect ✳',
-    },
-    roadmaps: {
-      mono: 'Trails',
-      title: 'Roadmaps',
-      desc: 'Build each role trail, then see who is on which step. Student notes stay private.',
-      sticker: 'Versioned ✳',
     },
     programs: {
       mono: 'Mentorship',
@@ -961,16 +954,9 @@ export default function App() {
             onClick={switchTab}
           />
           <NavItem
-            id="roadmaps"
-            label="Roadmaps"
-            code="06"
-            active={tab === 'roadmaps'}
-            onClick={switchTab}
-          />
-          <NavItem
             id="programs"
             label="Programs"
-            code="07"
+            code="06"
             active={tab === 'programs'}
             onClick={switchTab}
           />
@@ -1023,16 +1009,9 @@ export default function App() {
               onClick={switchTab}
             />
             <NavItem
-              id="roadmaps"
-              label="Roadmaps"
-              code="06"
-              active={tab === 'roadmaps'}
-              onClick={switchTab}
-            />
-            <NavItem
               id="programs"
               label="Programs"
-              code="07"
+              code="06"
               active={tab === 'programs'}
               onClick={switchTab}
             />
@@ -1618,8 +1597,6 @@ export default function App() {
               </Window>
             </>
           )}
-
-          {tab === 'roadmaps' && <RoadmapAdmin />}
 
           {tab === 'programs' && <ProgramAdmin />}
 

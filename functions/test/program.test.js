@@ -37,6 +37,12 @@ test("bad input is refused", () => {
   for (const [patch, message] of bad) assert.throws(() => normalizeTribe(ready(patch)), message);
 });
 
+test("lessons saved by the old roadmaps are dropped, links stay", () => {
+  const items = [{ title: "Old lesson", lessonId: "builders-v2-01", version: 2 }, { title: "Read", url: "https://example.com" }];
+  const saved = normalizeTribe(ready({ weeks: [{ ...week, items }] }));
+  assert.deepStrictEqual(saved.weeks[0].items, [{ title: "Read", url: "https://example.com/" }]);
+});
+
 test("counters come from the stored tribe and seats cannot drop below approvals", () => {
   const existing = { ...normalizeTribe(ready()), approvedCount: 3 };
   const next = normalizeTribe(ready({ roleId: "hackers", approvedCount: 0 }), existing);

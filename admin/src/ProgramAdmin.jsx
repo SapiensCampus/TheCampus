@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { addTribe, decideApplication, listProgramApplications, listPrograms, saveProgram } from './api'
 import { addDays, roleName, showDate, weekReady } from './dates'
 import TribeEditor from './TribeEditor'
+import { UserDetail } from './UsersAdmin'
 import { ApplicationCard, Empty, Problem } from './TribeStudents'
 import { useStudents } from './useStudents'
 
@@ -94,13 +95,62 @@ function ProgramForm({ program, onSaved }) {
   )
 }
 
+const STATUSES = ['applied', 'approved', 'declined']
+
+/** How many applied for each role. Choosing a role filters the list below. */
+function ApplicationCounts({ program, rows, role, onRole }) {
+  const line = (id, label, mine, seats) => (
+    <tr key={id || 'all'}>
+      <td>
+        <button type="button" className={`btn sm${role === id ? ' dark' : ''}`} aria-pressed={role === id} onClick={() => onRole(id)}>
+          {label}
+        </button>
+      </td>
+      <td><strong>{mine.length}</strong></td>
+      {STATUSES.map((status) => <td key={status}>{mine.filter((r) => r.status === status).length}</td>)}
+      <td>{seats}</td>
+    </tr>
+  )
+  return (
+    <div className="table-wrap">
+      <table className="role-counts">
+        <thead>
+          <tr>
+            <th>Role</th>
+            <th>Applied</th>
+            <th>Waiting</th>
+            <th>Approved</th>
+            <th>Declined</th>
+            <th>Seats filled</th>
+          </tr>
+        </thead>
+        <tbody>
+          {line('', 'All roles', rows, '')}
+          {ROLES.map((id) => {
+            const tribe = program.tribes.find((t) => t.roleId === id)
+            return line(
+              id,
+              roleName(id),
+              rows.filter((r) => r.roleId === id),
+              tribe ? `${tribe.approvedCount} of ${tribe.seats}` : 'No tribe yet'
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 /** Everyone who applied to this program. Approval works before the role has a tribe. */
 function ProgramApplications({ program, students, onChanged }) {
   const { data, busy, run, load } = students
+  const [role, setRole] = useState('')
+  const [profile, setProfile] = useState('')
   const rows = data?.applications || []
   // Waiting applications first.
-  const sorted = [...rows].sort((a, b) => (b.status === 'applied') - (a.status === 'applied'))
-  const waiting = rows.filter((r) => r.status === 'applied').length
+  const shown = rows
+    .filter((r) => !role || r.roleId === role)
+    .sort((a, b) => (b.status === 'applied') - (a.status === 'applied'))
 
   async function decide(row, decision) {
     if (row.status === 'approved' && !window.confirm(`Remove ${row.name || row.email} from this program?`)) return
@@ -111,31 +161,38 @@ function ProgramApplications({ program, students, onChanged }) {
 
   return (
     <>
-      <h3>Applications</h3>
-      {data && rows.length > 0 && <p role="status"><strong>{waiting} waiting.</strong></p>}
       <Problem students={students} />
       {data && !rows.length && <Empty title="No applications yet">Students can apply as soon as the program exists, up to its start date.</Empty>}
+      {rows.length > 0 && (
+        <>
+          <ApplicationCounts program={program} rows={rows} role={role} onRole={setRole} />
+          <h3 role="status">{role ? roleName(role) : 'All'} applications ({shown.length})</h3>
+        </>
+      )}
+      {rows.length > 0 && !shown.length && <p className="muted">No one has applied for this role yet.</p>}
       <ul className="tribe-list">
-        {sorted.map((r) => {
+        {shown.map((r) => {
           const tribe = program.tribes.find((t) => t.id === r.tribeId)
           return (
             <ApplicationCard
               key={`${r.tribeId}-${r.uid}`}
               row={r}
-              role={`${roleName(r.roleId)}${tribe ? '' : ', no tribe yet'}`}
+              role={roleName(r.roleId)}
               closed={Boolean(tribe?.shortlistedAt)}
               busy={busy}
               onDecide={decide}
+              onView={setProfile}
             />
           )
         })}
       </ul>
+      {profile && <UserDetail uid={profile} onClose={() => setProfile('')} />}
     </>
   )
 }
 
 /** One row per role: the tribe in this program, or ways to add it. */
-function ProgramPage({ program, data, onOpen, onSaved, onBack }) {
+function ProgramPage({ program, data, tab, onTab, onOpen, onSaved, onBack }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const students = useStudents(program.id, listProgramApplications)
@@ -164,11 +221,23 @@ function ProgramPage({ program, data, onOpen, onSaved, onBack }) {
         <button type="button" className="btn sm" onClick={onBack}>← All programs</button>
         <h2>{program.title}</h2>
       </div>
-      <ProgramForm key={program.id} program={program} onSaved={onSaved} />
-      <ProgramApplications program={program} students={students} onChanged={() => onSaved(program)} />
-      <h3>Tribes</h3>
+      <div className="mode-tabs" role="group" aria-label="Program">
+        {[
+          ['applications', `Applications${students.data ? ` (${students.data.applications.length})` : ''}`],
+          ['tribes', 'Tribes'],
+          ['details', 'Title and dates'],
+        ].map(([id, label]) => (
+          <button key={id} type="button" className={`btn sm${tab === id ? ' dark' : ''}`} aria-pressed={tab === id} onClick={() => onTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'details' && <ProgramForm key={program.id} program={program} onSaved={onSaved} />}
+      {tab === 'applications' && (
+        <ProgramApplications program={program} students={students} onChanged={() => onSaved(program)} />
+      )}
       {error && <p className="flash err" role="alert">{error}</p>}
-      <ul className="tribe-list">
+      {tab === 'tribes' && <ul className="tribe-list">
         {ROLES.map((roleId) => {
           const tribe = program.tribes.find((t) => t.roleId === roleId)
           const source = earlier.filter((t) => t.roleId === roleId).sort((a, b) => b.startDate.localeCompare(a.startDate))[0]
@@ -205,7 +274,7 @@ function ProgramPage({ program, data, onOpen, onSaved, onBack }) {
             </li>
           )
         })}
-      </ul>
+      </ul>}
     </>
   )
 }
@@ -281,6 +350,7 @@ export default function ProgramAdmin() {
   const [data, setData] = useState(null)
   const [programId, setProgramId] = useState('')
   const [tribe, setTribe] = useState(null)
+  const [tab, setTab] = useState('applications')
   const [error, setError] = useState('')
 
   const load = () =>
@@ -313,9 +383,27 @@ export default function ProgramAdmin() {
       {tribe ? (
         <TribeEditor key={tribe.id || `${tribe.programId}-${tribe.roleId}`} tribe={tribe} onBack={() => setTribe(null)} onChanged={load} />
       ) : program ? (
-        <ProgramPage program={program} data={data} onOpen={setTribe} onSaved={saved} onBack={() => setProgramId('')} />
+        <ProgramPage
+          program={program}
+          data={data}
+          tab={tab}
+          onTab={setTab}
+          onOpen={setTribe}
+          onSaved={saved}
+          onBack={() => setProgramId('')}
+        />
       ) : (
-        data && <ProgramList data={data} onProgram={setProgramId} onTribe={setTribe} onSaved={saved} />
+        data && (
+          <ProgramList
+            data={data}
+            onProgram={(id) => {
+              setTab('applications')
+              setProgramId(id)
+            }}
+            onTribe={setTribe}
+            onSaved={saved}
+          />
+        )
       )}
     </section>
   )

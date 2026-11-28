@@ -96,8 +96,6 @@ export const listUsers = ({ limit = 25, cursor = '' } = {}) => {
   return request(`/api/admin/users${query ? `?${query}` : ''}`)
 }
 export const getUser = (uid) => request(`/api/admin/users/${encodeURIComponent(uid)}`)
-export const getUserRoadmap = (uid) =>
-  request(`/api/admin/users/${encodeURIComponent(uid)}/roadmap`)
 
 export const listPrograms = () => request('/api/admin/programs')
 export const saveProgram = (id, body) =>
@@ -150,22 +148,3 @@ export async function downloadGoalFile(tribeId, uid, week, fileName) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
-
-export const getRoleTrail = (roleId) => request(`/api/roadmaps/${encodeURIComponent(roleId)}`)
-
-export const getRoadmapCatalog = () => request('/api/admin/roadmaps')
-export const getRoadmapEditor = (roleId) =>
-  request(`/api/admin/roadmaps/editor/${encodeURIComponent(roleId)}`)
-export const saveRoadmapDraft = (roleId, role) =>
-  request(`/api/admin/roadmaps/editor/${encodeURIComponent(roleId)}`, {
-    method: 'PUT',
-    body: JSON.stringify({ role }),
-  })
-export const publishRoadmap = (roleId, role, asNewVersion) =>
-  request(`/api/admin/roadmaps/editor/${encodeURIComponent(roleId)}/publish`, {
-    method: 'POST',
-    body: JSON.stringify({ role, asNewVersion }),
-  })
-export const listRoadmapLearners = () => request('/api/admin/roadmaps/learners')
-export const reconcileRoadmaps = () =>
-  request('/api/admin/roadmaps/reconcile', { method: 'POST', body: JSON.stringify({}) })
