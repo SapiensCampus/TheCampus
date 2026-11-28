@@ -141,21 +141,52 @@
 .unit-banner h2 { margin: 2px 0; font-size: 22px; }
 .unit-banner p { margin: 0; }
 .unit-count { font: 800 16px/1 var(--body); padding: 6px 10px; border: var(--b); background: var(--paper); }
-.nodes { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; justify-items: center; }
-.node-row { transform: translateX(var(--off, 0)); display: grid; justify-items: center; gap: 6px; }
+.nodes { list-style: none; margin: 0; padding: 0; display: grid; gap: 26px; justify-items: center; }
+.node-row {
+  transform: translateX(var(--off, 0)); display: grid; justify-items: center; gap: 6px;
+  animation: node-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+  animation-delay: min(calc(var(--i, 0) * 55ms), 900ms);
+}
 .node-min { font-size: 12px; margin: 0; }
 .path-node {
-  width: 72px; height: 72px; border-radius: 50%; border: var(--b);
+  position: relative; width: 72px; height: 72px; border-radius: 50%; border: var(--b);
   display: grid; place-items: center; font: 800 28px/1 var(--body); cursor: pointer;
   box-shadow: 0 5px 0 var(--ink); background: var(--paper); color: var(--muted);
   transition: transform 160ms ease-out, box-shadow 160ms ease-out;
+}
+.path-node.is-current::after {
+  content: ""; position: absolute; inset: -12px; border-radius: 50%; border: 3px solid var(--ink);
+  animation: ring-pulse 1.8s ease-out infinite; pointer-events: none;
+}
+.path-node.selected { animation: node-pick 320ms cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+/* Route between steps: dotted while ahead, solid ink once done. Sits in the gap under each node. */
+.path-link {
+  position: absolute; top: 100%; left: 50%; margin-left: -100px; width: 200px; height: 26px;
+  overflow: visible; pointer-events: none;
+}
+.path-link path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0.05 0.1; opacity: 0.5; }
+.path-link.done path {
+  stroke-dasharray: 1; opacity: 1;
+  animation: route-draw 520ms ease-out both;
+  animation-delay: min(calc(var(--i, 0) * 55ms + 180ms), 1000ms);
 }
 .path-node:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .path-node.state-available { background: var(--y); color: var(--ink); }
 .path-node.state-completed { background: var(--mint); color: var(--ink); }
 .path-node.state-locked { background: var(--paper); }
 .path-node.selected { outline: 3px solid var(--ink); outline-offset: 3px; }
-.node-pop { border: var(--b); background: var(--paper); box-shadow: var(--sh); padding: 14px; display: grid; gap: 8px; }
+.node-pop {
+  border: var(--b); background: var(--paper); box-shadow: var(--sh); padding: 14px; display: grid; gap: 8px;
+  animation: pop-in 220ms ease-out both;
+}
+.unit-meter { display: block; margin-top: 10px; height: 8px; border: var(--b); background: var(--paper); }
+.unit-meter b { display: block; height: 100%; background: var(--ink); transition: width 300ms ease-out; }
+@keyframes node-in { from { opacity: 0; scale: 0.5; } to { opacity: 1; scale: 1; } }
+@keyframes node-pick { 0% { scale: 0.9; } 60% { scale: 1.08; } 100% { scale: 1; } }
+@keyframes ring-pulse { from { opacity: 0.9; scale: 0.85; } to { opacity: 0; scale: 1.35; } }
+@keyframes route-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pop-in { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
+@keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
 .node-pop p { margin: 0; }
 .node-pop .btn { text-align: center; }
 
@@ -196,7 +227,11 @@
 .people .btn { min-height: 44px; padding: 8px 14px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lesson-bar b, .path-node { transition: none; }
+  .lesson-bar b, .path-node, .unit-meter b { transition: none; }
+  .node-row, .path-node.selected, .path-link.done path, .node-pop, .path-node.is-current::after, .start-bubble {
+    animation: none;
+  }
+  .path-link.done path { stroke-dashoffset: 0; }
 }
 
 .pop-row { width: 100%; }
@@ -216,7 +251,7 @@
 .node-cap small { font: 12px/1 var(--mono); color: var(--muted); }
 .start-bubble {
   background: var(--ink); color: var(--paper); font: 800 13px/1 var(--body); padding: 6px 10px; text-transform: uppercase;
-  margin-bottom: 2px;
+  margin-bottom: 2px; animation: bob 1.6s ease-in-out infinite;
 }
 .today-card {
   display: grid; gap: 6px; padding: 20px 22px; border: var(--b); box-shadow: var(--shl); background: var(--y);
