@@ -2,12 +2,11 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { applyToTribe, fetchRoadmap, sendGoalFile, sendGoalLink } from '../lib/api'
 import { useProgram } from '../lib/program'
 import { useSession } from '../lib/session'
+import { day, roleName } from '../lib/format'
+import { Earned, Finished } from '../components/Recognition'
 import { avatarForRole } from '../lib/roleAvatars'
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024
-const roleName = (id = '') => id.charAt(0).toUpperCase() + id.slice(1)
-const day = (date) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
 
 function Title({ roleId, children }) {
   const avatar = avatarForRole(roleId)
@@ -335,6 +334,7 @@ function WeekPanel({ tribe, program, week, today }) {
       {status === 'approved' && (
         <div className="pg-status approved" role="status">
           <h3>Approved</h3>
+          {sent.comment && <p className="comment">{sent.comment}</p>}
           <Work submission={sent} />
         </div>
       )}
@@ -362,7 +362,7 @@ function WeekPanel({ tribe, program, week, today }) {
   )
 }
 
-function Enrolled({ tribe, program, application, today }) {
+function Enrolled({ tribe, program, application, today, earned }) {
   // Open on work that needs changes, else this week. Stay there after sending, so the result is visible.
   const [picked, setPicked] = useState(() => {
     const redo = program.weeks.find((w) => w.canSubmit && w.submission?.status === 'changes')
@@ -379,7 +379,19 @@ function Enrolled({ tribe, program, application, today }) {
         </p>
       </Title>
       <Strip weeks={program.weeks} week={program.week} phase={program.phase} selected={selected.n} onSelect={setPicked} />
-      <p className="gate-note">{gateText(tribe, program, today)}</p>
+      {program.completion ? (
+        <>
+          <Finished tribeId={tribe.id} completion={program.completion} />
+          {earned}
+        </>
+      ) : (
+        <>
+          <p className="gate-note">{gateText(tribe, program, today)}</p>
+          {program.mentor?.meet && (
+            <p className="gate-note"><strong>Meeting your mentor:</strong> {program.mentor.meet}</p>
+          )}
+        </>
+      )}
       <WeekPanel key={`${selected.n}:${selected.submission?.revision || 0}`} tribe={tribe} program={program} week={selected} today={today} />
     </>
   )
@@ -433,6 +445,8 @@ export default function Program() {
   }
 
   const { state, tribe, next, program, application, today } = data
+  const earned = <Earned data={data} />
+  const finishedHere = state === 'enrolled' && program.completion
   return (
     <div className="pad program">
       {error && <p className="form-error" role="alert">Couldn’t refresh. {error}</p>}
@@ -466,8 +480,9 @@ export default function Program() {
         </>
       )}
       {state === 'enrolled' && (
-        <Enrolled key={tribe.id} tribe={tribe} program={program} application={application} today={today} />
+        <Enrolled key={tribe.id} tribe={tribe} program={program} application={application} today={today} earned={earned} />
       )}
+      {!finishedHere && earned}
       {next && (
         <section className="week">
           <h2>Next {roleName(next.roleId)} tribe is open</h2>

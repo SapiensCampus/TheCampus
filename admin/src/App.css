@@ -1361,6 +1361,15 @@ td.email {
 .tribe-card .row { grid-column: 1 / -1; }
 .tribe-card p { overflow-wrap: anywhere; }
 .tribe-card .why { margin: 6px 0; white-space: pre-line; }
+.review-comment,
+.mentor-pick { flex: 1 1 100%; }
+.counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.counts dd { margin: 0; }
+.program-admin a.btn { align-self: flex-start; }
+@media (min-width: 640px) { .counts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.mentor-row .meet { grid-column: 1 / -1; }
+.program-admin ul.callout { margin: 0; list-style: disc inside; }
+.program-admin h3 { overflow-wrap: anywhere; }
 
 .mentor-row,
 .item-row {

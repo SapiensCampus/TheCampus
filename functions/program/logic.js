@@ -76,7 +76,7 @@ function normalizeMentors(mentors) {
     if (!name) fail(`Add a name for ${email}.`);
     if (seen.has(email)) fail(`${email} is listed twice.`);
     seen.add(email);
-    return { email, name, slots: whole(mentor.slots, `Student slots for ${name}`, 1, 100) };
+    return { email, name, meet: text(mentor.meet, 300), slots: whole(mentor.slots, `Student slots for ${name}`, 1, 100) };
   });
 }
 
@@ -138,6 +138,7 @@ function signupBlockers(tribe, others = []) {
   const slots = mentorSlots(tribe);
   if (tribe.seats > slots) out.push(`${tribe.seats} seats but only ${slots} mentor slots. Add mentors or lower seats.`);
   if (others.some((o) => o.signupOpen)) out.push("Another tribe for this role is already open. Close its signup first.");
+  if (tribe.shortlistedAt) out.push("The shortlist is confirmed, so signup stays closed. Copy this tribe to start the next one.");
   return out;
 }
 
@@ -160,7 +161,7 @@ const isOver = (tribe, today) => today > addDays(tribe.startDate, WEEKS * 7 - 1)
 function isActive(enrollment, tribe, today) {
   if (enrollment.status === "applied") return !isOver(tribe, today);
   if (enrollment.status !== "approved" || enrollment.track === "selfpaced") return false;
-  if (enrollment.track === "mentored") return !enrollment.completedAt;
+  if (enrollment.track === "mentored") return !isComplete(enrollment);
   return !isOver(tribe, today);
 }
 
@@ -227,7 +228,18 @@ function programView(tribe, enrollment, today) {
     };
   });
   const mentor = phase === "mentor" ? tribe.mentors.find((m) => m.email === enrollment.mentorEmail) : null;
-  return { week, phase, weeks, mentor: mentor ? { name: mentor.name } : null };
+  const completion = isComplete(enrollment)
+    ? {
+        name: enrollment.certificate?.name || enrollment.name || "",
+        address: enrollment.address || "",
+        certificate: enrollment.certificate
+          ? { id: enrollment.certificate.id, revoked: !certificateValid(enrollment) }
+          : null,
+        goodiesSent: Boolean(enrollment.goodiesSentAt),
+        admitted: Boolean(enrollment.admittedAt),
+      }
+    : null;
+  return { week, phase, weeks, completion, mentor: mentor ? { name: mentor.name, meet: mentor.meet || "" } : null };
 }
 
 const tribeSummary = (tribe) => ({
@@ -279,8 +291,128 @@ function fileType(bytes) {
   return FILE_TYPES.find((t) => t.match(bytes)) || fail("Send a PDF, PNG, JPG or WEBP file.");
 }
 
+// ——— Review and shortlist ———
+
+/** The next saved version of a goal after a review. `revision` is the one the reviewer saw. */
+function review(enrollment, n, input = {}, reviewer, today) {
+  const goal = enrollment.status === "approved" ? enrollment.goals?.[n] : null;
+  if (!goal) throw new ProgramError(404, "Nothing was sent for this goal.");
+  if (goal.revision !== Number(input.revision)) {
+    throw new ProgramError(409, "The student sent a newer version. Reload to see it.");
+  }
+  if (goal.status === "approved") fail("This goal is already approved.");
+  if (input.decision !== "approved" && input.decision !== "changes") fail("Choose approve or needs changes.");
+  const comment = text(input.comment, 1000);
+  if (input.decision === "changes" && comment.length < 3) fail("Say what needs to change.");
+  return { ...goal, status: input.decision, comment, reviewedBy: reviewer, reviewedOn: today };
+}
+
+/** Both foundation goals approved earns the mentor weeks. */
+const qualifies = (e) => e.status === "approved" && [1, 2].every((n) => e.goals?.[n]?.status === "approved");
+
+/** Why the shortlist cannot be confirmed yet. */
+function shortlistBlockers(tribe, enrollments, today) {
+  if (tribe.shortlistedAt) return ["The shortlist is already confirmed."];
+  const out = [];
+  if (today <= tribe.week2Deadline) out.push(`Week 2 is open until ${tribe.week2Deadline}. Confirm after that.`);
+  const waiting = enrollments
+    .filter((e) => e.status === "approved")
+    .reduce((sum, e) => sum + [1, 2].filter((n) => e.goals?.[n]?.status === "pending").length, 0);
+  if (waiting) out.push(`Week 1 or 2 goals still waiting for review: ${waiting}.`);
+  const earned = enrollments.filter(qualifies).length;
+  const slots = mentorSlots(tribe);
+  if (earned > slots) out.push(`${earned} students qualify but there are only ${slots} mentor slots. Add slots in Setup.`);
+  return out;
+}
+
+// ——— Mentors ———
+
+const isMentored = (e) => e.status === "approved" && e.track === "mentored";
+
+/** The student's mentor, only while that person is still on the tribe's list. */
+const mentorOf = (tribe, e) => (isMentored(e) && tribe.mentorEmails.includes(e.mentorEmail) ? e.mentorEmail : null);
+
+/**
+ * Gives each mentored student without a mentor the one with the most free slots (ties: fewest students).
+ * Never moves an existing assignment or fills past a mentor's slots.
+ */
+function autoAssign(tribe, enrollments) {
+  const free = new Map(tribe.mentors.map((m) => [m.email, m.slots]));
+  const students = enrollments.filter(isMentored);
+  for (const e of students) {
+    const email = mentorOf(tribe, e);
+    if (email) free.set(email, free.get(email) - 1);
+  }
+  const assignments = [];
+  for (const e of students.filter((s) => !mentorOf(tribe, s))) {
+    const load = (m) => m.slots - free.get(m.email);
+    const [best] = [...tribe.mentors].sort((a, b) => free.get(b.email) - free.get(a.email) || load(a) - load(b));
+    if (!best || free.get(best.email) <= 0) break;
+    const { email } = best;
+    const slots = free.get(email);
+    free.set(email, slots - 1);
+    assignments.push({ uid: e.uid, mentorEmail: email });
+  }
+  return assignments;
+}
+
+// ——— Completion and recognition ———
+
+/** A mentored student finishes when the final goal is approved. */
+const isComplete = (e) => isMentored(e) && e.goals?.[WEEKS]?.status === "approved";
+
+/** The certificate name and delivery address a finisher confirms. The name is fixed once issued. */
+function claim(enrollment, input = {}, today, newId) {
+  if (!isComplete(enrollment)) fail("Your certificate opens once your final goal is approved.");
+  const address = text(input.address, 500);
+  if (address.length < 10) fail("Add the full delivery address for your goodies.");
+  if (enrollment.goodiesSentAt && address !== enrollment.address) fail("Your goodies are already on the way.");
+  if (enrollment.certificate) return { address };
+  return { address, certificate: issue(enrollment, input.name, today, newId) };
+}
+
+function issue(enrollment, name, today, newId) {
+  if (!isComplete(enrollment)) fail("This student hasn’t had the final goal approved.");
+  const clean = text(name, 60).replace(/\s+/g, " ");
+  if (clean.length < 2) fail("Add the name to print on the certificate.");
+  return { id: newId(), name: clean, issuedOn: today, revoked: false };
+}
+
+/** Admin changes after completion. Each key is optional. Returns the fields to save. */
+function recognise(enrollment, input = {}, today, newId) {
+  const patch = {};
+  if (input.certificate === "issue") {
+    if (enrollment.certificate) fail("This student already has a certificate.");
+    patch.certificate = issue(enrollment, enrollment.name, today, newId);
+  } else if (input.certificate === "revoke" || input.certificate === "restore") {
+    if (!enrollment.certificate) fail("There is no certificate yet.");
+    patch.certificate = { ...enrollment.certificate, revoked: input.certificate === "revoke" };
+  }
+  for (const [key, field] of [["goodiesSent", "goodiesSentAt"], ["admitted", "admittedAt"]]) {
+    if (typeof input[key] !== "boolean") continue;
+    if (input[key] && !isComplete(enrollment)) fail("This student hasn’t had the final goal approved.");
+    patch[field] = input[key] ? enrollment[field] || today : null;
+  }
+  if (!Object.keys(patch).length) fail("Nothing to change.");
+  return patch;
+}
+
+/** A certificate counts only while it stands and the student keeps their place. */
+const certificateValid = (e) => Boolean(e.certificate) && !e.certificate.revoked && e.status === "approved";
+
 module.exports = {
   ProgramError,
+  isComplete,
+  claim,
+  recognise,
+  certificateValid,
+  isMentored,
+  mentorOf,
+  autoAssign,
+  review,
+  qualifies,
+  mentorSlots,
+  shortlistBlockers,
   ROLE_IDS,
   MAX_FILE_BYTES,
   addDays,

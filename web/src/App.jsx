@@ -14,6 +14,8 @@ import Quests from './screens/Quests'
 import League from './screens/League'
 import Me, { Student } from './screens/Me'
 import Program from './screens/Program'
+import Mentor from './screens/Mentor'
+import Verify from './screens/Verify'
 import './App.css'
 import './duo.css'
 
@@ -91,6 +93,8 @@ function Screens() {
         <Route path="/start/intro" element={<Intro />} />
         <Route path="/quiz" element={<Quiz />} />
         <Route path="/result" element={<Result />} />
+        <Route path="/mentor" element={<Mentor />} />
+        <Route path="/verify/:id" element={<Verify />} />
         <Route element={<RequireRole />}>
           <Route element={<Journey program={false} />}>
             <Route path="/lesson/:stepId" element={<Lesson />} />

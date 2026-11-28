@@ -71,7 +71,7 @@ function StepPopover({ step, unitLocked }) {
 }
 
 export default function Path() {
-  const { go, whatsappUrl } = useSession()
+  const { go } = useSession()
   const t = useTrail()
   const [open, setOpen] = useState('')
   const currentRef = useRef(null)
@@ -196,9 +196,6 @@ export default function Path() {
                 ))
               )}
             </ol>
-            {unit.kind !== 'careers' && whatsappUrl && (
-              <p className="muted">Stuck? <a href={whatsappUrl} target="_blank" rel="noreferrer">Ask in the WhatsApp group</a></p>
-            )}
           </section>
         )
       })}

@@ -541,7 +541,7 @@ export default function App() {
     campus: {
       mono: 'Config',
       title: 'Campus',
-      desc: 'Optional WhatsApp campus group. Discovery trails live in the student app and do not require the group.',
+      desc: 'The campus WhatsApp group that students join after finishing the mentorship.',
       sticker: 'Connect ✳',
     },
     roadmaps: {
@@ -1637,7 +1637,7 @@ export default function App() {
                   />
                 </label>
                 <p className="muted" style={{ fontSize: 13 }}>
-                  Optional campus group link. It does not unlock or hide a student’s roadmap.
+                  Private. Only students you mark as admitted to campus see this link. Turn on “approve new members” in WhatsApp, since links can be forwarded.
                 </p>
                 <button type="submit" className="btn dark sm" disabled={busy}>
                   {busy ? 'Saving…' : 'Save campus config'}

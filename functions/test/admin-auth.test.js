@@ -16,11 +16,24 @@ const TOKENS = {
   verified: { uid: "a", email: "sapienscampus@gmail.com", email_verified: true },
   stranger: { uid: "b", email: "stranger@example.com", email_verified: true },
 };
+// The campus settings hold a private group link; every other document is missing.
+const SECRET = "https://chat.whatsapp.com/private";
 const doc = { get: async () => ({ exists: false, data: () => undefined }), set: async () => {} };
+const meta = { get: async () => ({ exists: true, data: () => ({ whatsappUrl: SECRET }) }), set: async () => {} };
+const question = { id: "q1", data: () => ({ area: "R", title: "t", active: true }) };
+function collection(name) {
+  const self = {
+    doc: () => (name === "quizMeta" ? meta : doc),
+    get: async () => ({ docs: name === "questions" ? [question] : [], empty: name !== "questions" }),
+    where: () => self,
+    limit: () => self,
+  };
+  return self;
+}
 stub("firebase-admin/auth", { getAuth: () => ({ verifyIdToken: async (t) => TOKENS[t] }) });
 stub("firebase-admin/firestore", {
   ...require("firebase-admin/firestore"),
-  getFirestore: () => ({ collection: () => ({ doc: () => doc }) }),
+  getFirestore: () => ({ collection }),
 });
 
 const { api } = require("../index");
@@ -39,4 +52,21 @@ test("admin routes need a verified, allowlisted email", async (t) => {
   assert.strictEqual(await status("noclaim"), 403);
   assert.strictEqual(await status("stranger"), 403);
   assert.strictEqual(await status("verified"), 200);
+
+  // The mentor page is gated the same way, through the real sign-in middleware.
+  const mentor = await fetch(`http://localhost:${server.address().port}/api/me/mentor`, {
+    headers: { authorization: "Bearer unverified" },
+  });
+  assert.strictEqual(mentor.status, 403);
+});
+
+test("public endpoints never send the campus group link", async (t) => {
+  const server = http.createServer(api).listen(0);
+  t.after(() => server.close());
+  for (const path of ["/api/questions", "/api/colleges"]) {
+    const res = await fetch(`http://localhost:${server.address().port}${path}`);
+    const text = await res.text();
+    assert.strictEqual(res.status, 200, `${path}: ${text}`);
+    assert.ok(!text.includes(SECRET) && !text.includes("whatsappUrl"), path);
+  }
 });

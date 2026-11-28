@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { decideApplication, getRoleTrail, listApplications, listTribes, saveTribe } from './api'
+import { getRoleTrail, listTribes, saveTribe } from './api'
+import { showDate } from './dates'
+import { Applications, Review, Shortlist } from './TribeStudents'
+import Finish from './TribeFinish'
+import { STUDENT_APP } from './exports'
 
 const ROLES = ['builders', 'hackers', 'creators', 'connectors', 'leaders', 'planners']
 const roleName = (id) => id.charAt(0).toUpperCase() + id.slice(1)
-const showDate = (date) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 
 function addDays(date, days) {
   if (!date) return ''
@@ -57,7 +59,9 @@ function TribeList({ tribes, onEdit, onCopy }) {
               {t.approvedCount} of {t.seats} seats filled. {t.weeks.filter(weekReady).length} of 4 weeks ready.
             </p>
           </div>
-          <span className={`tag${t.signupOpen ? ' mint' : ''}`}>{t.signupOpen ? 'Signup open' : 'Signup closed'}</span>
+          <span className={`tag${t.signupOpen ? ' mint' : ''}`}>
+            {t.shortlistedAt ? 'Shortlisted' : t.signupOpen ? 'Signup open' : 'Signup closed'}
+          </span>
           <div className="row">
             <button type="button" className="btn sm dark" onClick={() => onEdit(t)}>Edit</button>
             <button type="button" className="btn sm" onClick={() => onCopy(t)}>Copy</button>
@@ -103,6 +107,7 @@ function Setup({ tribe, patch }) {
       </div>
 
       <h3>Mentors</h3>
+      <p className="muted">Mentors sign in with this Google email at {STUDENT_APP}/#/mentor.</p>
       <p className={Number(tribe.seats) > slots ? 'flash err' : 'muted'} role="status">
         {slots} mentor slots for {Number(tribe.seats) || 0} seats.
         {Number(tribe.seats) > slots ? ' Add slots or lower seats before opening signup.' : ''}
@@ -124,10 +129,14 @@ function Setup({ tribe, patch }) {
           <button type="button" className="btn sm" aria-label={`Remove ${m.name || 'mentor'}`} onClick={() => patch({ mentors: tribe.mentors.filter((_, n) => n !== i) })}>
             Remove
           </button>
+          <label className="field meet">
+            <span>How and when to meet (their students see this)</span>
+            <input maxLength={300} value={m.meet || ''} onChange={(e) => patchMentor(i, { meet: e.target.value })} placeholder="Saturdays 6 pm on Google Meet, link shared on WhatsApp" />
+          </label>
         </div>
       ))}
       <div>
-        <button type="button" className="btn sm" onClick={() => patch({ mentors: [...tribe.mentors, { name: '', email: '', slots: 5 }] })}>
+        <button type="button" className="btn sm" onClick={() => patch({ mentors: [...tribe.mentors, { name: '', email: '', meet: '', slots: 5 }] })}>
           Add mentor
         </button>
       </div>
@@ -216,90 +225,6 @@ function Weeks({ tribe, patch }) {
   )
 }
 
-const STATUS = { applied: 'Applied', approved: 'Approved', declined: 'Declined' }
-
-function Applications({ tribe, onSeats }) {
-  const [rows, setRows] = useState(null)
-  const [busy, setBusy] = useState('')
-  const [error, setError] = useState('')
-
-  const load = () =>
-    listApplications(tribe.id)
-      .then((d) => {
-        setRows(d.applications)
-        setError('')
-      })
-      .catch((e) => setError(e.message))
-  useEffect(() => {
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tribe.id])
-
-  async function decide(row, decision) {
-    if (row.status === 'approved' && !window.confirm(`Remove ${row.name || row.email} from this tribe?`)) return
-    setBusy(row.uid)
-    setError('')
-    try {
-      const res = await decideApplication(tribe.id, row.uid, decision)
-      setRows((list) => list.map((r) => (r.uid === row.uid ? { ...r, status: res.status } : r)))
-      onSeats(res.approvedCount)
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setBusy('')
-    }
-  }
-
-  const count = (status) => (rows || []).filter((r) => r.status === status).length
-
-  return (
-    <div className="stack">
-      <p role="status">
-        <strong>{tribe.approvedCount} of {tribe.seats} seats filled.</strong>
-        {rows ? ` ${count('applied')} waiting, ${count('declined')} declined.` : ''}
-      </p>
-      {error && (
-        <div className="flash err" role="alert">
-          <div>{error}</div>
-          <button type="button" className="btn sm" onClick={load}>Reload</button>
-        </div>
-      )}
-      {!rows && !error && <p className="muted" aria-busy="true">Loading applications…</p>}
-      {rows && !rows.length && (
-        <div className="empty">
-          <strong>No applications yet</strong>
-          <p>They appear here once signup is open and students apply.</p>
-        </div>
-      )}
-      <ul className="tribe-list">
-        {(rows || []).map((r) => (
-          <li key={r.uid} className="tribe-card">
-            <div>
-              <h3>{r.name || r.email}</h3>
-              <p className="muted">{[r.email, r.collegeId, r.pathTitle].filter(Boolean).join(', ')}</p>
-              <p className="why">{r.why}</p>
-              <p className="muted">Applied {showDate(r.appliedOn)}</p>
-            </div>
-            <span className={`tag${r.status === 'approved' ? ' mint' : r.status === 'declined' ? ' peach' : ''}`}>{STATUS[r.status]}</span>
-            <div className="row">
-              {r.status !== 'approved' && (
-                <button type="button" className="btn sm dark" disabled={Boolean(busy)} aria-label={`Approve ${r.name || r.email}`} onClick={() => decide(r, 'approved')}>
-                  Approve
-                </button>
-              )}
-              {r.status !== 'declined' && (
-                <button type="button" className="btn sm" disabled={Boolean(busy)} aria-label={`Decline ${r.name || r.email}`} onClick={() => decide(r, 'declined')}>
-                  {r.status === 'approved' ? 'Remove' : 'Decline'}
-                </button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
 export default function ProgramAdmin() {
   const [tribes, setTribes] = useState(null)
   const [draft, setDraft] = useState(null)
@@ -353,9 +278,9 @@ export default function ProgramAdmin() {
     }
   }
 
-  // Approvals are saved at once, so they don't count as unsaved edits.
-  function seatsChanged(approvedCount) {
-    setDraft((cur) => ({ ...cur, approvedCount }))
+  // Approvals and the shortlist are saved at once, so they don't count as unsaved edits.
+  function tribeChanged(change) {
+    setDraft((cur) => ({ ...cur, ...change }))
     load()
   }
 
@@ -405,23 +330,29 @@ export default function ProgramAdmin() {
           <div className="roadmap-modes" role="group" aria-label="Edit">
             <button type="button" className={`btn sm${view === 'setup' ? ' dark' : ''}`} aria-pressed={view === 'setup'} onClick={() => setView('setup')}>Setup</button>
             <button type="button" className={`btn sm${view === 'weeks' ? ' dark' : ''}`} aria-pressed={view === 'weeks'} onClick={() => setView('weeks')}>Weeks</button>
-            {draft.id && (
-              <button type="button" className={`btn sm${view === 'applications' ? ' dark' : ''}`} aria-pressed={view === 'applications'} onClick={() => setView('applications')}>Applications</button>
-            )}
+            {draft.id &&
+              [['applications', 'Applications'], ['review', 'Review'], ['shortlist', 'Shortlist'], ['finish', 'Finish']].map(([id, label]) => (
+                <button key={id} type="button" className={`btn sm${view === id ? ' dark' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>
+              ))}
           </div>
 
           {view === 'setup' && <Setup tribe={draft} patch={patch} />}
           {view === 'weeks' && <Weeks tribe={draft} patch={patch} />}
-          {view === 'applications' && <Applications tribe={draft} onSeats={seatsChanged} />}
+          {view === 'applications' && <Applications tribe={draft} onTribe={tribeChanged} />}
+          {view === 'review' && <Review tribe={draft} />}
+          {view === 'shortlist' && <Shortlist tribe={draft} unsaved={dirty} onTribe={tribeChanged} />}
+          {view === 'finish' && <Finish tribe={draft} />}
 
           {error && <p className="flash err" role="alert">{error}</p>}
           {message && <p className="flash ok" role="status">{message}</p>}
-          {view !== 'applications' && (
+          {(view === 'setup' || view === 'weeks') && (
             <div className="roadmap-actions">
               <button type="submit" className="btn dark" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-              <button type="button" className="btn" disabled={busy} onClick={() => save(!draft.signupOpen)}>
-                {draft.signupOpen ? 'Save and close signup' : 'Save and open signup'}
-              </button>
+              {!draft.shortlistedAt && (
+                <button type="button" className="btn" disabled={busy} onClick={() => save(!draft.signupOpen)}>
+                  {draft.signupOpen ? 'Save and close signup' : 'Save and open signup'}
+                </button>
+              )}
             </div>
           )}
         </form>

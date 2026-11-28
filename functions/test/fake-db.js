@@ -14,15 +14,21 @@ function fakeDb() {
       });
       return {
         ...query(() => true),
-        where: (field, _op, value) => query((d) => d[field] === value),
+        where: (field, op, value) =>
+          query((d) => {
+            const found = field.split(".").reduce((at, key) => at?.[key], d);
+            return op === "array-contains" ? Boolean(found?.includes(value)) : found === value;
+          }),
         doc: (id = `id${next++}`) => ({
           id,
           get: async () => snap(id),
-          write: (data) => docs.set(id, { ...data, createdAt: "now", updatedAt: "now" }),
+          write: (data) => docs.set(id, { createdAt: "now", ...data, updatedAt: "now" }),
+          merge: (data) => docs.set(id, { ...docs.get(id), ...data, updatedAt: "now" }),
         }),
       };
     },
-    runTransaction: (fn) => fn({ get: (target) => target.get(), set: (ref, data) => ref.write(data) }),
+    runTransaction: (fn) =>
+      fn({ get: (target) => target.get(), set: (ref, data) => ref.write(data), update: (ref, data) => ref.merge(data) }),
   };
 }
 

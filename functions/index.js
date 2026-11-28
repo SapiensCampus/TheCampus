@@ -268,6 +268,7 @@ async function requireStudent(req, res, next) {
     req.student = {
       uid: decoded.uid,
       email: (decoded.email || "").toLowerCase(),
+      emailVerified: decoded.email_verified === true,
       name: decoded.name || "",
     };
     return next();
@@ -439,7 +440,6 @@ router.get("/questions", async (_req, res) => {
       anchors: pack.anchors,
       roleMap: pack.roleMap,
       boosts: pack.boosts,
-      whatsappUrl: pack.whatsappUrl,
       questions: pack.questions.map(({ id, area, title, cue, icon, scene, sortOrder }) => ({
         id,
         area,
@@ -500,12 +500,7 @@ router.get("/colleges", async (_req, res) => {
       res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
       return res.json(cached);
     }
-    const [collegeSnap, deptSnap, metaSnap] = await Promise.all([
-      COLLEGES.get(),
-      DEPARTMENTS.get(),
-      QUIZ_META.get(),
-    ]);
-    const meta = await ensureDiscoveryMeta(metaSnap.data() || {});
+    const [collegeSnap, deptSnap] = await Promise.all([COLLEGES.get(), DEPARTMENTS.get()]);
     const departments = deptSnap.docs
       .map((doc) => {
         const data = doc.data();
@@ -535,7 +530,6 @@ router.get("/colleges", async (_req, res) => {
       ok: true,
       colleges,
       departments,
-      whatsappUrl: String(meta.whatsappUrl || ""),
     };
     setPublicCache("colleges", body);
     res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
@@ -1484,8 +1478,10 @@ router.use(
         roleId: data.selectedRole?.id || "",
         displayName: data.displayName || "",
         collegeId: data.collegeId || "",
+        mobile: data.mobile || "",
       };
     },
+    getCampusLink: async () => String((await QUIZ_META.get()).data()?.whatsappUrl || ""),
     // A student's "path" is one of the careers on their role's published roadmap.
     async getCareers(roleId) {
       if (!roadmaps || !roleId) return [];
