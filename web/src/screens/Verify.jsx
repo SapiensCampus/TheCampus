@@ -20,8 +20,8 @@ function Certificate({ c }) {
         <p>This certifies that</p>
         <h1>{c.name}</h1>
         <p>
-          completed the four-week <b>{roleName(c.roleId)}</b> mentorship{c.pathTitle ? <> on the <b>{c.pathTitle}</b> path</> : null},
-          which began on {longDate(c.startDate)}.
+          completed the four-week <b>{roleName(c.roleId)}</b> mentorship{c.pathTitle ? <> on the <b>{c.pathTitle}</b> path</> : null}
+          {c.programTitle ? <> in <b>{c.programTitle}</b></> : null}, which began on {longDate(c.startDate)}.
         </p>
         {avatar && <img className="certificate-mascot" src={avatar.src} alt="" width="120" height="120" />}
         <footer>

@@ -19,6 +19,11 @@ const body = (patch = {}) => ({
 });
 const tribe = (patch) => ({ id: "t1", ...logic.normalizeTribe(body()), ...patch });
 const approved = (patch) => ({ tribeId: "t1", status: "approved", track: null, goals: {}, ...patch });
+/** Creates a program with the tribe's dates, then the tribe inside it. */
+async function addTribe(call, json) {
+  const { program } = await call("/admin/programs", { admin: true, json: { title: "Spring", startDate: json.startDate } });
+  return call(`/admin/programs/${program.id}/tribes`, { admin: true, json });
+}
 
 test("weeks count from the start date", () => {
   const days = ["2027-01-03", "2027-01-04", "2027-01-10", "2027-01-11", "2027-02-20"];
@@ -97,10 +102,12 @@ test("apply, approve up to the seat limit, then send a goal", async (t) => {
     return { status: res.status, ...(await res.json().catch(() => ({}))) };
   };
 
-  assert.strictEqual((await call("/me/program", { uid: "ana" })).live, false);
-  const { tribe: made } = await call("/admin/tribes", { admin: true, json: body() });
+  assert.strictEqual((await call("/me/program", { uid: "ana" })).state, "none");
+  const { tribe: made } = await addTribe(call, body());
   const open = await call("/me/program", { uid: "ana" });
-  assert.deepStrictEqual([open.live, open.state, open.tribe.goals.length], [true, "open", 4]);
+  assert.deepStrictEqual([open.state, open.tribe.title, open.tribe.goals.length], ["open", "Spring", 4]);
+  // Another role sees nothing from this tribe.
+  assert.deepStrictEqual([(await call("/me/program", { uid: "carl" })).state, (await call("/me/program", { uid: "carl" })).tribe], ["none", null]);
   assert.strictEqual(open.tribe.mentors, undefined);
 
   const apply = (uid, extra) => call("/me/program/apply", { uid, json: { tribeId: made.id, path: "developer", why: "I want to build useful things.", ...extra } });
@@ -209,7 +216,7 @@ test("review goals, download a file, confirm the shortlist and add a late studen
   };
 
   const setup = body({ seats: 3, mentors: [{ email: "asha@example.com", name: "Asha", slots: 3 }] });
-  const { tribe: made } = await call("/admin/tribes", { json: setup });
+  const { tribe: made } = await addTribe(call, setup);
   const base = `/admin/tribes/${made.id}`;
   for (const uid of ["ana", "ben", "cara", "dev"]) {
     await call("/me/program/apply", { uid, json: { tribeId: made.id, why: "I want to build useful things." } });
@@ -333,7 +340,7 @@ test("mentors see and review only their own students", async (t) => {
     { email: "ravi@example.com", name: "Ravi", slots: 1 },
   ];
   const setup = body({ seats: 2, mentors });
-  const { tribe: made } = await call("/admin/tribes", { json: setup });
+  const { tribe: made } = await addTribe(call, setup);
   const base = `/admin/tribes/${made.id}`;
   for (const uid of ["ana", "ben"]) {
     await call("/me/program/apply", { uid, json: { tribeId: made.id, why: "I want to build useful things." } });
@@ -440,7 +447,7 @@ test("certificate, public verify, goodies and a gated campus link", async (t) =>
     return { status: res.status, ...(await res.json().catch(() => ({}))) };
   };
   const mentors = [{ email: "asha@example.com", name: "Asha", slots: 2 }];
-  const { tribe: made } = await call("/admin/tribes", { json: body({ seats: 2, mentors }) });
+  const { tribe: made } = await addTribe(call, body({ seats: 2, mentors }));
   const base = `/admin/tribes/${made.id}`;
   for (const uid of ["ana", "ben"]) {
     await call("/me/program/apply", { uid, json: { tribeId: made.id, path: "developer", why: "I want to build useful things." } });
@@ -474,7 +481,7 @@ test("certificate, public verify, goodies and a gated campus link", async (t) =>
 
   const verified = await call(`/certificates/${certId}`, { anon: true });
   assert.deepStrictEqual(verified.certificate, {
-    id: certId, valid: true, name: "Ana Rao", roleId: "builders", pathTitle: "Developer", startDate: "2027-01-04", issuedOn: "2027-01-26",
+    id: certId, valid: true, name: "Ana Rao", programTitle: "Spring", roleId: "builders", pathTitle: "Developer", startDate: "2027-01-04", issuedOn: "2027-01-26",
   });
   assert.strictEqual((await call("/certificates/0000000000000000", { anon: true })).status, 404);
   assert.strictEqual((await call("/certificates/not-an-id", { anon: true })).status, 404);
@@ -496,4 +503,27 @@ test("certificate, public verify, goodies and a gated campus link", async (t) =>
   await call(`${base}/applications/ana`, { json: { decision: "declined" } });
   assert.strictEqual((await call(`/certificates/${certId}`, { anon: true })).certificate.valid, false);
   assert.strictEqual((await call("/me/program", { uid: "ana" })).campus, null);
+});
+
+test("the home screen follows the chosen role", () => {
+  const make = (id, roleId, startDate, patch) => ({
+    id, ...logic.normalizeTribe(body({ roleId, startDate })), ...patch,
+  });
+  const tribes = [
+    make("later", "builders", "2027-03-01"),
+    make("soon", "builders", "2027-01-04"),
+    make("past", "builders", "2026-09-07"),
+    make("hack", "hackers", "2027-01-04"),
+  ];
+  const see = (roleId, enrollments = [], today = "2026-12-20") =>
+    logic.studentState({ roleId, tribes, enrollments, today });
+  assert.strictEqual(see("builders").tribe.id, "soon");
+  assert.strictEqual(see("hackers").tribe.id, "hack");
+  assert.strictEqual(see("creators").state, "none");
+  assert.strictEqual(see("").state, "none");
+  // An application in one role is not shown under another, and says why applying is blocked there.
+  const applied = [{ tribeId: "soon", status: "applied" }];
+  assert.deepStrictEqual([see("builders", applied).state, see("builders", applied).elsewhere], ["applied", null]);
+  const other = see("hackers", applied);
+  assert.deepStrictEqual([other.state, other.tribe.id, other.elsewhere], ["open", "hack", "builders"]);
 });

@@ -99,12 +99,16 @@ export const getUser = (uid) => request(`/api/admin/users/${encodeURIComponent(u
 export const getUserRoadmap = (uid) =>
   request(`/api/admin/users/${encodeURIComponent(uid)}/roadmap`)
 
-export const listTribes = () => request('/api/admin/tribes')
-export const saveTribe = (id, body) =>
-  request(id ? `/api/admin/tribes/${encodeURIComponent(id)}` : '/api/admin/tribes', {
+export const listPrograms = () => request('/api/admin/programs')
+export const saveProgram = (id, body) =>
+  request(id ? `/api/admin/programs/${encodeURIComponent(id)}` : '/api/admin/programs', {
     method: id ? 'PUT' : 'POST',
     body: JSON.stringify(body),
   })
+export const addTribe = (programId, body) =>
+  request(`/api/admin/programs/${encodeURIComponent(programId)}/tribes`, { method: 'POST', body: JSON.stringify(body) })
+export const saveTribe = (id, body) =>
+  request(`/api/admin/tribes/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) })
 export const listApplications = (tribeId) =>
   request(`/api/admin/tribes/${encodeURIComponent(tribeId)}/applications`)
 export const decideApplication = (tribeId, uid, decision) =>

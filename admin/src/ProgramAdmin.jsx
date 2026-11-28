@@ -1,26 +1,19 @@
 import { useEffect, useState } from 'react'
-import { getRoleTrail, listTribes, saveTribe } from './api'
-import { showDate } from './dates'
-import { Applications, Review, Shortlist } from './TribeStudents'
-import Finish from './TribeFinish'
-import { STUDENT_APP } from './exports'
+import { addTribe, listPrograms, saveProgram } from './api'
+import { addDays, roleName, showDate, weekReady } from './dates'
+import TribeEditor from './TribeEditor'
 
 const ROLES = ['builders', 'hackers', 'creators', 'connectors', 'leaders', 'planners']
-const roleName = (id) => id.charAt(0).toUpperCase() + id.slice(1)
-
-function addDays(date, days) {
-  if (!date) return ''
-  const d = new Date(`${date}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
-}
 
 const emptyWeek = () => ({ goal: '', passCriteria: '', items: [] })
-const blankTribe = () => ({
+const blankTribe = (program, roleId) => ({
   id: '',
-  roleId: 'builders',
-  startDate: '',
-  week2Deadline: '',
+  programId: program.id,
+  programTitle: program.title,
+  roleId,
+  startDate: program.startDate,
+  endDate: program.endDate,
+  week2Deadline: addDays(program.startDate, 11),
   seats: 0,
   signupOpen: false,
   approvedCount: 0,
@@ -28,334 +21,252 @@ const blankTribe = () => ({
   weeks: [emptyWeek(), emptyWeek(), emptyWeek(), emptyWeek()],
 })
 
-/** A new draft with the same role, mentors and weekly content. Dates are chosen again. */
-const copyOf = (tribe) => ({
-  ...blankTribe(),
-  roleId: tribe.roleId,
-  seats: tribe.seats,
-  mentors: structuredClone(tribe.mentors),
-  weeks: structuredClone(tribe.weeks),
+/** A new draft in `program` with an earlier tribe's mentors and weekly content. */
+const copyOf = (program, source) => ({
+  ...blankTribe(program, source.roleId),
+  seats: source.seats,
+  mentors: structuredClone(source.mentors),
+  weeks: structuredClone(source.weeks),
 })
 
-const weekReady = (w) => Boolean(w.goal && w.passCriteria)
+const summary = (t) =>
+  `${t.approvedCount} of ${t.seats} seats filled. ${t.weeks.filter(weekReady).length} of 4 weeks ready.`
+const status = (t) => (t.shortlistedAt ? 'Shortlisted' : t.signupOpen ? 'Signup open' : 'Signup closed')
 
-function TribeList({ tribes, onEdit, onCopy }) {
-  if (!tribes.length) {
-    return (
-      <div className="empty">
-        <strong>No tribes yet</strong>
-        <p>Create one, add its four weeks and mentors, then open signup.</p>
-      </div>
-    )
-  }
-  return (
-    <ul className="tribe-list">
-      {tribes.map((t) => (
-        <li key={t.id} className="tribe-card">
-          <div>
-            <h3>{roleName(t.roleId)} tribe</h3>
-            <p>Starts {showDate(t.startDate)}</p>
-            <p className="muted">
-              {t.approvedCount} of {t.seats} seats filled. {t.weeks.filter(weekReady).length} of 4 weeks ready.
-            </p>
-          </div>
-          <span className={`tag${t.signupOpen ? ' mint' : ''}`}>
-            {t.shortlistedAt ? 'Shortlisted' : t.signupOpen ? 'Signup open' : 'Signup closed'}
-          </span>
-          <div className="row">
-            <button type="button" className="btn sm dark" onClick={() => onEdit(t)}>Edit</button>
-            <button type="button" className="btn sm" onClick={() => onCopy(t)}>Copy</button>
-          </div>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function Setup({ tribe, patch }) {
-  const slots = tribe.mentors.reduce((sum, m) => sum + (Number(m.slots) || 0), 0)
-  const patchMentor = (i, change) =>
-    patch({ mentors: tribe.mentors.map((m, n) => (n === i ? { ...m, ...change } : m)) })
-
-  function setStart(startDate) {
-    // Keep a hand-picked deadline; move it only while it still follows the day 12 default.
-    const followsDefault = !tribe.week2Deadline || tribe.week2Deadline === addDays(tribe.startDate, 11)
-    patch({ startDate, ...(followsDefault ? { week2Deadline: addDays(startDate, 11) } : {}) })
-  }
-
-  return (
-    <div className="stack">
-      <div className="grid two">
-        <label className="field">
-          <span>Role</span>
-          <select value={tribe.roleId} disabled={Boolean(tribe.id)} onChange={(e) => patch({ roleId: e.target.value, weeks: tribe.weeks.map((w) => ({ ...w, items: w.items.filter((i) => !i.lessonId) })) })}>
-            {ROLES.map((id) => <option key={id} value={id}>{roleName(id)}</option>)}
-          </select>
-        </label>
-        <label className="field">
-          <span>Seats</span>
-          <input type="number" min={tribe.approvedCount} max={500} value={tribe.seats} onChange={(e) => patch({ seats: e.target.value })} />
-        </label>
-        <label className="field">
-          <span>Start date</span>
-          <input type="date" required value={tribe.startDate} onChange={(e) => setStart(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Week 2 deadline</span>
-          <input type="date" value={tribe.week2Deadline} min={addDays(tribe.startDate, 7)} max={addDays(tribe.startDate, 13)} onChange={(e) => patch({ week2Deadline: e.target.value })} />
-        </label>
-      </div>
-
-      <h3>Mentors</h3>
-      <p className="muted">Mentors sign in with this Google email at {STUDENT_APP}/#/mentor.</p>
-      <p className={Number(tribe.seats) > slots ? 'flash err' : 'muted'} role="status">
-        {slots} mentor slots for {Number(tribe.seats) || 0} seats.
-        {Number(tribe.seats) > slots ? ' Add slots or lower seats before opening signup.' : ''}
-      </p>
-      {tribe.mentors.map((m, i) => (
-        <div className="mentor-row" key={i}>
-          <label className="field">
-            <span>Name</span>
-            <input value={m.name} onChange={(e) => patchMentor(i, { name: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>Google email</span>
-            <input type="email" value={m.email} onChange={(e) => patchMentor(i, { email: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>Students</span>
-            <input type="number" min={1} max={100} value={m.slots} onChange={(e) => patchMentor(i, { slots: e.target.value })} />
-          </label>
-          <button type="button" className="btn sm" aria-label={`Remove ${m.name || 'mentor'}`} onClick={() => patch({ mentors: tribe.mentors.filter((_, n) => n !== i) })}>
-            Remove
-          </button>
-          <label className="field meet">
-            <span>How and when to meet (their students see this)</span>
-            <input maxLength={300} value={m.meet || ''} onChange={(e) => patchMentor(i, { meet: e.target.value })} placeholder="Saturdays 6 pm on Google Meet, link shared on WhatsApp" />
-          </label>
-        </div>
-      ))}
-      <div>
-        <button type="button" className="btn sm" onClick={() => patch({ mentors: [...tribe.mentors, { name: '', email: '', meet: '', slots: 5 }] })}>
-          Add mentor
-        </button>
-      </div>
-    </div>
-  )
-}
-
-function Weeks({ tribe, patch }) {
-  const [index, setIndex] = useState(0)
-  const [trail, setTrail] = useState({ roleId: '', version: 1, steps: [], error: '' })
-  const week = tribe.weeks[index]
-
-  useEffect(() => {
-    let alive = true
-    getRoleTrail(tribe.roleId)
-      .then((d) => alive && setTrail({ roleId: tribe.roleId, version: d.role.version, steps: d.role.steps, error: '' }))
-      .catch((e) => alive && setTrail({ roleId: tribe.roleId, version: 1, steps: [], error: e.message }))
-    return () => {
-      alive = false
-    }
-  }, [tribe.roleId])
-
-  const patchWeek = (change) => patch({ weeks: tribe.weeks.map((w, n) => (n === index ? { ...w, ...change } : w)) })
-  const patchItem = (i, change) => patchWeek({ items: week.items.map((it, n) => (n === i ? { ...it, ...change } : it)) })
-  const addItem = (item) => patchWeek({ items: [...week.items, item] })
-
-  function addLesson(stepId) {
-    const step = trail.steps.find((s) => s.id === stepId)
-    if (step) addItem({ title: step.title, lessonId: step.id, version: trail.version })
-  }
-
-  return (
-    <div className="stack">
-      <div className="roadmap-modes" role="group" aria-label="Week">
-        {tribe.weeks.map((w, i) => (
-          <button key={i} type="button" className={`btn sm${i === index ? ' dark' : ''}`} aria-pressed={i === index} onClick={() => setIndex(i)}>
-            Week {i + 1} {weekReady(w) ? '✓' : ''}
-          </button>
-        ))}
-      </div>
-
-      <label className="field">
-        <span>Week {index + 1} goal</span>
-        <input maxLength={200} value={week.goal} onChange={(e) => patchWeek({ goal: e.target.value })} placeholder="One thing the student makes or does" />
-      </label>
-      <label className="field">
-        <span>Pass criteria</span>
-        <textarea rows={3} maxLength={1000} value={week.passCriteria} onChange={(e) => patchWeek({ passCriteria: e.target.value })} placeholder="What must be true for you to approve it" />
-      </label>
-
-      <h3>Learning items</h3>
-      {!week.items.length && <p className="muted">No items yet. Add a lesson or a link.</p>}
-      {week.items.map((item, i) => (
-        <div className="item-row" key={i}>
-          <label className="field">
-            <span>{item.lessonId ? 'Lesson title' : 'Link title'}</span>
-            <input value={item.title} onChange={(e) => patchItem(i, { title: e.target.value })} />
-          </label>
-          {item.lessonId ? (
-            <p className="muted">Lesson: {trail.steps.find((s) => s.id === item.lessonId)?.title || item.lessonId}</p>
-          ) : (
-            <label className="field">
-              <span>Web address</span>
-              <input type="url" value={item.url} onChange={(e) => patchItem(i, { url: e.target.value })} placeholder="https://" />
-            </label>
-          )}
-          <button type="button" className="btn sm" aria-label={`Remove ${item.title || 'item'}`} onClick={() => patchWeek({ items: week.items.filter((_, n) => n !== i) })}>
-            Remove
-          </button>
-        </div>
-      ))}
-      {week.items.length < 12 && (
-        <div className="row add-row">
-          <button type="button" className="btn sm" onClick={() => addItem({ title: '', url: '' })}>Add link</button>
-          <label className="field">
-            <span>Add a lesson</span>
-            <select value="" disabled={trail.roleId !== tribe.roleId || !trail.steps.length} onChange={(e) => addLesson(e.target.value)}>
-              <option value="">Choose a {roleName(tribe.roleId)} lesson</option>
-              {trail.steps.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
-            </select>
-          </label>
-        </div>
-      )}
-      {trail.error && <p className="flash err" role="alert">Lessons didn’t load: {trail.error}</p>}
-    </div>
-  )
-}
-
-export default function ProgramAdmin() {
-  const [tribes, setTribes] = useState(null)
-  const [draft, setDraft] = useState(null)
-  const [dirty, setDirty] = useState(false)
-  const [view, setView] = useState('setup')
+/** Title and dates. The end date follows four weeks after the start until you choose another. */
+function ProgramForm({ program, onSaved }) {
+  const [title, setTitle] = useState(program?.title || '')
+  const [startDate, setStart] = useState(program?.startDate || '')
+  const [endDate, setEnd] = useState(program?.endDate || '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
-  function load() {
-    return listTribes()
-      .then((d) => {
-        setTribes(d.tribes)
-        setError('')
-      })
-      .catch((e) => setError(e.message))
-  }
-  useEffect(() => {
-    load()
-  }, [])
-
-  function edit(tribe, isCopy = false) {
-    setDraft(tribe)
-    setDirty(isCopy)
-    setView('setup')
-    setError('')
-    setMessage(isCopy ? 'Copied. Choose a start date, then save.' : '')
-  }
-
-  function patch(change) {
-    setDraft((cur) => ({ ...cur, ...change }))
-    setDirty(true)
+  function changeStart(next) {
+    if (!endDate || endDate === addDays(startDate, 27)) setEnd(addDays(next, 27))
+    setStart(next)
     setMessage('')
-    setError('')
   }
 
-  async function save(signupOpen) {
+  async function submit(e) {
+    e.preventDefault()
     setBusy(true)
     setError('')
     setMessage('')
     try {
-      const { tribe } = await saveTribe(draft.id, { ...draft, signupOpen })
-      setDraft(tribe)
-      setDirty(false)
-      setMessage(signupOpen === draft.signupOpen ? 'Saved.' : signupOpen ? 'Saved. Signup is open.' : 'Saved. Signup is closed.')
-      await load()
-    } catch (e) {
-      setError(e.message)
+      const res = await saveProgram(program?.id || '', { title, startDate, endDate })
+      setMessage(program ? 'Saved. Its tribes now use these dates.' : '')
+      await onSaved(res.program)
+    } catch (err) {
+      setError(err.message)
     } finally {
       setBusy(false)
     }
   }
 
-  // Approvals and the shortlist are saved at once, so they don't count as unsaved edits.
-  function tribeChanged(change) {
-    setDraft((cur) => ({ ...cur, ...change }))
-    load()
-  }
+  return (
+    <form className="stack program-form" onSubmit={submit} noValidate>
+      <label className="field">
+        <span>Program title</span>
+        <input maxLength={80} value={title} onChange={(e) => { setTitle(e.target.value); setMessage('') }} placeholder="January 2027 mentorship" />
+      </label>
+      <div className="grid two">
+        <label className="field">
+          <span>Start date</span>
+          <input type="date" value={startDate} onChange={(e) => changeStart(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>End date</span>
+          <input type="date" value={endDate} min={addDays(startDate, 27)} onChange={(e) => { setEnd(e.target.value); setMessage('') }} />
+        </label>
+      </div>
+      {error && <p className="flash err" role="alert">{error}</p>}
+      {message && <p className="flash ok" role="status">{message}</p>}
+      <div>
+        <button type="submit" className="btn dark" disabled={busy}>
+          {busy ? 'Saving…' : program ? 'Save program' : 'Create program'}
+        </button>
+      </div>
+    </form>
+  )
+}
 
-  function back() {
-    if (dirty && !window.confirm('Leave without saving your changes?')) return
-    setDraft(null)
+/** One row per role: the tribe in this program, or ways to add it. */
+function ProgramPage({ program, data, onOpen, onSaved, onBack }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const earlier = [...data.programs.filter((p) => p.id !== program.id).flatMap((p) => p.tribes), ...data.loose]
+
+  async function move(tribe) {
+    const from = showDate(tribe.startDate)
+    if (!window.confirm(`Move the ${roleName(tribe.roleId)} tribe that starts ${from} into ${program.title}? It takes this program’s dates. Its students stay.`)) return
+    setBusy(true)
     setError('')
-    setMessage('')
+    try {
+      await addTribe(program.id, { adopt: tribe.id })
+      await onSaved(program)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
-    <section className="program-admin stack">
-      {!draft && (
-        <>
-          {error && (
-            <div className="flash err" role="alert">
-              <div>{error}</div>
-              <button type="button" className="btn sm" onClick={load}>Try again</button>
-            </div>
-          )}
-          {!tribes && !error && <p className="muted" aria-busy="true">Loading tribes…</p>}
-          {tribes && (
-            <>
+    <>
+      <div className="row">
+        <button type="button" className="btn sm" onClick={onBack}>← All programs</button>
+        <h2>{program.title}</h2>
+      </div>
+      <ProgramForm key={program.id} program={program} onSaved={onSaved} />
+      <h3>Tribes</h3>
+      {error && <p className="flash err" role="alert">{error}</p>}
+      <ul className="tribe-list">
+        {ROLES.map((roleId) => {
+          const tribe = program.tribes.find((t) => t.roleId === roleId)
+          const source = earlier.filter((t) => t.roleId === roleId).sort((a, b) => b.startDate.localeCompare(a.startDate))[0]
+          const loose = data.loose.filter((t) => t.roleId === roleId)
+          const name = `${roleName(roleId)} tribe`
+          return (
+            <li key={roleId} className="tribe-card">
               <div>
-                <button type="button" className="btn dark" onClick={() => edit(blankTribe())}>New tribe</button>
+                <h3>{name}</h3>
+                <p className="muted">{tribe ? summary(tribe) : 'Not added yet.'}</p>
               </div>
-              <TribeList tribes={tribes} onEdit={(t) => edit(t)} onCopy={(t) => edit(copyOf(t), true)} />
-            </>
-          )}
+              {tribe && <span className={`tag${tribe.signupOpen ? ' mint' : ''}`}>{status(tribe)}</span>}
+              <div className="row">
+                {tribe ? (
+                  <button type="button" className="btn sm dark" aria-label={`Open ${name}`} onClick={() => onOpen(tribe)}>Open</button>
+                ) : (
+                  <>
+                    <button type="button" className="btn sm dark" aria-label={`Add ${name}`} onClick={() => onOpen(blankTribe(program, roleId))}>Add tribe</button>
+                    {source && (
+                      <button type="button" className="btn sm" onClick={() => onOpen(copyOf(program, source))}>
+                        Copy {source.programTitle || `tribe from ${showDate(source.startDate)}`}
+                      </button>
+                    )}
+                    {loose.map((t) => (
+                      <button key={t.id} type="button" className="btn sm" disabled={busy} onClick={() => move(t)}>
+                        Move tribe from {showDate(t.startDate)} here
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </>
+  )
+}
+
+function ProgramList({ data, onProgram, onTribe, onSaved }) {
+  const [creating, setCreating] = useState(false)
+  return (
+    <>
+      {creating ? (
+        <>
+          <h2>New program</h2>
+          <ProgramForm onSaved={onSaved} />
+          <div>
+            <button type="button" className="btn sm" onClick={() => setCreating(false)}>Cancel</button>
+          </div>
+        </>
+      ) : (
+        <div>
+          <button type="button" className="btn dark" onClick={() => setCreating(true)}>New program</button>
+        </div>
+      )}
+      {!data.programs.length && !creating && (
+        <div className="empty">
+          <strong>No programs yet</strong>
+          <p>Create one with its title and dates, then add a tribe for each role.</p>
+        </div>
+      )}
+      <ul className="tribe-list">
+        {data.programs.map((p) => (
+          <li key={p.id} className="tribe-card">
+            <div>
+              <h3>{p.title}</h3>
+              <p>{showDate(p.startDate)} to {showDate(p.endDate)}</p>
+              <p className="muted">
+                {p.tribes.length ? `Tribes: ${p.tribes.map((t) => roleName(t.roleId)).join(', ')}` : 'No tribes yet.'}
+              </p>
+            </div>
+            <span className={`tag${p.tribes.some((t) => t.signupOpen) ? ' mint' : ''}`}>
+              {p.tribes.filter((t) => t.signupOpen).length} open
+            </span>
+            <div className="row">
+              <button type="button" className="btn sm dark" aria-label={`Open ${p.title}`} onClick={() => onProgram(p.id)}>Open</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {data.loose.length > 0 && (
+        <>
+          <h3>Tribes without a program</h3>
+          <p className="muted">Made before programs existed. They keep working. Open a program to move one in.</p>
+          <ul className="tribe-list">
+            {data.loose.map((t) => (
+              <li key={t.id} className="tribe-card">
+                <div>
+                  <h3>{roleName(t.roleId)} tribe</h3>
+                  <p>Starts {showDate(t.startDate)}</p>
+                  <p className="muted">{summary(t)}</p>
+                </div>
+                <span className={`tag${t.signupOpen ? ' mint' : ''}`}>{status(t)}</span>
+                <div className="row">
+                  <button type="button" className="btn sm" onClick={() => onTribe(t)}>Open</button>
+                </div>
+              </li>
+            ))}
+          </ul>
         </>
       )}
+    </>
+  )
+}
 
-      {draft && (
-        <form
-          className="stack"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault()
-            save(draft.signupOpen)
-          }}
-        >
-          <div className="row">
-            <button type="button" className="btn sm" onClick={back}>← All tribes</button>
-            <h2>{roleName(draft.roleId)} tribe</h2>
-            <span className={`tag${draft.signupOpen ? ' mint' : ''}`}>{draft.signupOpen ? 'Signup open' : 'Signup closed'}</span>
-          </div>
-          <div className="roadmap-modes" role="group" aria-label="Edit">
-            <button type="button" className={`btn sm${view === 'setup' ? ' dark' : ''}`} aria-pressed={view === 'setup'} onClick={() => setView('setup')}>Setup</button>
-            <button type="button" className={`btn sm${view === 'weeks' ? ' dark' : ''}`} aria-pressed={view === 'weeks'} onClick={() => setView('weeks')}>Weeks</button>
-            {draft.id &&
-              [['applications', 'Applications'], ['review', 'Review'], ['shortlist', 'Shortlist'], ['finish', 'Finish']].map(([id, label]) => (
-                <button key={id} type="button" className={`btn sm${view === id ? ' dark' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>
-              ))}
-          </div>
+export default function ProgramAdmin() {
+  const [data, setData] = useState(null)
+  const [programId, setProgramId] = useState('')
+  const [tribe, setTribe] = useState(null)
+  const [error, setError] = useState('')
 
-          {view === 'setup' && <Setup tribe={draft} patch={patch} />}
-          {view === 'weeks' && <Weeks tribe={draft} patch={patch} />}
-          {view === 'applications' && <Applications tribe={draft} onTribe={tribeChanged} />}
-          {view === 'review' && <Review tribe={draft} />}
-          {view === 'shortlist' && <Shortlist tribe={draft} unsaved={dirty} onTribe={tribeChanged} />}
-          {view === 'finish' && <Finish tribe={draft} />}
+  const load = () =>
+    listPrograms()
+      .then((d) => {
+        setData(d)
+        setError('')
+      })
+      .catch((e) => setError(e.message))
+  useEffect(() => {
+    load()
+  }, [])
 
-          {error && <p className="flash err" role="alert">{error}</p>}
-          {message && <p className="flash ok" role="status">{message}</p>}
-          {(view === 'setup' || view === 'weeks') && (
-            <div className="roadmap-actions">
-              <button type="submit" className="btn dark" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-              {!draft.shortlistedAt && (
-                <button type="button" className="btn" disabled={busy} onClick={() => save(!draft.signupOpen)}>
-                  {draft.signupOpen ? 'Save and close signup' : 'Save and open signup'}
-                </button>
-              )}
-            </div>
-          )}
-        </form>
+  async function saved(program) {
+    await load()
+    setProgramId(program.id)
+  }
+
+  const program = data?.programs.find((p) => p.id === programId)
+
+  return (
+    <section className="program-admin stack">
+      {error && (
+        <div className="flash err" role="alert">
+          <div>{error}</div>
+          <button type="button" className="btn sm" onClick={load}>Try again</button>
+        </div>
+      )}
+      {!data && !error && <p className="muted" aria-busy="true">Loading programs…</p>}
+      {tribe ? (
+        <TribeEditor key={tribe.id || `${tribe.programId}-${tribe.roleId}`} tribe={tribe} onBack={() => setTribe(null)} onChanged={load} />
+      ) : program ? (
+        <ProgramPage program={program} data={data} onOpen={setTribe} onSaved={saved} onBack={() => setProgramId('')} />
+      ) : (
+        data && <ProgramList data={data} onProgram={setProgramId} onTribe={setTribe} onSaved={saved} />
       )}
     </section>
   )

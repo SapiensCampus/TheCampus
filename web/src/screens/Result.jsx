@@ -3,12 +3,10 @@ import { useSession } from '../lib/session'
 import { avatarForRole } from '../lib/roleAvatars'
 import { trackOnce } from '../lib/analytics'
 import { LufySays } from '../components/Chrome'
-import { useProgram } from '../lib/program'
 
 /** Role reveal. Pick one starting role (never preselected for a blend), then go to the path. */
 export default function Result() {
   const s = useSession()
-  const { live } = useProgram()
   const { roleProfile, selectedRoleId, confirmingRole, error, chosenRole, quiz, answers } = s
 
   useEffect(() => {
@@ -77,7 +75,6 @@ export default function Result() {
             <>
               <p className="desc">{chosenRole.blurb || roleProfile.description}</p>
               {loved.length > 0 && <p className="muted">Because you said “I’d love it” to: {loved.join('; ')}.</p>}
-              {!live && <ul className="tiles"><li className="tile y"><small>Quiz XP</small><b>+20</b></li></ul>}
             </>
           )}
           {error && (

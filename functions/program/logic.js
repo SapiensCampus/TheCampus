@@ -1,6 +1,6 @@
 "use strict";
 
-/** Pure rules for the 4-week mentorship program. A "tribe" is one batch for one role. */
+/** Pure rules for the 4-week mentorship. A program has dates; inside it, one "tribe" per role. */
 
 const { AVATARS } = require("../roadmap/validate");
 
@@ -82,6 +82,35 @@ function normalizeMentors(mentors) {
 
 const mentorSlots = (tribe) => tribe.mentors.reduce((sum, m) => sum + m.slots, 0);
 
+const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+const lastDay = (startDate) => addDays(startDate, WEEKS * 7 - 1);
+/** Tribes made before programs existed have no end date: they run four weeks. */
+const endOf = (tribe) => tribe.endDate || lastDay(tribe.startDate);
+
+function normalizeProgram(input = {}) {
+  const title = text(input.title, 80);
+  if (title.length < 3) fail("Give the program a title.");
+  const startDate = text(input.startDate, 10);
+  if (!isDate(startDate)) fail("Choose a start date.");
+  const endDate = text(input.endDate, 10) || lastDay(startDate);
+  if (!isDate(endDate) || endDate < lastDay(startDate)) {
+    fail(`The program runs four weeks, so it can end on ${lastDay(startDate)} at the earliest.`);
+  }
+  return { title, startDate, endDate };
+}
+
+/** The fields a tribe takes from its program. The week 2 deadline keeps its distance from the start. */
+function programFields(programId, program, tribe = null) {
+  const offset = tribe ? daysBetween(tribe.startDate, tribe.week2Deadline) : null;
+  return {
+    programId,
+    programTitle: program.title,
+    startDate: program.startDate,
+    endDate: program.endDate,
+    ...(tribe ? { week2Deadline: addDays(program.startDate, offset) } : {}),
+  };
+}
+
 /**
  * Turns admin input into the stored shape. Drafts may be incomplete.
  * Counters and shortlist state come from the existing document, never from input.
@@ -113,8 +142,11 @@ function normalizeTribe(input = {}, existing = null) {
   });
 
   return {
+    programId: input.programId || existing?.programId || null,
+    programTitle: input.programTitle || existing?.programTitle || "",
     roleId,
     startDate,
+    endDate: input.endDate || existing?.endDate || lastDay(startDate),
     week2Deadline,
     signupOpen: input.signupOpen === true,
     seats,
@@ -123,8 +155,6 @@ function normalizeTribe(input = {}, existing = null) {
     mentorEmails: mentors.map((m) => m.email),
     weeks,
     shortlistedAt: existing?.shortlistedAt || null,
-    // The first signup opening switches students from the old journey to the program.
-    openedAt: existing?.openedAt || (input.signupOpen === true ? todayIST() : null),
   };
 }
 
@@ -155,7 +185,7 @@ function currentWeek(tribe, today) {
   return day < 1 ? 0 : Math.min(WEEKS, Math.ceil(day / 7));
 }
 
-const isOver = (tribe, today) => today > addDays(tribe.startDate, WEEKS * 7 - 1);
+const isOver = (tribe, today) => today > endOf(tribe);
 
 /** A student holds one active application or place at a time. */
 function isActive(enrollment, tribe, today) {
@@ -165,23 +195,39 @@ function isActive(enrollment, tribe, today) {
   return !isOver(tribe, today);
 }
 
-/** Which tribe the student's home screen is about. `tribes` carry their ids. */
+/**
+ * Which tribe the student's home screen is about. Only tribes for the chosen role are shown;
+ * `elsewhere` names another role where the student is still active, which blocks applying.
+ * `tribes` carry their ids.
+ */
 function studentState({ roleId, tribes, enrollments, today }) {
-  const mine = enrollments
+  const every = enrollments
     .map((enrollment) => ({ enrollment, tribe: tribes.find((t) => t.id === enrollment.tribeId) }))
-    .filter((m) => m.tribe)
+    .filter((m) => m.tribe);
+  const busy = every.find((m) => m.tribe.roleId !== roleId && isActive(m.enrollment, m.tribe, today));
+  const mine = every
+    .filter((m) => m.tribe.roleId === roleId)
     .sort((a, b) => b.tribe.startDate.localeCompare(a.tribe.startDate));
-  const open = tribes.find((t) => t.roleId === roleId && t.signupOpen && !mine.some((m) => m.tribe.id === t.id)) || null;
-  const as = (state, m) => ({ state, tribe: m.tribe, enrollment: m.enrollment, next: null });
+  // The soonest tribe still taking applications.
+  const open =
+    tribes
+      .filter((t) => t.roleId === roleId && t.signupOpen && !isOver(t, today) && !mine.some((m) => m.tribe.id === t.id))
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))[0] || null;
+  const result = (state, m, next = null) => ({
+    state,
+    tribe: m?.tribe || null,
+    enrollment: m?.enrollment || null,
+    next,
+    elsewhere: busy?.tribe.roleId || null,
+  });
 
   const active = mine.find((m) => isActive(m.enrollment, m.tribe, today));
-  if (active) return as(active.enrollment.status === "applied" ? "applied" : "enrolled", active);
+  if (active) return result(active.enrollment.status === "applied" ? "applied" : "enrolled", active);
   const past = mine.find((m) => m.enrollment.status === "approved");
-  if (past) return { ...as("enrolled", past), next: open };
-  if (open) return { state: "open", tribe: open, enrollment: null, next: null };
-  const declined = mine.find((m) => m.enrollment.status === "declined" && m.tribe.roleId === roleId && !isOver(m.tribe, today));
-  if (declined) return as("declined", declined);
-  return { state: "none", tribe: null, enrollment: null, next: null };
+  if (past) return result("enrolled", past, open);
+  if (open) return result("open", { tribe: open });
+  const declined = mine.find((m) => m.enrollment.status === "declined" && !isOver(m.tribe, today));
+  return declined ? result("declined", declined) : result("none");
 }
 
 /** Weeks 1 and 2 close at the week 2 deadline. Weeks 3 and 4 are for mentored students. */
@@ -212,7 +258,7 @@ function programView(tribe, enrollment, today) {
       goal: content.goal,
       passCriteria: unlocked ? content.passCriteria : "",
       items: unlocked ? content.items : [],
-      due: n === 2 ? tribe.week2Deadline : addDays(tribe.startDate, n * 7 - 1),
+      due: n === 2 ? tribe.week2Deadline : n === WEEKS ? endOf(tribe) : addDays(tribe.startDate, n * 7 - 1),
       closes: n <= 2 ? tribe.week2Deadline : null,
       canSubmit: canSubmit(tribe, enrollment, n, today),
       submission: saved
@@ -244,9 +290,10 @@ function programView(tribe, enrollment, today) {
 
 const tribeSummary = (tribe) => ({
   id: tribe.id,
+  title: tribe.programTitle || "",
   roleId: tribe.roleId,
   startDate: tribe.startDate,
-  endDate: addDays(tribe.startDate, WEEKS * 7 - 1),
+  endDate: endOf(tribe),
   week2Deadline: tribe.week2Deadline,
   resultsBy: addDays(tribe.startDate, 13),
   goals: tribe.weeks.map((w) => w.goal),
@@ -426,5 +473,8 @@ module.exports = {
   submission,
   fileType,
   normalizeTribe,
+  normalizeProgram,
+  programFields,
+  isOver,
   signupBlockers,
 };

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { PASSOUT_YEARS, useSession } from '../lib/session'
 import { track } from '../lib/analytics'
 import { LufySays } from '../components/Chrome'
-import { useProgram } from '../lib/program'
 
 /** Duolingo-style onboarding frame: back + progress on top, one thing in the middle, CTA at the bottom. */
 function Frame({ step, of, onBack, children, cta, ctaDisabled, onCta, ctaBusy, secondary, reason }) {
@@ -149,7 +148,6 @@ const PROFILE_STEPS = ['name', 'college', 'department', 'year', 'mobile']
 
 /** One question per screen: name → college → department → passout year → mobile. */
 export function ProfileSteps() {
-  const { live } = useProgram()
   const s = useSession()
   const [step, setStep] = useState(0)
   const [inviteInput, setInviteInput] = useState('')
@@ -206,7 +204,7 @@ export function ProfileSteps() {
           <label className="field">
             <span className="field-label">First name or nickname</span>
             <input required maxLength={30} autoComplete="given-name" value={s.nickname} onChange={(e) => s.setNickname(e.target.value)} />
-            <span className="field-hint">{live ? 'Your name as your mentor will see it.' : 'This is the name classmates see on the leaderboard.'}</span>
+            <span className="field-hint">Your name as your mentor will see it.</span>
           </label>
         )}
         {key === 'college' && (
@@ -288,10 +286,9 @@ export function ProfileSteps() {
   )
 }
 
-/** Before the quiz: how it works. The leaderboard opt-in waits until they have seen XP and streaks. */
+/** Before the quiz: how it works. */
 export function Intro() {
   const s = useSession()
-  const { live } = useProgram()
   return (
     <Frame
       step={5}
@@ -301,7 +298,7 @@ export function Intro() {
       onCta={s.startQuiz}
     >
       <LufySays>{s.introBoost.body}</LufySays>
-      <p className="muted">30 quick cards, about 5 minutes. No right answers.{!live && ' You earn 20 XP at the end.'}</p>
+      <p className="muted">30 quick cards, about 5 minutes. No right answers.</p>
       {s.error && (
         <p className="form-error" role="alert">
           {s.error}

@@ -128,7 +128,7 @@ function Tribe({ tribe, onDone }) {
   return (
     <section className="week" aria-label={`${roleName(tribe.roleId)} tribe`}>
       <h2>{roleName(tribe.roleId)} tribe</h2>
-      <p>Started {day(tribe.startDate)}</p>
+      <p>{tribe.title ? `${tribe.title}, from ${day(tribe.startDate)}` : `Starts ${day(tribe.startDate)}`}</p>
       {!tribe.students.length ? (
         <p className="muted">No students are assigned to you yet.</p>
       ) : (
