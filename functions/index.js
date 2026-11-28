@@ -344,8 +344,9 @@ async function requireAdmin(req, res, next) {
     }
     const decoded = await auth.verifyIdToken(match[1]);
     const email = (decoded.email || "").toLowerCase();
-    if (!email) {
-      return res.status(403).json({ ok: false, error: "Admin email required" });
+    // Unverified email/password accounts can claim any address, so the allowlist alone is not proof.
+    if (!email || decoded.email_verified !== true) {
+      return res.status(403).json({ ok: false, error: "Verified admin email required" });
     }
     const allowlisted =
       BOOTSTRAP_ADMIN_EMAILS.has(email) || (await ADMINS.doc(email).get()).exists;
