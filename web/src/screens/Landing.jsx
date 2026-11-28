@@ -1,5 +1,6 @@
 import { useSession } from '../lib/session'
 import { Footer, Header } from '../components/Chrome'
+import Discovery from '../components/Discovery'
 
 export default function Landing() {
   const { goGetStarted, go } = useSession()
@@ -107,6 +108,7 @@ export default function Landing() {
               <b aria-hidden="true">✳</b>
             </div>
           </div>
+      <Discovery onStart={goGetStarted} />
       <Footer />
     </>
   )
