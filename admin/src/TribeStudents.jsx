@@ -64,33 +64,41 @@ export function Applications({ tribe, onTribe }) {
         {data ? ` ${count('applied')} waiting, ${count('declined')} declined.` : ''}
       </p>
       <Problem students={students} />
-      {data && !rows.length && <Empty title="No applications yet">They appear here once signup is open and students apply.</Empty>}
+      {data && !rows.length && <Empty title="No applications yet">They appear here when students of this role apply to the program.</Empty>}
       <ul className="tribe-list">
         {rows.map((r) => (
-          <li key={r.uid} className="tribe-card">
-            <div>
-              <h3>{nameOf(r)}</h3>
-              <p className="muted">{[r.email, r.collegeId, r.pathTitle].filter(Boolean).join(', ')}</p>
-              <p className="why">{r.why}</p>
-              <p className="muted">Applied {showDate(r.appliedOn)}</p>
-            </div>
-            <span className={`tag${r.status === 'approved' ? ' mint' : r.status === 'declined' ? ' peach' : ''}`}>{STATUS[r.status]}</span>
-            <div className="row">
-              {r.status !== 'approved' && !data.tribe.shortlistedAt && (
-                <button type="button" className="btn sm dark" disabled={busy} aria-label={`Approve ${nameOf(r)}`} onClick={() => decide(r, 'approved')}>
-                  Approve
-                </button>
-              )}
-              {r.status !== 'declined' && (
-                <button type="button" className="btn sm" disabled={busy} aria-label={`Decline ${nameOf(r)}`} onClick={() => decide(r, 'declined')}>
-                  {r.status === 'approved' ? 'Remove' : 'Decline'}
-                </button>
-              )}
-            </div>
-          </li>
+          <ApplicationCard key={r.uid} row={r} closed={Boolean(data.tribe.shortlistedAt)} busy={busy} onDecide={decide} />
         ))}
       </ul>
     </div>
+  )
+}
+
+/** One application with its approve and decline buttons. `closed` means no new approvals. */
+export function ApplicationCard({ row: r, role, closed, busy, onDecide }) {
+  return (
+    <li className="tribe-card">
+      <div>
+        <h3>{nameOf(r)}</h3>
+        {role && <p><strong>{role}</strong></p>}
+        <p className="muted">{[r.email, r.collegeId, r.pathTitle].filter(Boolean).join(', ')}</p>
+        <p className="why">{r.why}</p>
+        <p className="muted">Applied {showDate(r.appliedOn)}</p>
+      </div>
+      <span className={`tag${r.status === 'approved' ? ' mint' : r.status === 'declined' ? ' peach' : ''}`}>{STATUS[r.status]}</span>
+      <div className="row">
+        {r.status !== 'approved' && !closed && (
+          <button type="button" className="btn sm dark" disabled={busy} aria-label={`Approve ${nameOf(r)}`} onClick={() => onDecide(r, 'approved')}>
+            Approve
+          </button>
+        )}
+        {r.status !== 'declined' && (
+          <button type="button" className="btn sm" disabled={busy} aria-label={`Decline ${nameOf(r)}`} onClick={() => onDecide(r, 'declined')}>
+            {r.status === 'approved' ? 'Remove' : 'Decline'}
+          </button>
+        )}
+      </div>
+    </li>
   )
 }
 
@@ -250,7 +258,7 @@ export function Shortlist({ tribe, unsaved, onTribe }) {
 
   function confirm() {
     const extra = waiting ? ` ${waiting} waiting application(s) will be declined.` : ''
-    if (window.confirm(`Confirm the shortlist? Students see their result at once and signup closes.${extra} This can’t be undone.`)) {
+    if (window.confirm(`Confirm the shortlist? Students see their result at once and no new students can join.${extra} This can’t be undone.`)) {
       change(() => confirmShortlist(tribe.id))
     }
   }

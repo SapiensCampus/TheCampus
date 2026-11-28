@@ -27,7 +27,7 @@ function Setup({ tribe, patch }) {
       <p className="muted">Mentors sign in with this Google email at {STUDENT_APP}/#/mentor.</p>
       <p className={Number(tribe.seats) > slots ? 'flash err' : 'muted'} role="status">
         {slots} mentor slots for {Number(tribe.seats) || 0} seats.
-        {Number(tribe.seats) > slots ? ' Add slots or lower seats before opening signup.' : ''}
+        {Number(tribe.seats) > slots ? ' Add slots or lower seats before opening it to students.' : ''}
       </p>
       {tribe.mentors.map((m, i) => (
         <div className="mentor-row" key={i}>
@@ -172,7 +172,7 @@ export default function TribeEditor({ tribe, onBack, onChanged }) {
       const { tribe: saved } = draft.id ? await saveTribe(draft.id, body) : await addTribe(draft.programId, body)
       setDraft(saved)
       setDirty(false)
-      setMessage(signupOpen === draft.signupOpen ? 'Saved.' : signupOpen ? 'Saved. Signup is open.' : 'Saved. Signup is closed.')
+      setMessage(signupOpen === draft.signupOpen ? 'Saved.' : signupOpen ? 'Saved. Approved students can see this tribe.' : 'Saved. Hidden from students.')
       onChanged()
     } catch (e) {
       setError(e.message)
@@ -198,7 +198,7 @@ export default function TribeEditor({ tribe, onBack, onChanged }) {
       <div className="row">
         <button type="button" className="btn sm" onClick={back}>← {draft.programTitle || 'All programs'}</button>
         <h2>{roleName(draft.roleId)} tribe</h2>
-        <span className={`tag${draft.signupOpen ? ' mint' : ''}`}>{draft.signupOpen ? 'Signup open' : 'Signup closed'}</span>
+        <span className={`tag${draft.signupOpen ? ' mint' : ''}`}>{draft.shortlistedAt ? 'Shortlisted' : draft.signupOpen ? 'Open to students' : 'Hidden'}</span>
       </div>
       <p className="muted">
         {draft.endDate ? `${showDate(draft.startDate)} to ${showDate(draft.endDate)}` : `Starts ${showDate(draft.startDate)}`}
@@ -226,7 +226,7 @@ export default function TribeEditor({ tribe, onBack, onChanged }) {
           <button type="submit" className="btn dark" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
           {!draft.shortlistedAt && (
             <button type="button" className="btn" disabled={busy} onClick={() => save(!draft.signupOpen)}>
-              {draft.signupOpen ? 'Save and close signup' : 'Save and open signup'}
+              {draft.signupOpen ? 'Save and hide from students' : 'Save and open to students'}
             </button>
           )}
         </div>

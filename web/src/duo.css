@@ -281,9 +281,6 @@
 .program fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
 .program legend { font-weight: 700; padding: 0 0 8px; }
 .apply, .send, .week { display: grid; gap: 14px; min-width: 0; }
-.goal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.goal-list li { border: var(--b); background: var(--paper); padding: 12px 14px; }
-.goal-list b { display: block; }
 
 /* The four-week strip: the one bold element on the screen. */
 .weeks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr 14px 1fr 1fr; gap: 6px; }

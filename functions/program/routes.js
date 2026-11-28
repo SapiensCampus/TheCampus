@@ -49,14 +49,14 @@ function createProgramRouter({
 
   // ——— Admin: programs and tribes ———
 
-  /** Writes a tribe after checking that open signup is allowed. `existing` is the stored tribe, if any. */
-  async function writeTribe(tx, ref, input, existing) {
-    const tribe = normalizeTribe(input, existing);
+  /** Writes a tribe after checking it may be open to students. `existing` is the stored tribe, if any. */
+  async function writeTribe(tx, ref, input, existing, alreadyApproved = 0) {
+    const tribe = normalizeTribe(input, existing, alreadyApproved);
     if (tribe.signupOpen) {
-      const sameRole = await tx.get(tribes.where("roleId", "==", tribe.roleId));
-      const others = sameRole.docs.filter((d) => d.id !== ref.id).map((d) => d.data());
-      const blockers = signupBlockers(tribe, others);
-      if (blockers.length) throw new ProgramError(400, `Signup can’t open yet, so nothing was saved. ${blockers.join(" ")}`);
+      const blockers = signupBlockers(tribe);
+      if (blockers.length) {
+        throw new ProgramError(400, `This tribe can’t open to students yet, so nothing was saved. ${blockers.join(" ")}`);
+      }
     }
     tx.set(ref, touched({ ...tribe, createdAt: existing?.createdAt || FieldValue.serverTimestamp() }));
     return view(ref.id, tribe);
@@ -112,23 +112,31 @@ function createProgramRouter({
       if (!programSnap.exists) throw new ProgramError(404, "Program not found.");
       const program = programSnap.data();
       const inside = all(await tx.get(tribes.where("programId", "==", programId)));
-      const ref = adopt ? tribes.doc(adopt) : tribes.doc();
       let moving = null;
       if (adopt) {
-        const snap = await tx.get(ref);
+        const snap = await tx.get(tribes.doc(adopt));
         if (!snap.exists || snap.data().programId) throw new ProgramError(404, "That tribe can’t be moved.");
         moving = snap.data();
       }
       const roleId = moving ? moving.roleId : String(req.body?.roleId || "");
+      if (!logic.ROLE_IDS.includes(roleId)) throw new ProgramError(400, "Choose a role.");
       if (inside.some((t) => t.roleId === roleId)) {
         throw new ProgramError(400, "This program already has a tribe for that role.");
       }
+      // Students who applied before the tribe existed are waiting under this id.
+      const key = logic.tribeKey(programId, roleId);
+      const waiting = all(await tx.get(enrollments.where("tribeId", "==", key)));
+      const ref = tribes.doc(moving ? adopt : key);
       if (moving) {
+        if (waiting.length) {
+          throw new ProgramError(400, "Students have already applied for this role here. Add a new tribe instead of moving one in.");
+        }
         const patch = logic.programFields(programId, program, moving);
         tx.update(ref, touched(patch));
         return view(ref.id, { ...moving, ...patch });
       }
-      return writeTribe(tx, ref, { ...req.body, ...logic.programFields(programId, program) }, null);
+      const approved = waiting.filter((e) => e.status === "approved").length;
+      return writeTribe(tx, ref, { ...req.body, ...logic.programFields(programId, program) }, null, approved);
     });
     res.json({ ok: true, tribe });
   }));
@@ -147,6 +155,31 @@ function createProgramRouter({
   }));
 
   // ——— Admin: applications ———
+
+  /** Everyone who applied to a program, whether or not their role has a tribe yet. */
+  router.get("/admin/programs/:id/applications", requireAdmin, handle(async (req, res) => {
+    const id = String(req.params.id);
+    if (!(await programs.doc(id).get()).exists) throw new ProgramError(404, "Program not found.");
+    // ponytail: reads every enrollment; query by programId once that gets slow.
+    const [tribeSnap, enrollmentSnap] = await Promise.all([tribes.get(), enrollments.get()]);
+    const inside = new Map(all(tribeSnap).filter((t) => t.programId === id).map((t) => [t.id, t]));
+    const applications = all(enrollmentSnap)
+      .filter((e) => e.programId === id || inside.has(e.tribeId))
+      .sort((a, b) => String(a.appliedOn).localeCompare(String(b.appliedOn)))
+      .map(({ uid, tribeId, roleId, name, email, collegeId, pathTitle, why, status, appliedOn }) => ({
+        uid, tribeId, roleId: inside.get(tribeId)?.roleId || roleId, name, email, collegeId, pathTitle, why, status, appliedOn,
+      }));
+    res.json({ ok: true, applications });
+  }));
+
+  /** Whether the student holds an active application or place outside this tribe. */
+  async function busyElsewhere(tx, uid, tribeId) {
+    const mine = all(await tx.get(enrollments.where("uid", "==", uid))).filter((e) => e.tribeId !== tribeId);
+    const every = all(await tx.get(tribes));
+    const list = all(await tx.get(programs));
+    const day = today();
+    return logic.memberships(mine, every, list).some((m) => logic.isActive(m.enrollment, m.period, day));
+  }
 
   /** Storage paths stay on the server. */
   const publicGoals = (goals = {}) =>
@@ -199,30 +232,26 @@ function createProgramRouter({
       const ref = enrollmentRef(tribeId, uid);
       const tribeSnap = await tx.get(tribeRef);
       const snap = await tx.get(ref);
-      if (!tribeSnap.exists || !snap.exists) throw new ProgramError(404, "Application not found.");
-      const tribe = tribeSnap.data();
+      if (!snap.exists) throw new ProgramError(404, "Application not found.");
+      // The tribe may not exist yet: students can be approved first, and it counts them when added.
+      const tribe = tribeSnap.exists ? tribeSnap.data() : null;
       const enrollment = snap.data();
-      let approvedCount = tribe.approvedCount || 0;
+      let approvedCount = tribe?.approvedCount || 0;
       if (enrollment.status === decision) return { status: decision, approvedCount };
 
       if (decision === "approved") {
-        if (tribe.shortlistedAt) throw new ProgramError(400, "The shortlist is confirmed. This tribe takes no new students.");
-        if (approvedCount >= tribe.seats) throw new ProgramError(400, "All seats are filled.");
-        const mine = all(await tx.get(enrollments.where("uid", "==", uid))).filter((e) => e.tribeId !== tribeId);
-        const every = all(await tx.get(tribes));
-        const day = today();
-        const busy = mine.some((e) => {
-          const other = every.find((t) => t.id === e.tribeId);
-          return other && logic.isActive(e, other, day);
-        });
-        if (busy) throw new ProgramError(400, "This student is already active in another tribe.");
+        if (tribe?.shortlistedAt) throw new ProgramError(400, "The shortlist is confirmed. This tribe takes no new students.");
+        if (tribe && approvedCount >= tribe.seats) throw new ProgramError(400, "All seats are filled.");
+        if (await busyElsewhere(tx, uid, tribeId)) {
+          throw new ProgramError(400, "This student is already active in another tribe.");
+        }
         approvedCount += 1;
       } else if (enrollment.status === "approved") {
         approvedCount -= 1;
       }
       const reset = decision === "declined" ? { track: null, mentorEmail: null } : {};
       tx.set(ref, touched({ ...enrollment, ...reset, status: decision, decidedOn: today() }));
-      tx.set(tribeRef, touched({ ...tribe, approvedCount }));
+      if (tribe) tx.set(tribeRef, touched({ ...tribe, approvedCount }));
       return { status: decision, approvedCount };
     });
     res.json({ ok: true, ...result });
@@ -316,14 +345,7 @@ function createProgramRouter({
       if (rows.filter((r) => r.track === "mentored").length >= logic.mentorSlots(tribe)) {
         throw new ProgramError(400, "No mentor slot is free. Add slots in Setup.");
       }
-      const others = all(await tx.get(enrollments.where("uid", "==", uid))).filter((e) => e.tribeId !== tribeId);
-      const every = all(await tx.get(tribes));
-      const day = today();
-      const busy = others.some((e) => {
-        const other = every.find((t) => t.id === e.tribeId);
-        return other && logic.isActive(e, other, day);
-      });
-      if (busy) throw new ProgramError(400, "This student is already active in another tribe.");
+      if (await busyElsewhere(tx, uid, tribeId)) throw new ProgramError(400, "This student is already active in another tribe.");
       patchRow(tx, row, { track: "mentored" });
     });
     res.json(await roster(tribeId));
@@ -464,7 +486,8 @@ function createProgramRouter({
   // ——— Student ———
 
   async function studentView(uid) {
-    const [tribeSnap, mineSnap, learner] = await Promise.all([
+    const [programSnap, tribeSnap, mineSnap, learner] = await Promise.all([
+      programs.get(),
       tribes.get(),
       enrollments.where("uid", "==", uid).get(),
       getLearner(uid),
@@ -472,8 +495,11 @@ function createProgramRouter({
     const list = all(tribeSnap);
     const day = today();
     const mine = all(mineSnap);
-    const found = logic.studentState({ roleId: learner.roleId, tribes: list, enrollments: mine, today: day });
-    const { state, tribe, enrollment, next, elsewhere } = found;
+    const found = logic.studentState({
+      roleId: learner.roleId, programs: all(programSnap), tribes: list, enrollments: mine, today: day,
+    });
+    const { state, program, tribe, enrollment, next, elsewhere } = found;
+    const enrolled = state === "enrolled";
     // Certificates and campus admission stay with the student after they join another tribe.
     const certificates = mine.filter(logic.certificateValid).map((e) => ({
       id: e.certificate.id,
@@ -488,10 +514,12 @@ function createProgramRouter({
       campus: admitted ? { link: /^https:\/\//.test(link) ? link : "" } : null,
       today: day,
       state,
-      tribe: tribe && logic.tribeSummary(tribe),
-      next: next && logic.tribeSummary(next),
+      // Before the student is in, only the program is shown; the tribe's content stays on the server.
+      intake: !enrolled && program ? logic.programSummary(program) : null,
+      tribe: enrolled ? logic.tribeSummary(tribe) : null,
+      next: next && logic.programSummary(next),
       application: enrollment && { appliedOn: enrollment.appliedOn, pathTitle: enrollment.pathTitle },
-      program: state === "enrolled" ? logic.programView(tribe, enrollment, day) : null,
+      program: enrolled ? logic.programView(tribe, enrollment, day) : null,
     };
   }
 
@@ -501,28 +529,34 @@ function createProgramRouter({
 
   router.post("/me/program/apply", requireStudent, handle(async (req, res) => {
     const { uid, email, name } = req.student;
-    const tribeId = String(req.body?.tribeId || "");
-    if (!tribeId) throw new ProgramError(400, "Choose a tribe.");
+    const programId = String(req.body?.programId || "");
+    if (!programId) throw new ProgramError(400, "Choose a program.");
     const learner = await getLearner(uid);
-    const careers = await getCareers(learner.roleId);
+    const { roleId } = learner;
+    if (!logic.ROLE_IDS.includes(roleId)) throw new ProgramError(400, "Choose your role first.");
+    const careers = await getCareers(roleId);
     await db.runTransaction(async (tx) => {
+      const list = all(await tx.get(programs));
       const every = all(await tx.get(tribes));
-      const mine = all(await tx.get(enrollments.where("uid", "==", uid)));
-      const tribe = every.find((t) => t.id === tribeId);
+      const mine = logic.memberships(all(await tx.get(enrollments.where("uid", "==", uid))), every, list);
+      const program = list.find((p) => p.id === programId);
       const day = today();
-      if (!tribe || !tribe.signupOpen || logic.isOver(tribe, day)) {
-        throw new ProgramError(400, "Signup for this tribe is closed.");
+      if (!program || !logic.takesApplications(program, day)) {
+        throw new ProgramError(400, "Applications for this program are closed.");
       }
-      if (tribe.roleId !== learner.roleId) throw new ProgramError(400, "This tribe is for a different role.");
-      if (mine.some((e) => e.tribeId === tribeId)) throw new ProgramError(400, "You have already applied to this tribe.");
-      const busy = mine.some((e) => {
-        const other = every.find((t) => t.id === e.tribeId);
-        return other && logic.isActive(e, other, day);
-      });
-      if (busy) throw new ProgramError(400, "You already have an active tribe or application.");
+      if (mine.some((m) => m.program?.id === programId && m.roleId === roleId)) {
+        throw new ProgramError(400, "You have already applied to this program.");
+      }
+      if (mine.some((m) => logic.isActive(m.enrollment, m.period, day))) {
+        throw new ProgramError(400, "You already have an active tribe or application.");
+      }
+      const tribe = every.find((t) => t.programId === programId && t.roleId === roleId);
+      const tribeId = tribe?.id || logic.tribeKey(programId, roleId);
       tx.set(enrollmentRef(tribeId, uid), touched({
         uid,
         tribeId,
+        programId,
+        roleId,
         name: learner.displayName || name || "",
         email: email || "",
         collegeId: learner.collegeId || "",

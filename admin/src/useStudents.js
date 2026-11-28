@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { listApplications } from './api'
 
-/** The tribe's students and everything the server derives about them. */
-export function useStudents(tribeId) {
+/** A tribe's (or, with `list`, a program's) students and everything the server derives about them. */
+export function useStudents(id, list = listApplications) {
   const [data, setData] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const load = () =>
-    listApplications(tribeId)
+    list(id)
       .then((d) => {
         setData(d)
         setError('')
@@ -17,7 +17,7 @@ export function useStudents(tribeId) {
   useEffect(() => {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tribeId])
+  }, [id])
 
   /** Runs one change. A refused change reloads, so the screen shows what is true now. */
   async function run(action) {

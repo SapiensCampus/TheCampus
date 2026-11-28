@@ -109,6 +109,8 @@ export const addTribe = (programId, body) =>
   request(`/api/admin/programs/${encodeURIComponent(programId)}/tribes`, { method: 'POST', body: JSON.stringify(body) })
 export const saveTribe = (id, body) =>
   request(`/api/admin/tribes/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) })
+export const listProgramApplications = (programId) =>
+  request(`/api/admin/programs/${encodeURIComponent(programId)}/applications`)
 export const listApplications = (tribeId) =>
   request(`/api/admin/tribes/${encodeURIComponent(tribeId)}/applications`)
 export const decideApplication = (tribeId, uid, decision) =>

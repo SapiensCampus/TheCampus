@@ -45,10 +45,10 @@ test("counters come from the stored tribe and seats cannot drop below approvals"
   assert.throws(() => normalizeTribe(ready({ seats: 2 }), existing), /already approved/);
 });
 
-test("signup needs full weeks, enough mentor slots and no other open tribe", () => {
+test("opening a tribe needs full weeks and enough mentor slots", () => {
   assert.deepStrictEqual(signupBlockers(normalizeTribe(ready())), []);
-  const blocked = signupBlockers(normalizeTribe(ready({ seats: 6, weeks: [week] })), [{ signupOpen: true }]);
-  assert.strictEqual(blocked.length, 5);
+  const blocked = signupBlockers(normalizeTribe(ready({ seats: 6, weeks: [week] })));
+  assert.strictEqual(blocked.length, 4);
 });
 
 test("programs hold one tribe per role, share dates and adopt older tribes", async (t) => {
@@ -91,7 +91,8 @@ test("programs hold one tribe per role, share dates and adopt older tribes", asy
   const opened = await call("PUT", url, ready({ signupOpen: true, startDate: "2030-01-01", programId: "other" }));
   assert.deepStrictEqual([opened.tribe.startDate, opened.tribe.programId], ["2027-01-04", program.id]);
   const later = (await call("POST", "/admin/programs", { title: "Summer 2027", startDate: "2027-05-03" })).program;
-  assert.match((await add(later.id, ready({ signupOpen: true }))).error, /already open/);
+  // Each program has its own tribe, so the next one can open while this one runs.
+  assert.strictEqual((await add(later.id, ready({ signupOpen: true }))).tribe.id, `${later.id}_builders`);
   assert.strictEqual((await call("PUT", "/admin/tribes/missing", ready())).status, 404);
 
   // Moving a program moves its tribes, and the week 2 deadline stays the same number of days in.
@@ -110,6 +111,10 @@ test("programs hold one tribe per role, share dates and adopt older tribes", asy
   db.collection("tribes").doc("old1").write(old);
   list = await call("GET", "/admin/programs");
   assert.deepStrictEqual(list.loose.map((x) => x.id), ["old1"]);
+  const pending = db.collection("enrollments").doc("a1");
+  pending.write({ uid: "a", tribeId: `${program.id}_hackers`, status: "applied" });
+  assert.match((await add(program.id, { adopt: "old1" })).error, /already applied/);
+  pending.merge({ tribeId: "elsewhere" });
   const adopted = await add(program.id, { adopt: "old1" });
   assert.deepStrictEqual(
     [adopted.tribe.programId, adopted.tribe.startDate, adopted.tribe.week2Deadline, adopted.tribe.approvedCount],

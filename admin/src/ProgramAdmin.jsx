@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { addTribe, listPrograms, saveProgram } from './api'
+import { addTribe, decideApplication, listProgramApplications, listPrograms, saveProgram } from './api'
 import { addDays, roleName, showDate, weekReady } from './dates'
 import TribeEditor from './TribeEditor'
+import { ApplicationCard, Empty, Problem } from './TribeStudents'
+import { useStudents } from './useStudents'
 
 const ROLES = ['builders', 'hackers', 'creators', 'connectors', 'leaders', 'planners']
 
 const emptyWeek = () => ({ goal: '', passCriteria: '', items: [] })
-const blankTribe = (program, roleId) => ({
+const blankTribe = (program, roleId, approved = 0) => ({
   id: '',
   programId: program.id,
   programTitle: program.title,
@@ -14,24 +16,24 @@ const blankTribe = (program, roleId) => ({
   startDate: program.startDate,
   endDate: program.endDate,
   week2Deadline: addDays(program.startDate, 11),
-  seats: 0,
+  seats: approved,
   signupOpen: false,
-  approvedCount: 0,
+  approvedCount: approved,
   mentors: [],
   weeks: [emptyWeek(), emptyWeek(), emptyWeek(), emptyWeek()],
 })
 
 /** A new draft in `program` with an earlier tribe's mentors and weekly content. */
-const copyOf = (program, source) => ({
-  ...blankTribe(program, source.roleId),
-  seats: source.seats,
+const copyOf = (program, source, approved) => ({
+  ...blankTribe(program, source.roleId, approved),
+  seats: Math.max(source.seats, approved),
   mentors: structuredClone(source.mentors),
   weeks: structuredClone(source.weeks),
 })
 
 const summary = (t) =>
   `${t.approvedCount} of ${t.seats} seats filled. ${t.weeks.filter(weekReady).length} of 4 weeks ready.`
-const status = (t) => (t.shortlistedAt ? 'Shortlisted' : t.signupOpen ? 'Signup open' : 'Signup closed')
+const status = (t) => (t.shortlistedAt ? 'Shortlisted' : t.signupOpen ? 'Open to students' : 'Hidden')
 
 /** Title and dates. The end date follows four weeks after the start until you choose another. */
 function ProgramForm({ program, onSaved }) {
@@ -80,6 +82,7 @@ function ProgramForm({ program, onSaved }) {
           <input type="date" value={endDate} min={addDays(startDate, 27)} onChange={(e) => { setEnd(e.target.value); setMessage('') }} />
         </label>
       </div>
+      <p className="muted">Students can apply up to the start date.</p>
       {error && <p className="flash err" role="alert">{error}</p>}
       {message && <p className="flash ok" role="status">{message}</p>}
       <div>
@@ -91,10 +94,53 @@ function ProgramForm({ program, onSaved }) {
   )
 }
 
+/** Everyone who applied to this program. Approval works before the role has a tribe. */
+function ProgramApplications({ program, students, onChanged }) {
+  const { data, busy, run, load } = students
+  const rows = data?.applications || []
+  // Waiting applications first.
+  const sorted = [...rows].sort((a, b) => (b.status === 'applied') - (a.status === 'applied'))
+  const waiting = rows.filter((r) => r.status === 'applied').length
+
+  async function decide(row, decision) {
+    if (row.status === 'approved' && !window.confirm(`Remove ${row.name || row.email} from this program?`)) return
+    if (!(await run(() => decideApplication(row.tribeId, row.uid, decision)))) return
+    await load()
+    await onChanged()
+  }
+
+  return (
+    <>
+      <h3>Applications</h3>
+      {data && rows.length > 0 && <p role="status"><strong>{waiting} waiting.</strong></p>}
+      <Problem students={students} />
+      {data && !rows.length && <Empty title="No applications yet">Students can apply as soon as the program exists, up to its start date.</Empty>}
+      <ul className="tribe-list">
+        {sorted.map((r) => {
+          const tribe = program.tribes.find((t) => t.id === r.tribeId)
+          return (
+            <ApplicationCard
+              key={`${r.tribeId}-${r.uid}`}
+              row={r}
+              role={`${roleName(r.roleId)}${tribe ? '' : ', no tribe yet'}`}
+              closed={Boolean(tribe?.shortlistedAt)}
+              busy={busy}
+              onDecide={decide}
+            />
+          )
+        })}
+      </ul>
+    </>
+  )
+}
+
 /** One row per role: the tribe in this program, or ways to add it. */
 function ProgramPage({ program, data, onOpen, onSaved, onBack }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const students = useStudents(program.id, listProgramApplications)
+  const count = (roleId, status) =>
+    (students.data?.applications || []).filter((a) => a.roleId === roleId && a.status === status).length
   const earlier = [...data.programs.filter((p) => p.id !== program.id).flatMap((p) => p.tribes), ...data.loose]
 
   async function move(tribe) {
@@ -119,6 +165,7 @@ function ProgramPage({ program, data, onOpen, onSaved, onBack }) {
         <h2>{program.title}</h2>
       </div>
       <ProgramForm key={program.id} program={program} onSaved={onSaved} />
+      <ProgramApplications program={program} students={students} onChanged={() => onSaved(program)} />
       <h3>Tribes</h3>
       {error && <p className="flash err" role="alert">{error}</p>}
       <ul className="tribe-list">
@@ -127,11 +174,13 @@ function ProgramPage({ program, data, onOpen, onSaved, onBack }) {
           const source = earlier.filter((t) => t.roleId === roleId).sort((a, b) => b.startDate.localeCompare(a.startDate))[0]
           const loose = data.loose.filter((t) => t.roleId === roleId)
           const name = `${roleName(roleId)} tribe`
+          const approved = count(roleId, 'approved')
+          const waiting = count(roleId, 'applied')
           return (
             <li key={roleId} className="tribe-card">
               <div>
                 <h3>{name}</h3>
-                <p className="muted">{tribe ? summary(tribe) : 'Not added yet.'}</p>
+                <p className="muted">{tribe ? summary(tribe) : `Not added yet. ${approved} approved, ${waiting} waiting.`}</p>
               </div>
               {tribe && <span className={`tag${tribe.signupOpen ? ' mint' : ''}`}>{status(tribe)}</span>}
               <div className="row">
@@ -139,9 +188,9 @@ function ProgramPage({ program, data, onOpen, onSaved, onBack }) {
                   <button type="button" className="btn sm dark" aria-label={`Open ${name}`} onClick={() => onOpen(tribe)}>Open</button>
                 ) : (
                   <>
-                    <button type="button" className="btn sm dark" aria-label={`Add ${name}`} onClick={() => onOpen(blankTribe(program, roleId))}>Add tribe</button>
+                    <button type="button" className="btn sm dark" aria-label={`Add ${name}`} onClick={() => onOpen(blankTribe(program, roleId, approved))}>Add tribe</button>
                     {source && (
-                      <button type="button" className="btn sm" onClick={() => onOpen(copyOf(program, source))}>
+                      <button type="button" className="btn sm" onClick={() => onOpen(copyOf(program, source, approved))}>
                         Copy {source.programTitle || `tribe from ${showDate(source.startDate)}`}
                       </button>
                     )}
@@ -195,7 +244,7 @@ function ProgramList({ data, onProgram, onTribe, onSaved }) {
               </p>
             </div>
             <span className={`tag${p.tribes.some((t) => t.signupOpen) ? ' mint' : ''}`}>
-              {p.tribes.filter((t) => t.signupOpen).length} open
+              {p.tribes.filter((t) => t.signupOpen).length} tribes open
             </span>
             <div className="row">
               <button type="button" className="btn sm dark" aria-label={`Open ${p.title}`} onClick={() => onProgram(p.id)}>Open</button>

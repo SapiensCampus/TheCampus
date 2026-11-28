@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { applyToTribe, fetchRoadmap, sendGoalFile, sendGoalLink } from '../lib/api'
+import { applyToProgram, fetchRoadmap, sendGoalFile, sendGoalLink } from '../lib/api'
 import { useProgram } from '../lib/program'
 import { useSession } from '../lib/session'
 import { day, roleName } from '../lib/format'
@@ -9,13 +9,13 @@ import { avatarForRole } from '../lib/roleAvatars'
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024
 
-function Title({ roleId, children }) {
+function Title({ roleId, kind = 'tribe', children }) {
   const avatar = avatarForRole(roleId)
   return (
     <div className="profile-head">
       {avatar && <img src={avatar.src} alt={avatar.alt} width="72" height="72" />}
       <div>
-        <h1>{roleName(roleId)} tribe</h1>
+        <h1>{roleName(roleId)} {kind}</h1>
         {children}
       </div>
     </div>
@@ -27,7 +27,7 @@ function Elsewhere({ role }) {
   return (
     <div className="notice">
       <p>
-        You’re already in the {roleName(role)} tribe, and you can join one tribe at a time. To see it, switch your role back to{' '}
+        You already have an application or place as a {roleName(role)} learner, and you can join one tribe at a time. To see it, switch your role back to{' '}
         {roleName(role)} on <Link to="/me">Profile</Link>.
       </p>
     </div>
@@ -111,7 +111,7 @@ function Learning({ roleId, items }) {
   )
 }
 
-function ApplyForm({ tribe }) {
+function ApplyForm({ programId, roleId }) {
   const { show } = useProgram()
   const [careers, setCareers] = useState(null)
   const [path, setPath] = useState('')
@@ -120,7 +120,7 @@ function ApplyForm({ tribe }) {
   const [error, setError] = useState('')
 
   const load = () =>
-    fetchRoadmap(tribe.roleId)
+    fetchRoadmap(roleId)
       .then((d) => {
         setCareers(d.role.careers || [])
         setError('')
@@ -129,7 +129,7 @@ function ApplyForm({ tribe }) {
   useEffect(() => {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tribe.roleId])
+  }, [roleId])
 
   const missing = careers?.length && !path ? 'Choose your path.' : why.trim().length < 10 ? 'Write a sentence about why.' : ''
 
@@ -138,7 +138,7 @@ function ApplyForm({ tribe }) {
     setBusy(true)
     setError('')
     try {
-      show(await applyToTribe({ tribeId: tribe.id, path, why }))
+      show(await applyToProgram({ programId, path, why }))
     } catch (err) {
       setError(err.message)
       setBusy(false)
@@ -179,29 +179,22 @@ function ApplyForm({ tribe }) {
   )
 }
 
-function OpenTribe({ tribe, elsewhere }) {
+function OpenProgram({ program, roleId, elsewhere }) {
   return (
     <>
       <p>
-        {day(tribe.startDate)} to {day(tribe.endDate)}. Four weeks, one goal each week.
+        {day(program.startDate)} to {day(program.endDate)}. Four weeks, one goal each week.
       </p>
-      <ol className="goal-list">
-        {tribe.goals.map((goal, i) => (
-          <li key={i}>
-            <b>Week {i + 1}</b> {goal}
-          </li>
-        ))}
-      </ol>
       <div className="notice">
         <p>
-          <strong>Mentor weeks:</strong> have your week 1 and week 2 goals approved by {day(tribe.week2Deadline)} and you get a
-          mentor for weeks 3 and 4.
+          <strong>Mentor weeks:</strong> have your week 1 and week 2 goals approved on time and you get a mentor for weeks 3
+          and 4.
         </p>
         <p>
           <strong>Pass your final goal with your mentor:</strong> certificate, goodies and an invite to the campus group.
         </p>
       </div>
-      {elsewhere ? <Elsewhere role={elsewhere} /> : <ApplyForm tribe={tribe} />}
+      {elsewhere ? <Elsewhere role={elsewhere} /> : <ApplyForm programId={program.id} roleId={roleId} />}
     </>
   )
 }
@@ -411,13 +404,13 @@ function Enrolled({ tribe, program, application, today, earned }) {
   )
 }
 
-function NoTribe({ roleId, elsewhere }) {
+function NoProgram({ roleId, elsewhere }) {
   return (
     <>
-      <Title roleId={roleId}>
-        <p>The next mentorship opens soon.</p>
+      <Title roleId={roleId} kind="mentorship">
+        <p>No programs available.</p>
       </Title>
-      <p>A four-week mentorship for {roleName(roleId)}. When signup opens, you can apply here.</p>
+      <p>Stay tuned for our upcoming mentorship program.</p>
       {elsewhere && <Elsewhere role={elsewhere} />}
     </>
   )
@@ -448,41 +441,48 @@ export default function Program() {
     )
   }
 
-  const { state, tribe, next, program, application, today, elsewhere } = data
+  const { state, intake, tribe, next, program, application, today, elsewhere } = data
   const earned = <Earned data={data} />
   const finishedHere = state === 'enrolled' && program.completion
+  const heading = (line) => (
+    <Title roleId={roleId} kind="mentorship">
+      <p>{intake.title}</p>
+      <p>{line}</p>
+    </Title>
+  )
   return (
     <div className="pad program">
       {error && <p className="form-error" role="alert">Couldn’t refresh. {error}</p>}
-      {state === 'none' && <NoTribe roleId={roleId} elsewhere={elsewhere} />}
+      {state === 'none' && <NoProgram roleId={roleId} elsewhere={elsewhere} />}
       {state === 'open' && (
         <>
-          <Title roleId={tribe.roleId}>
-            {tribe.title && <p>{tribe.title}</p>}
-            <p>Signup is open.</p>
-          </Title>
-          <OpenTribe tribe={tribe} elsewhere={elsewhere} />
+          {heading('Applications are open.')}
+          <OpenProgram program={intake} roleId={roleId} elsewhere={elsewhere} />
         </>
       )}
       {state === 'applied' && (
         <>
-          <Title roleId={tribe.roleId}>
-            {tribe.title && <p>{tribe.title}</p>}
-            <p>Application sent.</p>
-          </Title>
+          {heading('Application sent.')}
           <div className="pg-status waiting" role="status">
             <h2>We’re reading it</h2>
-            <p>{today < tribe.startDate ? `We’ll reply before it starts on ${day(tribe.startDate)}.` : 'We’ll reply soon.'}</p>
+            <p>{today < intake.startDate ? `We’ll reply before it starts on ${day(intake.startDate)}.` : 'We’ll reply soon.'}</p>
             {application?.pathTitle && <p>Path: {application.pathTitle}</p>}
+          </div>
+        </>
+      )}
+      {state === 'waiting' && (
+        <>
+          {heading('You’re approved.')}
+          <div className="pg-status waiting" role="status">
+            <h2>The {roleName(roleId)} tribe isn’t available yet</h2>
+            <p>Stay tuned. Your four weeks will show here when it is.</p>
           </div>
         </>
       )}
       {state === 'declined' && (
         <>
-          <Title roleId={tribe.roleId}>
-            <p>Not in this tribe.</p>
-          </Title>
-          <p>This tribe is full or not a match. Apply to the next one.</p>
+          {heading('Not selected this time.')}
+          <p>Stay tuned for our upcoming mentorship program.</p>
         </>
       )}
       {state === 'enrolled' && (
@@ -491,9 +491,9 @@ export default function Program() {
       {!finishedHere && earned}
       {next && (
         <section className="week">
-          <h2>Next {roleName(next.roleId)} tribe is open</h2>
-          {next.title && <p>{next.title}</p>}
-          <OpenTribe tribe={next} elsewhere={elsewhere} />
+          <h2>The next program is open</h2>
+          <p>{next.title}</p>
+          <OpenProgram program={next} roleId={roleId} elsewhere={elsewhere} />
         </section>
       )}
     </div>

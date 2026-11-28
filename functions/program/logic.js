@@ -1,6 +1,9 @@
 "use strict";
 
-/** Pure rules for the 4-week mentorship. A program has dates; inside it, one "tribe" per role. */
+/**
+ * Pure rules for the 4-week mentorship. Students apply to a program under their role.
+ * Inside a program, one "tribe" per role holds the weeks, seats and mentors.
+ */
 
 const { AVATARS } = require("../roadmap/validate");
 
@@ -115,7 +118,7 @@ function programFields(programId, program, tribe = null) {
  * Turns admin input into the stored shape. Drafts may be incomplete.
  * Counters and shortlist state come from the existing document, never from input.
  */
-function normalizeTribe(input = {}, existing = null) {
+function normalizeTribe(input = {}, existing = null, alreadyApproved = 0) {
   const roleId = existing ? existing.roleId : text(input.roleId, 40);
   if (!ROLE_IDS.includes(roleId)) fail("Choose a role.");
 
@@ -129,7 +132,8 @@ function normalizeTribe(input = {}, existing = null) {
 
   const mentors = normalizeMentors(input.mentors);
   const seats = whole(input.seats || 0, "Seats", 0, 500);
-  const approvedCount = existing?.approvedCount || 0;
+  // A new tribe may start with students approved before it existed.
+  const approvedCount = existing ? existing.approvedCount || 0 : alreadyApproved;
   if (seats < approvedCount) fail(`${approvedCount} students are already approved. Seats cannot go below that.`);
 
   const weeks = Array.from({ length: WEEKS }, (_, i) => {
@@ -158,8 +162,8 @@ function normalizeTribe(input = {}, existing = null) {
   };
 }
 
-/** Why signup cannot be open. `others` are the other tribes for the same role. */
-function signupBlockers(tribe, others = []) {
+/** Why a tribe cannot be opened to students. `signupOpen` is the stored name of that switch. */
+function signupBlockers(tribe) {
   const out = [];
   tribe.weeks.forEach((week, i) => {
     if (!week.goal || !week.passCriteria) out.push(`Week ${i + 1} needs a goal and pass criteria.`);
@@ -167,8 +171,7 @@ function signupBlockers(tribe, others = []) {
   if (tribe.seats < 1) out.push("Set at least 1 seat.");
   const slots = mentorSlots(tribe);
   if (tribe.seats > slots) out.push(`${tribe.seats} seats but only ${slots} mentor slots. Add mentors or lower seats.`);
-  if (others.some((o) => o.signupOpen)) out.push("Another tribe for this role is already open. Close its signup first.");
-  if (tribe.shortlistedAt) out.push("The shortlist is confirmed, so signup stays closed. Copy this tribe to start the next one.");
+  if (tribe.shortlistedAt) out.push("The shortlist is confirmed, so the tribe stays closed to new students.");
   return out;
 }
 
@@ -195,38 +198,62 @@ function isActive(enrollment, tribe, today) {
   return !isOver(tribe, today);
 }
 
+/** Where applications wait until the role's tribe exists, and the id that tribe is then given. */
+const tribeKey = (programId, roleId) => `${programId}_${roleId}`;
+
+/** Students can apply up to the program's first day. */
+const takesApplications = (program, today) => today <= program.startDate;
+
+/** A tribe approved students can enter: opened by the admin, or already past its shortlist. */
+const isAvailable = (tribe) => Boolean(tribe && (tribe.signupOpen || tribe.shortlistedAt));
+
+/** Each application with what it belongs to. Until its tribe exists, the program gives the dates. */
+function memberships(enrollments, tribes, programs) {
+  return enrollments
+    .map((enrollment) => {
+      const tribe = tribes.find((t) => t.id === enrollment.tribeId) || null;
+      const programId = tribe?.programId || enrollment.programId;
+      const program = programs.find((p) => p.id === programId) || null;
+      return { enrollment, tribe, program, period: tribe || program, roleId: tribe?.roleId || enrollment.roleId };
+    })
+    .filter((m) => m.period);
+}
+
 /**
- * Which tribe the student's home screen is about. Only tribes for the chosen role are shown;
- * `elsewhere` names another role where the student is still active, which blocks applying.
- * `tribes` carry their ids.
+ * What the student's home screen is about. Only the chosen role is shown; `elsewhere` names another
+ * role where the student is still active, which blocks applying. `tribes` and `programs` carry ids.
  */
-function studentState({ roleId, tribes, enrollments, today }) {
-  const every = enrollments
-    .map((enrollment) => ({ enrollment, tribe: tribes.find((t) => t.id === enrollment.tribeId) }))
-    .filter((m) => m.tribe);
-  const busy = every.find((m) => m.tribe.roleId !== roleId && isActive(m.enrollment, m.tribe, today));
+function studentState({ roleId, programs, tribes, enrollments, today }) {
+  const every = memberships(enrollments, tribes, programs);
+  const busy = every.find((m) => m.roleId !== roleId && isActive(m.enrollment, m.period, today));
   const mine = every
-    .filter((m) => m.tribe.roleId === roleId)
-    .sort((a, b) => b.tribe.startDate.localeCompare(a.tribe.startDate));
-  // The soonest tribe still taking applications.
+    .filter((m) => m.roleId === roleId)
+    .sort((a, b) => b.period.startDate.localeCompare(a.period.startDate));
+  // The soonest program still taking applications.
   const open =
-    tribes
-      .filter((t) => t.roleId === roleId && t.signupOpen && !isOver(t, today) && !mine.some((m) => m.tribe.id === t.id))
-      .sort((a, b) => a.startDate.localeCompare(b.startDate))[0] || null;
+    (ROLE_IDS.includes(roleId) &&
+      programs
+        .filter((p) => takesApplications(p, today) && !mine.some((m) => m.program?.id === p.id))
+        .sort((a, b) => a.startDate.localeCompare(b.startDate))[0]) ||
+    null;
   const result = (state, m, next = null) => ({
     state,
+    program: m?.program || null,
     tribe: m?.tribe || null,
     enrollment: m?.enrollment || null,
     next,
-    elsewhere: busy?.tribe.roleId || null,
+    elsewhere: busy?.roleId || null,
   });
 
-  const active = mine.find((m) => isActive(m.enrollment, m.tribe, today));
-  if (active) return result(active.enrollment.status === "applied" ? "applied" : "enrolled", active);
-  const past = mine.find((m) => m.enrollment.status === "approved");
+  const active = mine.find((m) => isActive(m.enrollment, m.period, today));
+  if (active) {
+    if (active.enrollment.status === "applied") return result("applied", active);
+    return result(isAvailable(active.tribe) ? "enrolled" : "waiting", active);
+  }
+  const past = mine.find((m) => m.enrollment.status === "approved" && isAvailable(m.tribe));
   if (past) return result("enrolled", past, open);
-  if (open) return result("open", { tribe: open });
-  const declined = mine.find((m) => m.enrollment.status === "declined" && !isOver(m.tribe, today));
+  if (open) return result("open", { program: open });
+  const declined = mine.find((m) => m.enrollment.status === "declined" && !isOver(m.period, today));
   return declined ? result("declined", declined) : result("none");
 }
 
@@ -296,7 +323,13 @@ const tribeSummary = (tribe) => ({
   endDate: endOf(tribe),
   week2Deadline: tribe.week2Deadline,
   resultsBy: addDays(tribe.startDate, 13),
-  goals: tribe.weeks.map((w) => w.goal),
+});
+
+const programSummary = (program) => ({
+  id: program.id,
+  title: program.title,
+  startDate: program.startDate,
+  endDate: program.endDate,
 });
 
 function normalizeApplication(input = {}, careers = []) {
@@ -469,6 +502,10 @@ module.exports = {
   studentState,
   programView,
   tribeSummary,
+  programSummary,
+  tribeKey,
+  takesApplications,
+  memberships,
   normalizeApplication,
   submission,
   fileType,

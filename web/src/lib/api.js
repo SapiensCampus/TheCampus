@@ -194,7 +194,7 @@ export const fetchMentorHome = () => authRequest('/api/me/mentor')
 const mentorGoal = (tribeId, uid, week) =>
   `/api/me/mentor/${encodeURIComponent(tribeId)}/${encodeURIComponent(uid)}/goals/${week}`
 export const reviewAsMentor = (tribeId, uid, week, body) => post(mentorGoal(tribeId, uid, week), body)
-export const applyToTribe = (body) => post('/api/me/program/apply', body)
+export const applyToProgram = (body) => post('/api/me/program/apply', body)
 const goalPath = (tribeId, week) => `/api/me/program/${encodeURIComponent(tribeId)}/goals/${week}`
 export const sendGoalLink = (tribeId, week, link) => post(goalPath(tribeId, week), { link })
 export const sendGoalFile = (tribeId, week, file) =>
