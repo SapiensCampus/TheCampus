@@ -22,6 +22,7 @@ import {
   updateQuestion,
 } from './api'
 import RoadmapAdmin from './RoadmapAdmin'
+import ProgramAdmin from './ProgramAdmin'
 import UsersAdmin from './UsersAdmin'
 import './App.css'
 
@@ -540,7 +541,7 @@ export default function App() {
     campus: {
       mono: 'Config',
       title: 'Campus',
-      desc: 'Optional WhatsApp campus group. Discovery trails live in the student app and do not require the group.',
+      desc: 'The campus WhatsApp group that students join after finishing the mentorship.',
       sticker: 'Connect ✳',
     },
     roadmaps: {
@@ -548,6 +549,12 @@ export default function App() {
       title: 'Roadmaps',
       desc: 'Build each role trail, then see who is on which step. Student notes stay private.',
       sticker: 'Versioned ✳',
+    },
+    tribes: {
+      mono: 'Mentorship',
+      title: 'Tribes',
+      desc: 'Set up each role’s 4-week tribe: dates, seats, weekly goals and mentors.',
+      sticker: '4 weeks ✳',
     },
   }[tab] || {
     mono: 'Admin',
@@ -960,6 +967,13 @@ export default function App() {
             active={tab === 'roadmaps'}
             onClick={switchTab}
           />
+          <NavItem
+            id="tribes"
+            label="Tribes"
+            code="07"
+            active={tab === 'tribes'}
+            onClick={switchTab}
+          />
           <button
             type="button"
             className="btn sm block mobile-signout"
@@ -1013,6 +1027,13 @@ export default function App() {
               label="Roadmaps"
               code="06"
               active={tab === 'roadmaps'}
+              onClick={switchTab}
+            />
+            <NavItem
+              id="tribes"
+              label="Tribes"
+              code="07"
+              active={tab === 'tribes'}
               onClick={switchTab}
             />
           </nav>
@@ -1600,6 +1621,8 @@ export default function App() {
 
           {tab === 'roadmaps' && <RoadmapAdmin />}
 
+          {tab === 'tribes' && <ProgramAdmin />}
+
           {tab === 'campus' && (
             <Window title="WhatsApp campus group">
               <form className="stack" onSubmit={onSaveCampus}>
@@ -1614,7 +1637,7 @@ export default function App() {
                   />
                 </label>
                 <p className="muted" style={{ fontSize: 13 }}>
-                  Optional campus group link. It does not unlock or hide a student’s roadmap.
+                  Private. Only students you mark as admitted to campus see this link. Turn on “approve new members” in WhatsApp, since links can be forwarded.
                 </p>
                 <button type="submit" className="btn dark sm" disabled={busy}>
                   {busy ? 'Saving…' : 'Save campus config'}

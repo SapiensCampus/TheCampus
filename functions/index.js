@@ -268,6 +268,7 @@ async function requireStudent(req, res, next) {
     req.student = {
       uid: decoded.uid,
       email: (decoded.email || "").toLowerCase(),
+      emailVerified: decoded.email_verified === true,
       name: decoded.name || "",
     };
     return next();
@@ -344,8 +345,9 @@ async function requireAdmin(req, res, next) {
     }
     const decoded = await auth.verifyIdToken(match[1]);
     const email = (decoded.email || "").toLowerCase();
-    if (!email) {
-      return res.status(403).json({ ok: false, error: "Admin email required" });
+    // Unverified email/password accounts can claim any address, so the allowlist alone is not proof.
+    if (!email || decoded.email_verified !== true) {
+      return res.status(403).json({ ok: false, error: "Verified admin email required" });
     }
     const allowlisted =
       BOOTSTRAP_ADMIN_EMAILS.has(email) || (await ADMINS.doc(email).get()).exists;
@@ -438,7 +440,6 @@ router.get("/questions", async (_req, res) => {
       anchors: pack.anchors,
       roleMap: pack.roleMap,
       boosts: pack.boosts,
-      whatsappUrl: pack.whatsappUrl,
       questions: pack.questions.map(({ id, area, title, cue, icon, scene, sortOrder }) => ({
         id,
         area,
@@ -499,12 +500,7 @@ router.get("/colleges", async (_req, res) => {
       res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
       return res.json(cached);
     }
-    const [collegeSnap, deptSnap, metaSnap] = await Promise.all([
-      COLLEGES.get(),
-      DEPARTMENTS.get(),
-      QUIZ_META.get(),
-    ]);
-    const meta = await ensureDiscoveryMeta(metaSnap.data() || {});
+    const [collegeSnap, deptSnap] = await Promise.all([COLLEGES.get(), DEPARTMENTS.get()]);
     const departments = deptSnap.docs
       .map((doc) => {
         const data = doc.data();
@@ -534,7 +530,6 @@ router.get("/colleges", async (_req, res) => {
       ok: true,
       colleges,
       departments,
-      whatsappUrl: String(meta.whatsappUrl || ""),
     };
     setPublicCache("colleges", body);
     res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
@@ -1455,21 +1450,50 @@ router.get("/admin/users/:uid", requireAdmin, async (req, res) => {
   }
 });
 
+let roadmaps = null;
 try {
   const { createProductionRouter } = require("./roadmap/routes");
-  router.use(
-    createProductionRouter({
-      db,
-      users: USERS,
-      admins: ADMINS,
-      bootstrapEmails: BOOTSTRAP_ADMIN_EMAILS,
-      requireStudent,
-      requireAdmin,
-    })
-  );
+  const roadmapRouter = createProductionRouter({
+    db,
+    users: USERS,
+    admins: ADMINS,
+    bootstrapEmails: BOOTSTRAP_ADMIN_EMAILS,
+    requireStudent,
+    requireAdmin,
+  });
+  roadmaps = roadmapRouter.service;
+  router.use(roadmapRouter);
 } catch (err) {
   console.error("roadmap routes unavailable", err && err.message ? err.message : "invalid seed");
 }
+
+router.use(
+  require("./program/routes").createProgramRouter({
+    db,
+    requireAdmin,
+    requireStudent,
+    async getLearner(uid) {
+      const data = (await USERS.doc(uid).get()).data() || {};
+      return {
+        roleId: data.selectedRole?.id || "",
+        displayName: data.displayName || "",
+        collegeId: data.collegeId || "",
+        mobile: data.mobile || "",
+      };
+    },
+    getCampusLink: async () => String((await QUIZ_META.get()).data()?.whatsappUrl || ""),
+    // A student's "path" is one of the careers on their role's published roadmap.
+    async getCareers(roleId) {
+      if (!roadmaps || !roleId) return [];
+      await roadmaps.hydrate();
+      return roadmaps.publicRole(roleId, null).role.careers || [];
+    },
+    getBucket: () =>
+      require("firebase-admin/storage")
+        .getStorage()
+        .bucket(process.env.STORAGE_BUCKET || "sapienscampus-97b6a.firebasestorage.app"),
+  })
+);
 
 app.use("/api", router);
 app.use(router);

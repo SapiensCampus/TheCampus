@@ -4,6 +4,8 @@ import { fetchClassmates, fetchSocial, fetchStudent, followStudent, setLeagueVis
 import { useSession } from '../lib/session'
 import { useTrail } from '../lib/trail'
 import { avatarForRole } from '../lib/roleAvatars'
+import { useProgram } from '../lib/program'
+import { Earned } from '../components/Recognition'
 
 function Classmates() {
   const [q, setQ] = useState('')
@@ -59,8 +61,9 @@ function Classmates() {
 }
 
 export default function Me() {
-  const { profile, user, onSignOut, whatsappUrl, selectedCollege, retakeQuiz, roleProfile, go } = useSession()
+  const { profile, user, onSignOut, selectedCollege, retakeQuiz, roleProfile, go } = useSession()
   const { me, refreshSocial, totalDone } = useTrail()
+  const { live, data: program } = useProgram() // The program has no points or leaderboard.
   const [counts, setCounts] = useState(null)
   const [error, setError] = useState('')
   const avatar = profile?.selectedRole ? avatarForRole(profile.selectedRole) : null
@@ -86,17 +89,17 @@ export default function Me() {
         <div>
           <h1 className="wrap-name">{profile?.displayName || user?.displayName || 'You'}</h1>
           <p className="muted">{profile?.selectedRole?.name} · {selectedCollege?.name}</p>
-          {counts && (counts.following > 0 || counts.followers > 0) && <p className="mono">{counts.following} following · {counts.followers} followers</p>}
+          {!live && counts && (counts.following > 0 || counts.followers > 0) && <p className="mono">{counts.following} following · {counts.followers} followers</p>}
         </div>
       </div>
-      {me && (
+      {!live && me && (
         <ul className="tiles">
           <li className="tile"><small>Streak</small><b>{me.streak}</b></li>
           <li className="tile y"><small>Total XP</small><b>{me.xpTotal}</b></li>
           <li className="tile"><small>Lessons</small><b>{totalDone}</b></li>
         </ul>
       )}
-      {me && (
+      {!live && me && (
         <label className="check-card">
           <input type="checkbox" checked={me.visible} onChange={toggleVisible} />
           <span>
@@ -106,8 +109,8 @@ export default function Me() {
         </label>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
-      {me?.visible ? <Classmates /> : <p className="muted">Join the leaderboard to find and follow classmates.</p>}
-      {whatsappUrl && <p><a className="linkish" href={whatsappUrl} target="_blank" rel="noreferrer">Optional: join the WhatsApp group</a></p>}
+      {!live && (me?.visible ? <Classmates /> : <p className="muted">Join the leaderboard to find and follow classmates.</p>)}
+      {live && <Earned data={program} />}
       <ul className="rows">
         {roleProfile?.roles?.length > 1 && (
           <li><button type="button" className="linkish" onClick={() => go('/result')}>Change role</button></li>

@@ -1,6 +1,7 @@
 import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import { SessionProvider, useSession } from './lib/session'
 import { TrailProvider } from './lib/trail'
+import { ProgramProvider, useProgram } from './lib/program'
 import { AppShell, Header } from './components/Chrome'
 import Landing from './screens/Landing'
 import { Intro, Invite, ProfileSteps, SignIn } from './screens/Start'
@@ -12,6 +13,9 @@ import Careers from './screens/Careers'
 import Quests from './screens/Quests'
 import League from './screens/League'
 import Me, { Student } from './screens/Me'
+import Program from './screens/Program'
+import Mentor from './screens/Mentor'
+import Verify from './screens/Verify'
 import './App.css'
 import './duo.css'
 
@@ -28,10 +32,19 @@ function Boot() {
 /** Signed-in students who picked a role. Everyone else is sent to where they belong. */
 function RequireRole() {
   const { user, profile, homeFor } = useSession()
+  const program = useProgram()
   if (!user) return <Navigate to="/" replace />
   if (!profile) return <Boot />
   if (!profile.selectedRole?.id) return <Navigate to={homeFor(profile)} replace />
+  if (program.loading) return <Boot />
   return <Outlet />
+}
+
+/** Old lesson journey until a tribe opens, the mentorship program after. */
+function Journey({ program: wanted }) {
+  const { live } = useProgram()
+  if (live === wanted) return <Outlet />
+  return <Navigate to={live ? '/program' : '/path'} replace />
 }
 
 /** Old #roadmap/:roleId/:stepId links keep working. */
@@ -50,7 +63,9 @@ export default function App() {
   return (
     <SessionProvider>
       <TrailProvider>
-        <Screens />
+        <ProgramProvider>
+          <Screens />
+        </ProgramProvider>
       </TrailProvider>
     </SessionProvider>
   )
@@ -78,15 +93,24 @@ function Screens() {
         <Route path="/start/intro" element={<Intro />} />
         <Route path="/quiz" element={<Quiz />} />
         <Route path="/result" element={<Result />} />
+        <Route path="/mentor" element={<Mentor />} />
+        <Route path="/verify/:id" element={<Verify />} />
         <Route element={<RequireRole />}>
-          <Route path="/lesson/:stepId" element={<Lesson />} />
+          <Route element={<Journey program={false} />}>
+            <Route path="/lesson/:stepId" element={<Lesson />} />
+          </Route>
           <Route element={<AppShell />}>
-            <Route path="/path" element={<Path />} />
-            <Route path="/careers" element={<Careers />} />
-            <Route path="/quests" element={<Quests />} />
-            <Route path="/league" element={<League />} />
+            <Route element={<Journey program={false} />}>
+              <Route path="/path" element={<Path />} />
+              <Route path="/careers" element={<Careers />} />
+              <Route path="/quests" element={<Quests />} />
+              <Route path="/league" element={<League />} />
+              <Route path="/student/:uid" element={<Student />} />
+            </Route>
+            <Route element={<Journey program />}>
+              <Route path="/program" element={<Program />} />
+            </Route>
             <Route path="/me" element={<Me />} />
-            <Route path="/student/:uid" element={<Student />} />
           </Route>
         </Route>
         <Route path="/roadmap/:roleId/:stepId?" element={<LegacyRoadmap />} />

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchLeague, setLeagueVisible } from '../lib/api'
 import { useTrail } from '../lib/trail'
-import { useSession } from '../lib/session'
 
 const SCOPES = [
   { id: 'college', label: 'My college' },
@@ -12,7 +11,6 @@ const SCOPES = [
 
 export default function League() {
   const { refreshSocial } = useTrail()
-  const { whatsappUrl } = useSession()
   const [scope, setScope] = useState('college')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -65,8 +63,7 @@ export default function League() {
       </div>
       {small !== null && scope === 'campus' && !picked && (
         <p className="notice">
-          {small === 0 ? 'No classmates are in yet.' : small === 1 ? '1 classmate is in.' : `${small} classmates are in.`} Share the invite in your WhatsApp group.
-          {whatsappUrl && <> <a href={whatsappUrl} target="_blank" rel="noreferrer">Open the group</a></>}
+          {small === 0 ? 'No classmates are in yet.' : small === 1 ? '1 classmate is in.' : `${small} classmates are in.`}
         </p>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}

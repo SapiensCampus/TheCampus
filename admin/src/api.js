@@ -99,6 +99,54 @@ export const getUser = (uid) => request(`/api/admin/users/${encodeURIComponent(u
 export const getUserRoadmap = (uid) =>
   request(`/api/admin/users/${encodeURIComponent(uid)}/roadmap`)
 
+export const listTribes = () => request('/api/admin/tribes')
+export const saveTribe = (id, body) =>
+  request(id ? `/api/admin/tribes/${encodeURIComponent(id)}` : '/api/admin/tribes', {
+    method: id ? 'PUT' : 'POST',
+    body: JSON.stringify(body),
+  })
+export const listApplications = (tribeId) =>
+  request(`/api/admin/tribes/${encodeURIComponent(tribeId)}/applications`)
+export const decideApplication = (tribeId, uid, decision) =>
+  request(`/api/admin/tribes/${encodeURIComponent(tribeId)}/applications/${encodeURIComponent(uid)}`, {
+    method: 'POST',
+    body: JSON.stringify({ decision }),
+  })
+const studentPath = (tribeId, uid) =>
+  `/api/admin/tribes/${encodeURIComponent(tribeId)}/applications/${encodeURIComponent(uid)}`
+export const reviewGoal = (tribeId, uid, week, body) =>
+  request(`${studentPath(tribeId, uid)}/goals/${week}`, { method: 'POST', body: JSON.stringify(body) })
+export const confirmShortlist = (tribeId) =>
+  request(`/api/admin/tribes/${encodeURIComponent(tribeId)}/shortlist`, { method: 'POST' })
+export const addToShortlist = (tribeId, uid) =>
+  request(`/api/admin/tribes/${encodeURIComponent(tribeId)}/shortlist/${encodeURIComponent(uid)}`, { method: 'POST' })
+
+export const autoAssignMentors = (tribeId) =>
+  request(`/api/admin/tribes/${encodeURIComponent(tribeId)}/assign`, { method: 'POST' })
+export const setStudentMentor = (tribeId, uid, mentorEmail) =>
+  request(`${studentPath(tribeId, uid)}/mentor`, { method: 'POST', body: JSON.stringify({ mentorEmail }) })
+
+export const setRecognition = (tribeId, uid, body) =>
+  request(`${studentPath(tribeId, uid)}/recognition`, { method: 'POST', body: JSON.stringify(body) })
+
+/** Files need the sign-in token, so fetch the bytes and hand them to the browser as a download. */
+export async function downloadGoalFile(tribeId, uid, week, fileName) {
+  const res = await fetch(`${API_BASE}${studentPath(tribeId, uid)}/goals/${week}/file`, {
+    headers: await authHeaders(),
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.error || `Request failed (${res.status})`)
+  }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(await res.blob())
+  link.download = fileName
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
+export const getRoleTrail = (roleId) => request(`/api/roadmaps/${encodeURIComponent(roleId)}`)
+
 export const getRoadmapCatalog = () => request('/api/admin/roadmaps')
 export const getRoadmapEditor = (roleId) =>
   request(`/api/admin/roadmaps/editor/${encodeURIComponent(roleId)}`)

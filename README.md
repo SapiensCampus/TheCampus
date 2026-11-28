@@ -16,7 +16,7 @@ Firebase project: `sapienscampus-97b6a`
 - Web hosting: https://sapienscampus-97b6a.web.app  
 - Admin hosting: https://sapienscampus-admin.web.app  
 
-Student web includes **Firebase Analytics** + **Performance Monitoring**. Key funnel events: `get_started_click`, `invite_unlocked`, `sign_in_google_*`, `profile_completed`, `quiz_started`, `quiz_milestone`, `quiz_completed`, `results_view`, `whatsapp_join_click`, `retake_quiz_click`, plus `screen_view` per step.
+Student web includes **Firebase Analytics** + **Performance Monitoring**. Key funnel events: `get_started_click`, `invite_unlocked`, `sign_in_google_*`, `profile_completed`, `quiz_started`, `quiz_milestone`, `quiz_completed`, `results_view`, `retake_quiz_click`, plus `screen_view` per step.
 
 ---
 
@@ -36,6 +36,8 @@ Student web includes **Firebase Analytics** + **Performance Monitoring**. Key fu
 | `roadmapCounts/{id}` | Anonymous per-version step counts. Cloud Functions only. |
 | `publicProfiles/{uid}` | XP, weekly XP, streak, daily quest progress and the league opt-in. Only opted-in students appear in league or search, with name, college, role, XP and streak. Cloud Functions only. |
 | `follows/{from}_{to}` | One-way follow between students. Cloud Functions only. |
+| `tribes/{id}` | 4-week mentorship batch for one role: dates, seats, signup flag, mentors with student slots, weekly goal, pass criteria and learning items. Cloud Functions only. |
+| `enrollments/{tribeId_uid}` | One student's application and place in a tribe: path, reason, status and the proof sent for each weekly goal. Cloud Functions only. |
 
 Roadmap counts use the existing Cloud Firestore Native `(default)` database in `asia-south1` through the Admin SDK. The web client cannot read or write these documents. Notes are not included in admin or public responses.
 
@@ -48,6 +50,7 @@ Client SDK access is denied by rules — all reads/writes go through Cloud Funct
 ```bash
 # API (uses deployed project by default via Vite proxy)
 cd functions && npm install
+npm test            # backend; run `npm test` in admin/ for the CSV and message checks
 
 # Student app
 cd web && npm install && npm run dev
@@ -90,6 +93,11 @@ firebase deploy --only firestore,functions,hosting
 - `GET /api/me/social`, `POST /api/me/social/visibility|chest` — XP, streak, daily quests and the league opt-in (+10 XP a lesson, +20 for the quiz, IST days)
 - `GET /api/league?scope=college|campus|friends`, `GET /api/classmates?q=`, `POST /api/follow|unfollow`, `GET /api/users/:uid/public` — weekly league and friends
 - `GET /api/admin/roadmaps`, `POST /api/admin/roadmaps/reconcile` — catalog check and count repair, never student notes  
+- `GET /api/me/program`, `POST /api/me/program/apply`, `POST /api/me/program/:tribeId/goals/:week` (link) and `.../file` (PDF or image, 10 MB) — mentorship program. Once any tribe has opened signup, the student app shows My Program instead of the lesson path, quests and league. Files need Cloud Storage enabled; they are stored under `submissions/{uid}/`.
+- `GET /api/me/mentor`, `POST /api/me/mentor/:tribeId/:uid/goals/:week` (weeks 3 and 4) and `.../file` — mentor page at `/#/mentor`. Open to a verified sign-in email listed as a tribe mentor, and only for students assigned to that email.
+- `POST /api/me/program/:tribeId/certificate` (`name`, `address`) — a student whose week 4 goal is approved confirms the certificate name and delivery address
+- `GET /api/certificates/:id` — public check. The certificate page at `/#/verify/:id` is also the printable copy.
+- The campus WhatsApp link (`quizMeta/config.whatsappUrl`) is private: only `GET /api/me/program` returns it, to students marked as admitted to campus.
 - `POST /api/waitlist` — legacy `{ email, consent, company?, answers?, scores? }`  
 
 ## Admin API (Bearer Firebase ID token)
@@ -102,6 +110,12 @@ firebase deploy --only firestore,functions,hosting
 - `GET|POST /api/admin/colleges`, `PUT /api/admin/colleges/:id`
 - `POST /api/admin/departments`, `PUT /api/admin/departments/:id`
 - `GET|PUT /api/admin/campus`
+- `GET|POST /api/admin/tribes`, `PUT /api/admin/tribes/:id` — signup opens only with 4 complete weeks, seats within mentor slots, and one open tribe per role
+- `GET /api/admin/tribes/:id/applications`, `POST /api/admin/tribes/:id/applications/:uid` (`approved` or `declined`)
+- `POST /api/admin/tribes/:id/applications/:uid/goals/:week` (`approved` or `changes` with a comment, plus the `revision` reviewed) and `GET .../file` — review a goal, download its file
+- `POST /api/admin/tribes/:id/shortlist` — after the week 2 deadline and with no week 1–2 goals waiting: gives qualifiers the mentor weeks, closes signup, declines waiting applications. `POST .../shortlist/:uid` adds one student later while a mentor slot is free
+- `POST /api/admin/tribes/:id/assign` (fill unassigned students from free mentor slots), `POST /api/admin/tribes/:id/applications/:uid/mentor` (set or clear one; may exceed slots)
+- `POST /api/admin/tribes/:id/applications/:uid/recognition` — `certificate` (`issue`, `revoke`, `restore`), `goodiesSent`, `admitted`. CSV export and WhatsApp-ready messages are built in the admin page.
 - `GET /api/admin/users` — paginated directory with scores and join dates
 - `GET /api/admin/users/:uid` — full student profile
 - `GET /api/admin/users/:uid/roadmap` — trail progress only (notes stay private)

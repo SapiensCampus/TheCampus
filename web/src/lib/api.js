@@ -258,3 +258,40 @@ export const fetchClassmates = (q = '') => authRequest(`/api/classmates?q=${enco
 export const followStudent = (uid) => post('/api/follow', { uid })
 export const unfollowStudent = (uid) => post('/api/unfollow', { uid })
 export const fetchStudent = (uid) => authRequest(`/api/users/${encodeURIComponent(uid)}/public`)
+
+// Mentorship program. Always fresh, never cached.
+export const fetchProgram = () => authRequest('/api/me/program')
+export const claimCertificate = (tribeId, body) =>
+  post(`/api/me/program/${encodeURIComponent(tribeId)}/certificate`, body)
+export const verifyCertificate = (id) => request(`/api/certificates/${encodeURIComponent(id)}`)
+export const fetchMentorHome = () => authRequest('/api/me/mentor')
+const mentorGoal = (tribeId, uid, week) =>
+  `/api/me/mentor/${encodeURIComponent(tribeId)}/${encodeURIComponent(uid)}/goals/${week}`
+export const reviewAsMentor = (tribeId, uid, week, body) => post(mentorGoal(tribeId, uid, week), body)
+export const applyToTribe = (body) => post('/api/me/program/apply', body)
+const goalPath = (tribeId, week) => `/api/me/program/${encodeURIComponent(tribeId)}/goals/${week}`
+export const sendGoalLink = (tribeId, week, link) => post(goalPath(tribeId, week), { link })
+export const sendGoalFile = (tribeId, week, file) =>
+  authRequest(`${goalPath(tribeId, week)}/file?name=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  })
+
+/** A student's file needs the sign-in token, so fetch the bytes and hand them to the browser. */
+export async function downloadAsMentor(tribeId, uid, week, fileName) {
+  const user = auth.currentUser
+  if (!user) throw new Error('Not signed in')
+  const res = await fetch(`${API_BASE}${mentorGoal(tribeId, uid, week)}/file`, {
+    headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.error || `Request failed (${res.status})`)
+  }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(await res.blob())
+  link.download = fileName
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}

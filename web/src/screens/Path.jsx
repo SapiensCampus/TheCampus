@@ -21,13 +21,14 @@ export const STEP_XP = 10
 const UNIT_LABEL = { try: 'Explore', skill: 'Evelve', careers: 'Explore' }
 const COMING_NEXT = 'Prototyping, Problem-solving'
 
-function Node({ state, label, selected, onClick, index, glyph, minutes, title, current, nodeRef }) {
+function Node({ state, label, selected, onClick, index, order = 0, glyph, minutes, title, current, nodeRef, linkToNext }) {
+  const dx = OFFSETS[(index + 1) % OFFSETS.length] - OFFSETS[index % OFFSETS.length]
   return (
-    <li ref={nodeRef} className="node-row" style={{ '--off': `${OFFSETS[index % OFFSETS.length]}px` }}>
+    <li ref={nodeRef} className="node-row" style={{ '--off': `${OFFSETS[index % OFFSETS.length]}px`, '--i': order }}>
       {current && <span className="start-bubble" aria-hidden="true">Start</span>}
       <button
         type="button"
-        className={`path-node state-${state}${selected ? ' selected' : ''}`}
+        className={`path-node state-${state}${selected ? ' selected' : ''}${current ? ' is-current' : ''}`}
         aria-label={label}
         aria-expanded={selected}
         onClick={onClick}
@@ -39,6 +40,11 @@ function Node({ state, label, selected, onClick, index, glyph, minutes, title, c
           <b>{title}</b>
           {minutes > 0 && <small>{minutes} min</small>}
         </span>
+      )}
+      {linkToNext && (
+        <svg className={`path-link${state === 'completed' ? ' done' : ''}`} viewBox="0 0 200 26" aria-hidden="true">
+          <path pathLength="1" d={`M100 0 C100 13 ${100 + dx} 13 ${100 + dx} 26`} />
+        </svg>
       )}
     </li>
   )
@@ -65,7 +71,7 @@ function StepPopover({ step, unitLocked }) {
 }
 
 export default function Path() {
-  const { go, whatsappUrl } = useSession()
+  const { go } = useSession()
   const t = useTrail()
   const [open, setOpen] = useState('')
   const currentRef = useRef(null)
@@ -90,6 +96,7 @@ export default function Path() {
   }
   if (!t.role) return <p className="mono pad">Loading your path…</p>
 
+  let order = 0 // one stagger across all units, so the route fills in top to bottom
   const tryDone = !t.tryUnit || t.tryUnit.finished
   const goalCareer = (t.role.careers || []).find((c) => c.id === t.me?.goal) || null
   const neededUnits = new Set((goalCareer?.skills || []).map((s) => skillUnitFor(t.units, s)?.id).filter(Boolean))
@@ -145,6 +152,11 @@ export default function Path() {
                 <h2 id={`u-${unit.id}`}>{unit.title}</h2>
                 {unit.skill && unit.skill !== unit.title && <p>{unit.skill}</p>}
                 {neededUnits.has(unit.id) && <p className="mono">Needed for {goalCareer.title}</p>}
+                {unit.kind !== 'careers' && unit.total > 0 && (
+                  <span className="unit-meter" aria-hidden="true">
+                    <b style={{ width: `${(unit.done / unit.total) * 100}%` }} />
+                  </span>
+                )}
               </div>
               {unit.kind !== 'careers' && unit.total > 0 && (
                 <span className="unit-count">{unit.done}/{unit.total}</span>
@@ -164,6 +176,8 @@ export default function Path() {
                   <Fragment key={step.id}>
                     <Node
                       index={i}
+                      order={order++}
+                      linkToNext={i < unit.steps.length - 1 && open !== step.id}
                       state={step.state}
                       minutes={step.estimateMinutes}
                       title={step.title}
@@ -182,9 +196,6 @@ export default function Path() {
                 ))
               )}
             </ol>
-            {unit.kind !== 'careers' && whatsappUrl && (
-              <p className="muted">Stuck? <a href={whatsappUrl} target="_blank" rel="noreferrer">Ask in the WhatsApp group</a></p>
-            )}
           </section>
         )
       })}

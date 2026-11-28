@@ -1,0 +1,544 @@
+"use strict";
+
+const { randomBytes } = require("crypto");
+const express = require("express");
+const { FieldValue } = require("firebase-admin/firestore");
+const logic = require("./logic");
+
+const { ProgramError, MAX_FILE_BYTES, normalizeTribe, signupBlockers } = logic;
+
+function view(id, data) {
+  const { createdAt: _c, updatedAt: _u, ...rest } = data;
+  return { id, ...rest };
+}
+const all = (snap) => snap.docs.map((d) => view(d.id, d.data()));
+
+/**
+ * @param getLearner  uid -> { roleId, displayName, collegeId, mobile }
+ * @param getCampusLink  () -> the campus WhatsApp invite, sent only to admitted students
+ * @param getCareers  roleId -> [{ id, title }]
+ * @param getBucket   () -> Cloud Storage bucket for goal files
+ */
+function createProgramRouter({
+  db,
+  requireAdmin,
+  requireStudent,
+  getLearner,
+  getCareers,
+  getBucket,
+  getCampusLink,
+  today = logic.todayIST,
+}) {
+  const router = express.Router();
+  const tribes = db.collection("tribes");
+  const enrollments = db.collection("enrollments");
+  const enrollmentRef = (tribeId, uid) => enrollments.doc(`${tribeId}_${uid}`);
+  const touched = (data) => ({ ...data, updatedAt: FieldValue.serverTimestamp() });
+  const newCertificateId = () => randomBytes(8).toString("hex");
+
+  const handle = (fn) => async (req, res) => {
+    try {
+      await fn(req, res);
+    } catch (err) {
+      if (err instanceof ProgramError) return res.status(err.status).json({ ok: false, error: err.message });
+      console.error("program request failed", err?.message);
+      return res.status(500).json({ ok: false, error: "Something went wrong. Nothing was saved." });
+    }
+  };
+
+  // ——— Admin: tribes ———
+
+  /** Create when `id` is empty, otherwise update. */
+  function save(id, body) {
+    return db.runTransaction(async (tx) => {
+      const ref = id ? tribes.doc(id) : tribes.doc();
+      let existing = null;
+      if (id) {
+        const snap = await tx.get(ref);
+        if (!snap.exists) throw new ProgramError(404, "Tribe not found.");
+        existing = snap.data();
+      }
+      const tribe = normalizeTribe(body, existing);
+      if (tribe.signupOpen) {
+        const sameRole = await tx.get(tribes.where("roleId", "==", tribe.roleId));
+        const others = sameRole.docs.filter((d) => d.id !== ref.id).map((d) => d.data());
+        const blockers = signupBlockers(tribe, others);
+        if (blockers.length) throw new ProgramError(400, `Signup can’t open yet, so nothing was saved. ${blockers.join(" ")}`);
+      }
+      tx.set(ref, touched({ ...tribe, createdAt: existing?.createdAt || FieldValue.serverTimestamp() }));
+      return view(ref.id, tribe);
+    });
+  }
+
+  router.get("/admin/tribes", requireAdmin, handle(async (_req, res) => {
+    const list = all(await tribes.get()).sort((a, b) => b.startDate.localeCompare(a.startDate));
+    res.json({ ok: true, tribes: list });
+  }));
+
+  router.post("/admin/tribes", requireAdmin, handle(async (req, res) => {
+    res.json({ ok: true, tribe: await save("", req.body || {}) });
+  }));
+
+  router.put("/admin/tribes/:id", requireAdmin, handle(async (req, res) => {
+    res.json({ ok: true, tribe: await save(String(req.params.id), req.body || {}) });
+  }));
+
+  // ——— Admin: applications ———
+
+  /** Storage paths stay on the server. */
+  const publicGoals = (goals = {}) =>
+    Object.fromEntries(Object.entries(goals).map(([n, { filePath: _p, ...goal }]) => [n, goal]));
+
+  /** One list drives the Applications, Review and Shortlist screens. */
+  async function roster(tribeId) {
+    const [tribeSnap, mine] = await Promise.all([
+      tribes.doc(tribeId).get(),
+      enrollments.where("tribeId", "==", tribeId).get(),
+    ]);
+    if (!tribeSnap.exists) throw new ProgramError(404, "Tribe not found.");
+    const tribe = tribeSnap.data();
+    const rows = all(mine).sort((a, b) => String(a.appliedOn).localeCompare(String(b.appliedOn)));
+    const day = today();
+    // Admins message approved students, so only they need a phone number.
+    const mobiles = new Map(
+      await Promise.all(
+        rows.filter((r) => r.status === "approved").map(async (r) => [r.uid, (await getLearner(r.uid)).mobile || ""])
+      )
+    );
+    return {
+      ok: true,
+      today: day,
+      tribe: view(tribeId, tribe),
+      slots: logic.mentorSlots(tribe),
+      blockers: logic.shortlistBlockers(tribe, rows, day),
+      applications: rows.map((row) => ({
+        ...row,
+        mentorEmail: logic.mentorOf(tribe, row),
+        mobile: mobiles.get(row.uid) || "",
+        qualifies: logic.qualifies(row),
+        completed: logic.isComplete(row),
+        goals: publicGoals(row.goals),
+      })),
+    };
+  }
+
+  router.get("/admin/tribes/:id/applications", requireAdmin, handle(async (req, res) => {
+    res.json(await roster(String(req.params.id)));
+  }));
+
+  router.post("/admin/tribes/:id/applications/:uid", requireAdmin, handle(async (req, res) => {
+    const decision = req.body?.decision;
+    if (decision !== "approved" && decision !== "declined") throw new ProgramError(400, "Choose approve or decline.");
+    const tribeId = String(req.params.id);
+    const uid = String(req.params.uid);
+    const result = await db.runTransaction(async (tx) => {
+      const tribeRef = tribes.doc(tribeId);
+      const ref = enrollmentRef(tribeId, uid);
+      const tribeSnap = await tx.get(tribeRef);
+      const snap = await tx.get(ref);
+      if (!tribeSnap.exists || !snap.exists) throw new ProgramError(404, "Application not found.");
+      const tribe = tribeSnap.data();
+      const enrollment = snap.data();
+      let approvedCount = tribe.approvedCount || 0;
+      if (enrollment.status === decision) return { status: decision, approvedCount };
+
+      if (decision === "approved") {
+        if (tribe.shortlistedAt) throw new ProgramError(400, "The shortlist is confirmed. This tribe takes no new students.");
+        if (approvedCount >= tribe.seats) throw new ProgramError(400, "All seats are filled.");
+        const mine = all(await tx.get(enrollments.where("uid", "==", uid))).filter((e) => e.tribeId !== tribeId);
+        const every = all(await tx.get(tribes));
+        const day = today();
+        const busy = mine.some((e) => {
+          const other = every.find((t) => t.id === e.tribeId);
+          return other && logic.isActive(e, other, day);
+        });
+        if (busy) throw new ProgramError(400, "This student is already active in another tribe.");
+        approvedCount += 1;
+      } else if (enrollment.status === "approved") {
+        approvedCount -= 1;
+      }
+      const reset = decision === "declined" ? { track: null, mentorEmail: null } : {};
+      tx.set(ref, touched({ ...enrollment, ...reset, status: decision, decidedOn: today() }));
+      tx.set(tribeRef, touched({ ...tribe, approvedCount }));
+      return { status: decision, approvedCount };
+    });
+    res.json({ ok: true, ...result });
+  }));
+
+  // ——— Admin: review and shortlist ———
+
+  const goalRoute = "/admin/tribes/:id/applications/:uid/goals/:week";
+
+  function saveReview(tribeId, uid, week, input, reviewer, check = () => {}) {
+    return db.runTransaction(async (tx) => {
+      const ref = enrollmentRef(tribeId, uid);
+      const tribeSnap = await tx.get(tribes.doc(tribeId));
+      const snap = await tx.get(ref);
+      if (!tribeSnap.exists || !snap.exists) throw new ProgramError(404, "Student not found.");
+      const enrollment = snap.data();
+      check(tribeSnap.data(), enrollment);
+      const goal = logic.review(enrollment, week, input, reviewer, today());
+      tx.set(ref, touched({ ...enrollment, goals: { ...enrollment.goals, [week]: goal } }));
+    });
+  }
+
+  async function sendFile(res, goal) {
+    if (!goal?.filePath) throw new ProgramError(404, "No file was sent for this goal.");
+    let bytes;
+    try {
+      [bytes] = await getBucket().file(goal.filePath).download();
+    } catch (err) {
+      console.error("goal file download failed", err?.message);
+      throw new ProgramError(502, "The file couldn’t be fetched. Try again.");
+    }
+    // Always a download, never rendered on our own origin.
+    res.set({
+      "Content-Type": logic.fileType(bytes).type,
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(goal.fileName)}`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store",
+    });
+    res.send(bytes);
+  }
+
+  router.post(goalRoute, requireAdmin, handle(async (req, res) => {
+    const tribeId = String(req.params.id);
+    await saveReview(tribeId, String(req.params.uid), Number(req.params.week), req.body, req.admin?.email || "");
+    res.json(await roster(tribeId));
+  }));
+
+  router.get(`${goalRoute}/file`, requireAdmin, handle(async (req, res) => {
+    const snap = await enrollmentRef(String(req.params.id), String(req.params.uid)).get();
+    await sendFile(res, snap.exists ? snap.data().goals?.[Number(req.params.week)] : null);
+  }));
+
+  /** Reads everything a shortlist change depends on, inside a transaction. */
+  async function tribeRoster(tx, tribeId) {
+    const ref = tribes.doc(tribeId);
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new ProgramError(404, "Tribe not found.");
+    const rows = all(await tx.get(enrollments.where("tribeId", "==", tribeId)));
+    return { ref, tribe: snap.data(), rows };
+  }
+  /** Changes only the given fields: rows here have their timestamps stripped. */
+  const patchRow = (tx, row, patch) => tx.update(enrollmentRef(row.tribeId, row.uid), touched(patch));
+
+  /** Confirm: qualifiers get the mentor weeks, others continue self-paced, signup closes. */
+  router.post("/admin/tribes/:id/shortlist", requireAdmin, handle(async (req, res) => {
+    const tribeId = String(req.params.id);
+    await db.runTransaction(async (tx) => {
+      const { ref, tribe, rows } = await tribeRoster(tx, tribeId);
+      const day = today();
+      const blockers = logic.shortlistBlockers(tribe, rows, day);
+      if (blockers.length) throw new ProgramError(400, blockers.join(" "));
+      for (const row of rows) {
+        if (row.status === "approved") patchRow(tx, row, { track: logic.qualifies(row) ? "mentored" : "selfpaced" });
+        else if (row.status === "applied") patchRow(tx, row, { status: "declined", decidedOn: day });
+      }
+      tx.set(ref, touched({ ...tribe, signupOpen: false, shortlistedAt: day }));
+    });
+    res.json(await roster(tribeId));
+  }));
+
+  /** Add one student after the shortlist, for late work, while a mentor slot is free. */
+  router.post("/admin/tribes/:id/shortlist/:uid", requireAdmin, handle(async (req, res) => {
+    const tribeId = String(req.params.id);
+    const uid = String(req.params.uid);
+    await db.runTransaction(async (tx) => {
+      const { tribe, rows } = await tribeRoster(tx, tribeId);
+      if (!tribe.shortlistedAt) throw new ProgramError(400, "Confirm the shortlist first.");
+      const row = rows.find((r) => r.uid === uid && r.status === "approved");
+      if (!row) throw new ProgramError(404, "Student not found.");
+      if (row.track === "mentored") return;
+      if (rows.filter((r) => r.track === "mentored").length >= logic.mentorSlots(tribe)) {
+        throw new ProgramError(400, "No mentor slot is free. Add slots in Setup.");
+      }
+      const others = all(await tx.get(enrollments.where("uid", "==", uid))).filter((e) => e.tribeId !== tribeId);
+      const every = all(await tx.get(tribes));
+      const day = today();
+      const busy = others.some((e) => {
+        const other = every.find((t) => t.id === e.tribeId);
+        return other && logic.isActive(e, other, day);
+      });
+      if (busy) throw new ProgramError(400, "This student is already active in another tribe.");
+      patchRow(tx, row, { track: "mentored" });
+    });
+    res.json(await roster(tribeId));
+  }));
+
+  // ——— Admin: mentor assignment ———
+
+  /** Fill every unassigned mentored student from the free slots. */
+  router.post("/admin/tribes/:id/assign", requireAdmin, handle(async (req, res) => {
+    const tribeId = String(req.params.id);
+    await db.runTransaction(async (tx) => {
+      const { tribe, rows } = await tribeRoster(tx, tribeId);
+      if (!tribe.shortlistedAt) throw new ProgramError(400, "Confirm the shortlist first.");
+      for (const { uid, mentorEmail } of logic.autoAssign(tribe, rows)) {
+        patchRow(tx, rows.find((r) => r.uid === uid), { mentorEmail });
+      }
+    });
+    res.json(await roster(tribeId));
+  }));
+
+  /** Set or clear one student's mentor. The admin may go past a mentor's slots, e.g. when one drops out. */
+  router.post("/admin/tribes/:id/applications/:uid/mentor", requireAdmin, handle(async (req, res) => {
+    const tribeId = String(req.params.id);
+    const mentorEmail = String(req.body?.mentorEmail || "").trim().toLowerCase() || null;
+    await db.runTransaction(async (tx) => {
+      const { tribe, rows } = await tribeRoster(tx, tribeId);
+      if (!tribe.shortlistedAt) throw new ProgramError(400, "Confirm the shortlist first.");
+      const row = rows.find((r) => r.uid === String(req.params.uid) && logic.isMentored(r));
+      if (!row) throw new ProgramError(404, "This student is not in the mentor weeks.");
+      if (mentorEmail && !tribe.mentorEmails.includes(mentorEmail)) {
+        throw new ProgramError(400, "That mentor is not part of this tribe. Save them in Setup first.");
+      }
+      patchRow(tx, row, { mentorEmail });
+    });
+    res.json(await roster(tribeId));
+  }));
+
+  // ——— Completion and recognition ———
+
+  router.post("/admin/tribes/:id/applications/:uid/recognition", requireAdmin, handle(async (req, res) => {
+    const tribeId = String(req.params.id);
+    await db.runTransaction(async (tx) => {
+      const { rows } = await tribeRoster(tx, tribeId);
+      const row = rows.find((r) => r.uid === String(req.params.uid));
+      if (!row) throw new ProgramError(404, "Student not found.");
+      patchRow(tx, row, logic.recognise(row, req.body, today(), newCertificateId));
+    });
+    res.json(await roster(tribeId));
+  }));
+
+  /** Public: anyone holding the link can check a certificate. Nothing else about the student is returned. */
+  router.get("/certificates/:id", handle(async (req, res) => {
+    const id = String(req.params.id);
+    const found = /^[a-f0-9]{16}$/.test(id) ? all(await enrollments.where("certificate.id", "==", id).get())[0] : null;
+    if (!found) throw new ProgramError(404, "No certificate has this ID.");
+    if (!logic.certificateValid(found)) return res.json({ ok: true, certificate: { id, valid: false } });
+    const tribe = (await tribes.doc(found.tribeId).get()).data();
+    return res.json({
+      ok: true,
+      certificate: {
+        id,
+        valid: true,
+        name: found.certificate.name,
+        roleId: tribe.roleId,
+        pathTitle: found.pathTitle || "",
+        startDate: tribe.startDate,
+        issuedOn: found.certificate.issuedOn,
+      },
+    });
+  }));
+
+  // ——— Mentor ———
+
+  /** Mentors are whoever an admin listed on a tribe, proven by a verified sign-in email. */
+  function requireMentor(req, res, next) {
+    if (req.student.email && req.student.emailVerified === true) return next();
+    return res.status(403).json({ ok: false, error: "Sign in with Google to open the mentor page." });
+  }
+  const mentor = [requireStudent, requireMentor];
+
+  async function mentorHome(email) {
+    const mine = all(await tribes.where("mentorEmails", "array-contains", email).get())
+      .sort((a, b) => b.startDate.localeCompare(a.startDate));
+    const list = await Promise.all(mine.map(async (tribe) => {
+      const rows = all(await enrollments.where("tribeId", "==", tribe.id).get());
+      return {
+        id: tribe.id,
+        roleId: tribe.roleId,
+        startDate: tribe.startDate,
+        weeks: tribe.weeks.map(({ goal, passCriteria }) => ({ goal, passCriteria })),
+        // Only this mentor's students, and no phone numbers.
+        students: rows
+          .filter((r) => logic.mentorOf(tribe, r) === email)
+          .map((r) => ({ uid: r.uid, name: r.name, email: r.email, pathTitle: r.pathTitle, goals: publicGoals(r.goals) })),
+      };
+    }));
+    return { ok: true, tribes: list };
+  }
+
+  /** Refuses anyone but the assigned mentor, without saying whether the student exists. */
+  function ownStudent(email) {
+    return (tribe, enrollment) => {
+      if (logic.mentorOf(tribe, enrollment) !== email) throw new ProgramError(404, "Student not found.");
+    };
+  }
+
+  router.get("/me/mentor", mentor, handle(async (req, res) => {
+    res.json(await mentorHome(req.student.email));
+  }));
+
+  const mentorGoal = "/me/mentor/:tribeId/:uid/goals/:week";
+
+  router.post(mentorGoal, mentor, handle(async (req, res) => {
+    const { email } = req.student;
+    const week = Number(req.params.week);
+    const check = ownStudent(email);
+    await saveReview(String(req.params.tribeId), String(req.params.uid), week, req.body, email, (tribe, enrollment) => {
+      check(tribe, enrollment);
+      // Weeks 1 and 2 decide the shortlist, so they stay with the admin.
+      if (week < 3) throw new ProgramError(403, "Mentors review weeks 3 and 4.");
+    });
+    res.json(await mentorHome(email));
+  }));
+
+  router.get(`${mentorGoal}/file`, mentor, handle(async (req, res) => {
+    const tribeId = String(req.params.tribeId);
+    const [tribeSnap, snap] = await Promise.all([
+      tribes.doc(tribeId).get(),
+      enrollmentRef(tribeId, String(req.params.uid)).get(),
+    ]);
+    if (!tribeSnap.exists || !snap.exists) throw new ProgramError(404, "Student not found.");
+    ownStudent(req.student.email)(tribeSnap.data(), snap.data());
+    await sendFile(res, snap.data().goals?.[Number(req.params.week)]);
+  }));
+
+  // ——— Student ———
+
+  async function studentView(uid) {
+    const [tribeSnap, mineSnap, learner] = await Promise.all([
+      tribes.get(),
+      enrollments.where("uid", "==", uid).get(),
+      getLearner(uid),
+    ]);
+    const list = all(tribeSnap);
+    if (!list.some((t) => t.openedAt)) return { ok: true, live: false };
+    const day = today();
+    const mine = all(mineSnap);
+    const found = logic.studentState({ roleId: learner.roleId, tribes: list, enrollments: mine, today: day });
+    const { state, tribe, enrollment, next } = found;
+    // Certificates and campus admission stay with the student after they join another tribe.
+    const certificates = mine.filter(logic.certificateValid).map((e) => ({
+      id: e.certificate.id,
+      roleId: list.find((t) => t.id === e.tribeId)?.roleId || e.roleId || "",
+    }));
+    const admitted = mine.some((e) => e.status === "approved" && e.admittedAt);
+    const link = admitted ? await getCampusLink() : "";
+    return {
+      ok: true,
+      live: true,
+      certificates,
+      campus: admitted ? { link: /^https:\/\//.test(link) ? link : "" } : null,
+      today: day,
+      state,
+      tribe: tribe && logic.tribeSummary(tribe),
+      next: next && logic.tribeSummary(next),
+      application: enrollment && { appliedOn: enrollment.appliedOn, pathTitle: enrollment.pathTitle },
+      program: state === "enrolled" ? logic.programView(tribe, enrollment, day) : null,
+    };
+  }
+
+  router.get("/me/program", requireStudent, handle(async (req, res) => {
+    res.json(await studentView(req.student.uid));
+  }));
+
+  router.post("/me/program/apply", requireStudent, handle(async (req, res) => {
+    const { uid, email, name } = req.student;
+    const tribeId = String(req.body?.tribeId || "");
+    if (!tribeId) throw new ProgramError(400, "Choose a tribe.");
+    const learner = await getLearner(uid);
+    const careers = await getCareers(learner.roleId);
+    await db.runTransaction(async (tx) => {
+      const every = all(await tx.get(tribes));
+      const mine = all(await tx.get(enrollments.where("uid", "==", uid)));
+      const tribe = every.find((t) => t.id === tribeId);
+      const day = today();
+      if (!tribe || !tribe.signupOpen) throw new ProgramError(400, "Signup for this tribe is closed.");
+      if (tribe.roleId !== learner.roleId) throw new ProgramError(400, "This tribe is for a different role.");
+      if (mine.some((e) => e.tribeId === tribeId)) throw new ProgramError(400, "You have already applied to this tribe.");
+      const busy = mine.some((e) => {
+        const other = every.find((t) => t.id === e.tribeId);
+        return other && logic.isActive(e, other, day);
+      });
+      if (busy) throw new ProgramError(400, "You already have an active tribe or application.");
+      tx.set(enrollmentRef(tribeId, uid), touched({
+        uid,
+        tribeId,
+        name: learner.displayName || name || "",
+        email: email || "",
+        collegeId: learner.collegeId || "",
+        ...logic.normalizeApplication(req.body, careers),
+        status: "applied",
+        track: null,
+        mentorEmail: null,
+        goals: {},
+        appliedOn: day,
+        createdAt: FieldValue.serverTimestamp(),
+      }));
+    });
+    res.json(await studentView(uid));
+  }));
+
+  /** Reads the tribe and the student's own enrollment inside a transaction. */
+  async function own(tx, tribeId, uid) {
+    const tribeSnap = await tx.get(tribes.doc(tribeId));
+    const snap = await tx.get(enrollmentRef(tribeId, uid));
+    if (!tribeSnap.exists || !snap.exists) throw new ProgramError(404, "You are not in this tribe.");
+    return { tribe: tribeSnap.data(), enrollment: snap.data() };
+  }
+
+  function saveGoal(uid, tribeId, week, proof) {
+    return db.runTransaction(async (tx) => {
+      const { tribe, enrollment } = await own(tx, tribeId, uid);
+      const goal = logic.submission(tribe, enrollment, week, proof, today());
+      tx.set(enrollmentRef(tribeId, uid), touched({ ...enrollment, goals: { ...enrollment.goals, [week]: goal } }));
+    });
+  }
+
+  router.post("/me/program/:tribeId/certificate", requireStudent, handle(async (req, res) => {
+    const { uid } = req.student;
+    const tribeId = String(req.params.tribeId);
+    await db.runTransaction(async (tx) => {
+      const { enrollment } = await own(tx, tribeId, uid);
+      const patch = logic.claim(enrollment, req.body, today(), newCertificateId);
+      tx.set(enrollmentRef(tribeId, uid), touched({ ...enrollment, ...patch }));
+    });
+    res.json(await studentView(uid));
+  }));
+
+  router.post("/me/program/:tribeId/goals/:week", requireStudent, handle(async (req, res) => {
+    await saveGoal(req.student.uid, String(req.params.tribeId), Number(req.params.week), { link: req.body?.link });
+    res.json(await studentView(req.student.uid));
+  }));
+
+  router.post(
+    "/me/program/:tribeId/goals/:week/file",
+    requireStudent,
+    express.raw({ type: () => true, limit: MAX_FILE_BYTES }),
+    handle(async (req, res) => {
+      const { uid } = req.student;
+      const tribeId = String(req.params.tribeId);
+      const week = Number(req.params.week);
+      // Cloud Functions reads the body before Express does and leaves it on rawBody.
+      const bytes = req.rawBody || req.body;
+      const { ext, type } = logic.fileType(bytes);
+
+      // Check the goal is open before storing anything.
+      const revision = await db.runTransaction(async (tx) => {
+        const { tribe, enrollment } = await own(tx, tribeId, uid);
+        return logic.submission(tribe, enrollment, week, { filePath: "pending", fileName: "" }, today()).revision;
+      });
+      const filePath = `submissions/${uid}/${tribeId}-week${week}-r${revision}.${ext}`;
+      const fileName = String(req.query.name || `week-${week}.${ext}`).slice(0, 120);
+      try {
+        await getBucket().file(filePath).save(bytes, { contentType: type, resumable: false });
+      } catch (err) {
+        console.error("goal file upload failed", err?.message);
+        throw new ProgramError(502, "The file didn’t upload. Try again, or send a link instead.");
+      }
+      await saveGoal(uid, tribeId, week, { filePath, fileName });
+      res.json(await studentView(uid));
+    }),
+    (err, _req, res, next) => {
+      if (err?.type !== "entity.too.large") return next(err);
+      return res.status(413).json({ ok: false, error: "Files can be up to 10 MB." });
+    }
+  );
+
+  return router;
+}
+
+module.exports = { createProgramRouter };

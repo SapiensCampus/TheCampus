@@ -1,0 +1,35 @@
+"use strict";
+
+/** In-memory stand-in for the few Firestore calls the program routes make. Tests only. */
+function fakeDb() {
+  const cols = new Map();
+  let next = 1;
+  return {
+    collection(name) {
+      if (!cols.has(name)) cols.set(name, new Map());
+      const docs = cols.get(name);
+      const snap = (id) => ({ id, exists: docs.has(id), data: () => structuredClone(docs.get(id)) });
+      const query = (match) => ({
+        get: async () => ({ docs: [...docs.keys()].filter((id) => match(docs.get(id))).map(snap) }),
+      });
+      return {
+        ...query(() => true),
+        where: (field, op, value) =>
+          query((d) => {
+            const found = field.split(".").reduce((at, key) => at?.[key], d);
+            return op === "array-contains" ? Boolean(found?.includes(value)) : found === value;
+          }),
+        doc: (id = `id${next++}`) => ({
+          id,
+          get: async () => snap(id),
+          write: (data) => docs.set(id, { createdAt: "now", ...data, updatedAt: "now" }),
+          merge: (data) => docs.set(id, { ...docs.get(id), ...data, updatedAt: "now" }),
+        }),
+      };
+    },
+    runTransaction: (fn) =>
+      fn({ get: (target) => target.get(), set: (ref, data) => ref.write(data), update: (ref, data) => ref.merge(data) }),
+  };
+}
+
+module.exports = { fakeDb };

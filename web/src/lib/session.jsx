@@ -121,7 +121,6 @@ export function SessionProvider({ children }) {
   const [pack, setPack] = useState(null)
   const [colleges, setColleges] = useState([])
   const [departments, setDepartments] = useState([])
-  const [globalWhatsapp, setGlobalWhatsapp] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [quiz, setQuiz] = useState([])
@@ -238,7 +237,6 @@ export function SessionProvider({ children }) {
       setPack(qData)
       setColleges(cData?.colleges || [])
       setDepartments(cData?.departments || [])
-      setGlobalWhatsapp(cData?.whatsappUrl || qData?.whatsappUrl || '')
     }
 
     const warmQ = peekQuestions()
@@ -369,7 +367,6 @@ export function SessionProvider({ children }) {
     () => (selectedRoleId && roleProfile?.roles?.find((r) => r.id === selectedRoleId)) || null,
     [selectedRoleId, roleProfile]
   )
-  const whatsappUrl = globalWhatsapp || pack?.whatsappUrl || ''
 
   // Single suggested role pre-fills (still needs Continue). A fresh blend is never preselected.
   useEffect(() => {
@@ -622,7 +619,7 @@ export function SessionProvider({ children }) {
 
   const value = {
     // data
-    pack, colleges, departments, whatsappUrl, loading, authChecked, error, user, profile,
+    pack, colleges, departments, loading, authChecked, error, user, profile,
     inviteCode, inviteLabel, collegeId, departmentId, passoutYear, mobile, nickname, collegeCount, selectedCollege,
     quiz, index, answers, current, answeredCount, boostIndex, liveTrivia, introBoost, resumable,
     roleProfile, chosenRole, selectedRoleId,
