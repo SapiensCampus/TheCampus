@@ -15,7 +15,16 @@ const TOKENS = {
   noclaim: { uid: "a", email: "sapienscampus@gmail.com" },
   verified: { uid: "a", email: "sapienscampus@gmail.com", email_verified: true },
   stranger: { uid: "b", email: "stranger@example.com", email_verified: true },
+  helper: { uid: "c", email: "helper@example.com", email_verified: true },
 };
+// Stored documents by "collection/id".
+const STORED = {
+  "admins/helper@example.com": { role: "admin" },
+  "inviteCodes/CAMPUS": { label: "Batch", maxLimit: 5, consumption: 2, active: false },
+  "users/s1": { email: "Student@Example.com" },
+  "users/boss": { email: "sapienscampus@gmail.com" },
+};
+const writes = [];
 // The campus settings hold a private group link; every other document is missing.
 const SECRET = "https://chat.whatsapp.com/private";
 const doc = { get: async () => ({ exists: false, data: () => undefined }), set: async () => {} };
@@ -25,7 +34,13 @@ const college = { id: "rmk", data: () => ({ name: "R.M.K. Engineering College", 
 const DOCS = { questions: [question], colleges: [college] };
 function collection(name) {
   const self = {
-    doc: () => (name === "quizMeta" ? meta : doc),
+    doc: (id) => {
+      if (name === "quizMeta") return meta;
+      const data = STORED[`${name}/${id}`];
+      const write = async (next = `delete ${name}/${id}`) => writes.push(next);
+      if (!data) return { ...doc, set: write, delete: () => write() };
+      return { get: async () => ({ exists: true, data: () => data }), set: write, delete: () => write() };
+    },
     get: async () => ({ docs: DOCS[name] || [], empty: !DOCS[name] }),
     where: () => self,
     limit: () => self,
@@ -60,6 +75,65 @@ test("admin routes need a verified, allowlisted email", async (t) => {
     headers: { authorization: "Bearer unverified" },
   });
   assert.strictEqual(mentor.status, 403);
+});
+
+test("a plain admin cannot delete or create programs and invites, and may change only an invite limit", async (t) => {
+  const server = http.createServer(api).listen(0);
+  t.after(() => server.close());
+  const call = (token, method, path, body) =>
+    fetch(`http://localhost:${server.address().port}/api/admin${path}`, {
+      method,
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: body && JSON.stringify(body),
+    });
+
+  assert.strictEqual((await (await call("helper", "GET", "/me")).json()).role, "admin");
+  assert.strictEqual((await (await call("verified", "GET", "/me")).json()).role, "superadmin");
+
+  for (const [method, path] of [
+    ["DELETE", "/questions/q1"],
+    ["DELETE", "/invites/CAMPUS"],
+    ["POST", "/questions/batch-delete"],
+    ["POST", "/invites"],
+    ["POST", "/Invites/"],
+    ["POST", "/programs"],
+    ["POST", "/users/s1/access"],
+  ]) {
+    assert.strictEqual((await call("helper", method, path, {})).status, 403, `${method} ${path}`);
+  }
+  assert.strictEqual(writes.length, 0);
+  assert.strictEqual((await call("verified", "DELETE", "/invites/CAMPUS")).status, 200);
+  writes.length = 0;
+
+  const changed = await call("helper", "PUT", "/invites/CAMPUS", { maxLimit: 9, active: true, label: "x", consumption: 0 });
+  assert.strictEqual(changed.status, 200);
+  const { label, maxLimit, consumption, active } = writes[0];
+  assert.deepStrictEqual({ label, maxLimit, consumption, active }, { label: "Batch", maxLimit: 9, consumption: 2, active: false });
+});
+
+test("a superadmin switches a user between admin and member", async (t) => {
+  const server = http.createServer(api).listen(0);
+  t.after(() => server.close());
+  const set = async (uid, access) =>
+    (
+      await fetch(`http://localhost:${server.address().port}/api/admin/users/${uid}/access`, {
+        method: "POST",
+        headers: { authorization: "Bearer verified", "content-type": "application/json" },
+        body: JSON.stringify({ access }),
+      })
+    ).status;
+
+  writes.length = 0;
+  assert.strictEqual(await set("s1", "superadmin"), 400);
+  assert.strictEqual(await set("boss", "member"), 400);
+  assert.strictEqual(await set("nobody", "admin"), 404);
+  assert.strictEqual(writes.length, 0);
+
+  assert.strictEqual(await set("s1", "admin"), 200);
+  assert.strictEqual(writes[0].email, "student@example.com");
+  assert.strictEqual(writes[0].role, "admin");
+  assert.strictEqual(await set("s1", "member"), 200);
+  assert.strictEqual(writes[1], "delete admins/student@example.com");
 });
 
 test("admin cannot add the same college twice", async (t) => {

@@ -358,7 +358,7 @@ function ProgramCard({ program, onOpen }) {
   )
 }
 
-function ProgramList({ data, onProgram, onTribe, onSaved }) {
+function ProgramList({ data, canCreate, onProgram, onTribe, onSaved }) {
   const [creating, setCreating] = useState(false)
   return (
     <>
@@ -367,7 +367,7 @@ function ProgramList({ data, onProgram, onTribe, onSaved }) {
           <h2>New program</h2>
           <ProgramForm onSaved={onSaved} onClose={() => setCreating(false)} />
         </>
-      ) : (
+      ) : canCreate && (
         <div>
           <button type="button" className="btn dark" onClick={() => setCreating(true)}>New program</button>
         </div>
@@ -375,7 +375,7 @@ function ProgramList({ data, onProgram, onTribe, onSaved }) {
       {!data.programs.length && !creating && (
         <div className="empty">
           <strong>No programs yet</strong>
-          <p>Create one with its title and dates, then add a tribe for each role.</p>
+          <p>{canCreate ? 'Create one with its title and dates, then add a tribe for each role.' : 'A superadmin can create one.'}</p>
         </div>
       )}
       <ul className="tribe-list">
@@ -406,7 +406,7 @@ function ProgramList({ data, onProgram, onTribe, onSaved }) {
   )
 }
 
-export default function ProgramAdmin() {
+export default function ProgramAdmin({ canCreate }) {
   const [data, setData] = useState(null)
   const [colleges, setColleges] = useState({})
   const [programId, setProgramId] = useState('')
@@ -469,7 +469,7 @@ export default function ProgramAdmin() {
           onBack={() => setProgramId('')}
         />
       ) : (
-        data && <ProgramList data={data} onProgram={setProgramId} onTribe={openTribe} onSaved={saved} />
+        data && <ProgramList data={data} canCreate={canCreate} onProgram={setProgramId} onTribe={openTribe} onSaved={saved} />
       )}
     </section>
   )

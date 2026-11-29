@@ -23,6 +23,8 @@ async function request(path, options = {}) {
   return data
 }
 
+export const getMe = () => request('/api/admin/me')
+
 export const listQuestions = () => request('/api/admin/questions')
 export const createQuestion = (body) =>
   request('/api/admin/questions', { method: 'POST', body: JSON.stringify(body) })
@@ -96,6 +98,9 @@ export const listUsers = ({ limit = 25, cursor = '' } = {}) => {
   return request(`/api/admin/users${query ? `?${query}` : ''}`)
 }
 export const getUser = (uid) => request(`/api/admin/users/${encodeURIComponent(uid)}`)
+
+export const setUserAccess = (uid, access) =>
+  request(`/api/admin/users/${encodeURIComponent(uid)}/access`, { method: 'POST', body: JSON.stringify({ access }) })
 
 export const listPrograms = () => request('/api/admin/programs')
 export const saveProgram = (id, body) =>

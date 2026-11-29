@@ -31,7 +31,7 @@ Student web includes **Firebase Analytics** + **Performance Monitoring**. Key fu
 | `departments/{id}` | Independent department names (`name`, `active`) |
 | `users/{uid}` | Student profiles + discovery answers/scores/roles |
 | `waitlist/{id}` | Legacy signup emails + optional answers/scores |
-| `admins/{email}` | Allowlisted admin emails |
+| `admins/{email}` | Admin console allowlist, with `role`: `admin` or `superadmin` |
 | `programs/{id}` | A 4-week mentorship program: title, start and end date. Cloud Functions only. |
 | `tribes/{id}` | One role's batch inside a program: the program's title and dates (copied here), seats, an open-to-students flag (`signupOpen`), mentors, weekly goal, pass criteria and learning items. Cloud Functions only. |
 | `enrollments/{tribeId_uid}` | One student's application to a program and place in a tribe (a tribe added later takes the id `programId_roleId`, so waiting applications join it): path, reason, status and the proof sent for each weekly goal. Cloud Functions only. |
@@ -65,6 +65,17 @@ Admin uses **Google Sign-In**. The allowlisted account is `sapienscampus.in@gmai
 
 ---
 
+## Admin roles
+
+| Role | Who | Can |
+|---|---|---|
+| `superadmin` | `sapienscampus@gmail.com` (hardcoded in Cloud Functions), or `role: "superadmin"` | Everything |
+| `admin` | Any other `admins/{email}` document | View and edit, except: no delete, no new programs, no new invite codes. On invite codes only the limit can change |
+
+A superadmin switches a signed-up user between Admin and Member on the Users page. For someone who has not signed up, or to make another superadmin, create the Firestore document `admins/{email}` (lowercase email) with the field `role`.
+
+---
+
 ## Deploy
 
 ```bash
@@ -91,6 +102,7 @@ firebase deploy --only firestore,functions,hosting
 
 ## Admin API (Bearer Firebase ID token)
 
+- `GET /api/admin/me` — signed-in email and role. `DELETE` routes, question batch delete, and creating programs or invite codes need a superadmin
 - `GET|POST /api/admin/questions`
 - `PUT|DELETE /api/admin/questions/:id`
 - `GET /api/admin/questions/export`
@@ -109,3 +121,4 @@ firebase deploy --only firestore,functions,hosting
 - `POST /api/admin/tribes/:id/applications/:uid/recognition` — `certificate` (`issue`, `revoke`, `restore`), `goodiesSent`, `admitted`. CSV export and WhatsApp-ready messages are built in the admin page.
 - `GET /api/admin/users` — paginated directory with scores and join dates
 - `GET /api/admin/users/:uid` — full student profile
+- `POST /api/admin/users/:uid/access` (`admin` or `member`) — superadmin only

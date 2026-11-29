@@ -30,7 +30,7 @@ const INVITE_CODES = db.collection("inviteCodes");
 const COLLEGES = db.collection("colleges");
 const DEPARTMENTS = db.collection("departments");
 const USERS = db.collection("users");
-/** Always-allowed admin Google accounts (in addition to Firestore `admins`). */
+/** Always superadmins. Anyone else needs an `admins/{email}` document; `role: "superadmin"` lifts the limits. */
 const BOOTSTRAP_ADMIN_EMAILS = new Set(["sapienscampus@gmail.com"]);
 
 /** Short TTL cache for hot public reads (questions / colleges / college stats). */
@@ -364,6 +364,23 @@ function packFromDocs(meta, questions) {
   };
 }
 
+/** These need a superadmin, as does every DELETE. */
+const SUPERADMIN_POSTS = new Set([
+  "/admin/programs",
+  "/admin/invites",
+  "/admin/questions/batch-delete",
+  "/admin/users/:uid/access",
+]);
+
+/** Console access for an email: "superadmin", "admin" or "member" (none). */
+async function accessOf(email) {
+  if (!email) return "member";
+  if (BOOTSTRAP_ADMIN_EMAILS.has(email)) return "superadmin";
+  const snap = await ADMINS.doc(email).get();
+  if (!snap.exists) return "member";
+  return snap.data()?.role === "superadmin" ? "superadmin" : "admin";
+}
+
 async function requireAdmin(req, res, next) {
   try {
     const header = req.headers.authorization || "";
@@ -377,12 +394,16 @@ async function requireAdmin(req, res, next) {
     if (!email || decoded.email_verified !== true) {
       return res.status(403).json({ ok: false, error: "Verified admin email required" });
     }
-    const allowlisted =
-      BOOTSTRAP_ADMIN_EMAILS.has(email) || (await ADMINS.doc(email).get()).exists;
-    if (!allowlisted) {
+    const role = await accessOf(email);
+    if (role === "member") {
       return res.status(403).json({ ok: false, error: "Not an admin" });
     }
-    req.admin = { uid: decoded.uid, email };
+    // `req.route.path` is the declared route, so letter case or a trailing slash cannot dodge the check.
+    const restricted = req.method === "DELETE" || (req.method === "POST" && SUPERADMIN_POSTS.has(req.route.path));
+    if (restricted && role !== "superadmin") {
+      return res.status(403).json({ ok: false, error: "Only a superadmin can do this" });
+    }
+    req.admin = { uid: decoded.uid, email, role };
     return next();
   } catch (_err) {
     return res.status(401).json({ ok: false, error: "Invalid token" });
@@ -873,6 +894,10 @@ router.post("/waitlist", async (req, res) => {
   }
 });
 
+router.get("/admin/me", requireAdmin, (req, res) => {
+  res.json({ ok: true, email: req.admin.email, role: req.admin.role });
+});
+
 router.get("/admin/questions", requireAdmin, async (_req, res) => {
   try {
     const [metaSnap, questionSnap] = await Promise.all([
@@ -1151,12 +1176,15 @@ router.put("/admin/invites/:code", requireAdmin, async (req, res) => {
       return res.status(404).json({ ok: false, error: "Invite not found" });
     }
     const current = existing.data();
+    // A plain admin may change the limit and nothing else.
+    const changes =
+      req.admin.role === "superadmin" ? req.body : { ...current, maxLimit: req.body?.maxLimit };
     const invite = normalizeInviteCode(
       {
-        ...req.body,
+        ...changes,
         code,
         consumption:
-          req.body?.consumption !== undefined ? req.body.consumption : current.consumption,
+          changes?.consumption !== undefined ? changes.consumption : current.consumption,
       },
       code
     );
@@ -1386,6 +1414,9 @@ router.get("/admin/users", requireAdmin, async (req, res) => {
     const bare = snap.docs.map((doc) => serializeAdminUser(doc));
     const names = await resolveDirectoryNames(bare);
     const users = snap.docs.map((doc) => serializeAdminUser(doc, names));
+    if (req.admin.role === "superadmin") {
+      await Promise.all(users.map(async (u) => (u.access = await accessOf(u.email.toLowerCase()))));
+    }
     const nextCursor = snap.docs.length === limit ? snap.docs[snap.docs.length - 1].id : null;
     res.json({
       ok: true,
@@ -1428,6 +1459,41 @@ router.get("/admin/users/:uid", requireAdmin, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ ok: false, error: "Failed to load user" });
+  }
+});
+
+router.post("/admin/users/:uid/access", requireAdmin, async (req, res) => {
+  try {
+    const access = req.body?.access;
+    if (access !== "admin" && access !== "member") {
+      return res.status(400).json({ ok: false, error: "access must be admin or member" });
+    }
+    const snap = await USERS.doc(String(req.params.uid)).get();
+    if (!snap.exists) {
+      return res.status(404).json({ ok: false, error: "User not found" });
+    }
+    // The stored email comes from the sign-in token, never from the profile form.
+    const email = String(snap.data()?.email || "").toLowerCase();
+    if (!email) {
+      return res.status(400).json({ ok: false, error: "This user has no email" });
+    }
+    if ((await accessOf(email)) === "superadmin") {
+      return res.status(400).json({ ok: false, error: "A superadmin cannot be changed here" });
+    }
+    if (access === "admin") {
+      await ADMINS.doc(email).set({
+        email,
+        role: "admin",
+        updatedBy: req.admin.email,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    } else {
+      await ADMINS.doc(email).delete();
+    }
+    res.json({ ok: true, access });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ ok: false, error: "Failed to change access" });
   }
 });
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { getUser, listUsers } from './api'
+import { getUser, listUsers, setUserAccess } from './api'
 
 const PAGE_SIZE = 25
 const RIASEC_ORDER = ['R', 'I', 'A', 'S', 'E', 'C']
@@ -227,7 +227,7 @@ export function UserDetail({ uid, onClose }) {
   )
 }
 
-export default function UsersAdmin() {
+export default function UsersAdmin({ canManage }) {
   const [users, setUsers] = useState([])
   const [total, setTotal] = useState(0)
   const [cursor, setCursor] = useState('')
@@ -267,6 +267,24 @@ export default function UsersAdmin() {
     () => users.filter((row) => row.hasAnswers).length,
     [users]
   )
+
+  async function changeAccess(row, access) {
+    const who = row.email || row.displayName
+    const question =
+      access === 'admin' ? `Give ${who} admin access to this console?` : `Remove admin access for ${who}?`
+    if (!window.confirm(question)) return
+    setBusy(true)
+    setError('')
+    try {
+      await setUserAccess(row.id, access)
+      // Access belongs to the email, so every row sharing it changes.
+      setUsers((list) => list.map((u) => (u.email === row.email ? { ...u, access } : u)))
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function goNext() {
     if (!nextCursor) return
@@ -337,6 +355,7 @@ export default function UsersAdmin() {
                       <th>Role</th>
                       <th>Scores</th>
                       <th>Joined</th>
+                      {canManage && <th>Access</th>}
                       <th />
                     </tr>
                   </thead>
@@ -377,6 +396,24 @@ export default function UsersAdmin() {
                           <ScoreChips scores={row.scores} />
                         </td>
                         <td>{formatWhen(row.createdAt)}</td>
+                        {canManage && (
+                          // Keep clicks and keys here from opening the student.
+                          <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                            {row.access === 'superadmin' || !row.email ? (
+                              row.access === 'superadmin' ? 'Superadmin' : 'Member'
+                            ) : (
+                              <select
+                                value={row.access || 'member'}
+                                disabled={busy}
+                                aria-label={`Access for ${row.email}`}
+                                onChange={(e) => changeAccess(row, e.target.value)}
+                              >
+                                <option value="member">Member</option>
+                                <option value="admin">Admin</option>
+                              </select>
+                            )}
+                          </td>
+                        )}
                         <td className="users-row-action">
                           <span className="btn sm ghost">View</span>
                         </td>

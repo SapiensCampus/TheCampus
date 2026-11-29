@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
-import { ADMIN_EMAIL, auth, googleProvider } from './firebase'
+import { auth, googleProvider } from './firebase'
 import {
   batchDeleteQuestions,
   createCollege,
@@ -11,6 +11,7 @@ import {
   deleteQuestion,
   exportQuestions,
   getCampus,
+  getMe,
   importQuestions,
   listColleges,
   listInvites,
@@ -136,8 +137,7 @@ function LoginScreen({ busy, error, onSignIn }) {
         </div>
         <div className="login-body">
           <p className="hint">
-            Sign in with the allowlisted Google account (
-            <strong>{ADMIN_EMAIL}</strong>).
+            Sign in with an allowlisted Google account.
           </p>
           <button
             type="button"
@@ -197,6 +197,9 @@ function Pager({ page, pageSize, total, hasNext, hasPrev, onPrev, onNext, busy }
 
 export default function App() {
   const [user, setUser] = useState(undefined)
+  const [role, setRole] = useState('')
+  // The API enforces this; here it only hides what would be refused.
+  const isSuper = role === 'superadmin'
   const [tab, setTab] = useState('users')
   const [menuOpen, setMenuOpen] = useState(false)
   const [questionsPage, setQuestionsPage] = useState(1)
@@ -237,14 +240,15 @@ export default function App() {
           setUser(null)
           return
         }
-        const email = (next.email || '').toLowerCase()
-        if (email !== ADMIN_EMAIL) {
+        try {
+          const me = await getMe()
+          setRole(me.role)
+          setUser(next)
+        } catch (err) {
           await signOut(auth)
           setUser(null)
-          setError(`Only ${ADMIN_EMAIL} can access admin.`)
-          return
+          setError(err.message)
         }
-        setUser(next)
       }),
     []
   )
@@ -352,12 +356,7 @@ export default function App() {
     setError('')
     setBusy(true)
     try {
-      const result = await signInWithPopup(auth, googleProvider)
-      const email = (result.user.email || '').toLowerCase()
-      if (email !== ADMIN_EMAIL) {
-        await signOut(auth)
-        setError(`Only ${ADMIN_EMAIL} can access admin.`)
-      }
+      await signInWithPopup(auth, googleProvider)
     } catch (err) {
       if (err.code !== 'auth/popup-closed-by-user') {
         setError(err.message)
@@ -894,7 +893,7 @@ export default function App() {
             )}
             <div className="meta">
               <strong>{user.displayName || user.email}</strong>
-              <span>Allowlisted</span>
+              <span>{isSuper ? 'Superadmin' : 'Admin'}</span>
             </div>
           </div>
 
@@ -1032,7 +1031,7 @@ export default function App() {
 
           <Flash ok={message} err={error} />
 
-          {tab === 'users' && <UsersAdmin />}
+          {tab === 'users' && <UsersAdmin canManage={isSuper} />}
 
           {tab === 'questions' && (
             <>
@@ -1198,15 +1197,17 @@ export default function App() {
                           </span>
                         </div>
                         <div className="batch-toolbar-actions">
-                          <button
-                            type="button"
-                            className="btn sm danger"
-                            disabled={busy}
-                            onClick={onBatchDelete}
-                          >
-                            <TrashIcon size={14} />
-                            Delete selected ({selectedInPack.length})
-                          </button>
+                          {isSuper && (
+                            <button
+                              type="button"
+                              className="btn sm danger"
+                              disabled={busy}
+                              onClick={onBatchDelete}
+                            >
+                              <TrashIcon size={14} />
+                              Delete selected ({selectedInPack.length})
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn sm ghost"
@@ -1299,15 +1300,17 @@ export default function App() {
                                     >
                                       <EditIcon />
                                     </button>
-                                    <button
-                                      type="button"
-                                      className="btn-icon danger"
-                                      title={`Delete question ${q.id}`}
-                                      aria-label={`Delete question ${q.id}`}
-                                      onClick={() => onDelete(q.id)}
-                                    >
-                                      <TrashIcon />
-                                    </button>
+                                    {isSuper && (
+                                      <button
+                                        type="button"
+                                        className="btn-icon danger"
+                                        title={`Delete question ${q.id}`}
+                                        aria-label={`Delete question ${q.id}`}
+                                        onClick={() => onDelete(q.id)}
+                                      >
+                                        <TrashIcon />
+                                      </button>
+                                    )}
                                   </div>
                                 </td>
                               </tr>
@@ -1361,48 +1364,50 @@ export default function App() {
                 </div>
               </div>
 
-              <Window title="Create invite code">
-                <form className="stack" onSubmit={onCreateInvite}>
-                  <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>
-                    <label>
-                      <span>Code</span>
-                      <input
-                        required
-                        value={inviteForm.code}
-                        onChange={(e) =>
-                          setInviteForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))
-                        }
-                        placeholder="CAMPUS26"
-                      />
-                    </label>
-                    <label>
-                      <span>Label</span>
-                      <input
-                        value={inviteForm.label}
-                        onChange={(e) =>
-                          setInviteForm((f) => ({ ...f, label: e.target.value }))
-                        }
-                        placeholder="Batch / college"
-                      />
-                    </label>
-                    <label>
-                      <span>Max limit</span>
-                      <input
-                        type="number"
-                        min={1}
-                        required
-                        value={inviteForm.maxLimit}
-                        onChange={(e) =>
-                          setInviteForm((f) => ({ ...f, maxLimit: e.target.value }))
-                        }
-                      />
-                    </label>
-                  </div>
-                  <button type="submit" className="btn dark sm" disabled={busy}>
-                    {busy ? 'Saving…' : 'Create invite'}
-                  </button>
-                </form>
-              </Window>
+              {isSuper && (
+                <Window title="Create invite code">
+                  <form className="stack" onSubmit={onCreateInvite}>
+                    <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>
+                      <label>
+                        <span>Code</span>
+                        <input
+                          required
+                          value={inviteForm.code}
+                          onChange={(e) =>
+                            setInviteForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))
+                          }
+                          placeholder="CAMPUS26"
+                        />
+                      </label>
+                      <label>
+                        <span>Label</span>
+                        <input
+                          value={inviteForm.label}
+                          onChange={(e) =>
+                            setInviteForm((f) => ({ ...f, label: e.target.value }))
+                          }
+                          placeholder="Batch / college"
+                        />
+                      </label>
+                      <label>
+                        <span>Max limit</span>
+                        <input
+                          type="number"
+                          min={1}
+                          required
+                          value={inviteForm.maxLimit}
+                          onChange={(e) =>
+                            setInviteForm((f) => ({ ...f, maxLimit: e.target.value }))
+                          }
+                        />
+                      </label>
+                    </div>
+                    <button type="submit" className="btn dark sm" disabled={busy}>
+                      {busy ? 'Saving…' : 'Create invite'}
+                    </button>
+                  </form>
+                </Window>
+              )}
 
               <Window title={`Invite codes · ${invites.length}`} actions={
                 <button type="button" className="btn sm ghost" onClick={refresh}>
@@ -1448,14 +1453,16 @@ export default function App() {
                             </td>
                             <td>{invite.active === false ? 'Inactive' : 'Active'}</td>
                             <td>
-                              <button
-                                type="button"
-                                className="btn sm ghost"
-                                disabled={busy}
-                                onClick={() => onToggleInvite(invite)}
-                              >
-                                {invite.active === false ? 'Reactivate' : 'Deactivate'}
-                              </button>
+                              {isSuper && (
+                                <button
+                                  type="button"
+                                  className="btn sm ghost"
+                                  disabled={busy}
+                                  onClick={() => onToggleInvite(invite)}
+                                >
+                                  {invite.active === false ? 'Reactivate' : 'Deactivate'}
+                                </button>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -1598,7 +1605,7 @@ export default function App() {
             </>
           )}
 
-          {tab === 'programs' && <ProgramAdmin />}
+          {tab === 'programs' && <ProgramAdmin canCreate={isSuper} />}
 
           {tab === 'campus' && (
             <Window title="WhatsApp campus group">
