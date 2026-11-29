@@ -2,21 +2,117 @@
 
 **Discover yourself. Find your people.**
 
-Monorepo for the SapiensCampus interest-discovery experience:
+SapiensCampus is a student-run, inter-college community. This repo holds the student app (public home page, role discovery and a 4-week mentorship), the admin console and the API behind both.
 
-| App | Stack | Role |
+| | URL |
+|---|---|
+| Student app | https://sapienscampus-97b6a.web.app |
+| Admin console | https://sapienscampus-admin.web.app |
+
+Firebase project: `sapienscampus-97b6a` (Hosting, Auth, Firestore, Cloud Functions and Storage in `asia-south1` where a region applies).
+
+---
+
+## Repo layout
+
+```
+web/                      Student app (Vite + React, hash routes)
+  src/screens/            One file per screen
+  src/components/         Shared UI
+  src/lib/                session.jsx (sign-in, profile, quiz state), api.js, scoring.js, program.jsx
+  public/avatars/         The six role mascots
+  Explore/                Static public site, served at /Explore/
+  Evelve/                 Older standalone quiz page, served at /Evelve/
+admin/                    Admin console (Vite + React)
+  src/App.jsx             Sign-in, menu and the list of tabs
+  src/*Admin.jsx          One file per tab
+  src/Tribe*.jsx          Tribe editor, review, shortlist and finish screens
+  src/ui.jsx              Shared window, message, pager and load/save helpers
+  public/                 Includes the downloadable question template
+functions/                API (Cloud Functions, Express, Node 22)
+  index.js                Sign-in checks, error handling, quiz, profile and admin routes
+  program/routes.js       Mentorship routes
+  program/logic.js        Mentorship rules (pure functions)
+  data/                   Default quiz questions, roles and quiz tips
+  test/                   Backend tests
+firestore.rules           Denies all client access
+firebase.json             Hosting, Functions, Firestore and Auth config
+.github/workflows/        Deploy on merge, preview on pull request
+docs/                     Notes
+```
+
+---
+
+## How it works
+
+Both apps call the API under `/api`. Hosting rewrites those calls to the `api` Cloud Function. Browsers never read or write Firestore directly.
+
+The six roles, one per RIASEC interest type:
+
+| Letter | R | I | A | S | E | C |
+|---|---|---|---|---|---|---|
+| Role | Builders | Hackers | Creators | Connectors | Leaders | Planners |
+
+### Student journey
+
+1. **Home** (`/#/`): community figures, motto, events and alumni. "Discover yourself" opens `/#/discover`, which explains ikigai and the six roles.
+2. **Sign in** with Google or email and password, from the **Login** button. A link to `/#/start/invite` checks an invite code before sign-in.
+3. **Profile**, one question per screen: name, college, department, passout year (2027 to 2032) and a 10-digit Indian mobile number. A student without an invite code enters it on the last screen. An invite is used up once per student.
+4. **Role**: pick one of the six, or take the optional quiz first.
+5. **Quiz**: 30 cards, 5 per interest type, drawn at random. The result suggests the top role, plus a second one when its score is at least 3 and within 3 of the top.
+6. **Home** (`/#/home`): the student's role and every program. **Profile** (`/#/me`): edit details and open certificates.
+
+Unfinished quiz progress is kept in the browser. A role can be changed at any time except while an application or tribe place is active.
+
+### Mentorship program
+
+A **program** has a title and dates (at least four weeks). Inside it, each role can have one **tribe** with seats, mentors, and four weeks of goals, pass criteria and learning links.
+
+| Step | Who | What happens |
 |---|---|---|
-| `web/` | Vite + React | Student quiz and 4-week mentorship program |
-| `admin/` | Vite + React + Google Sign-In | Manage programs, tribes, students and the quiz (superadmin: `sapienscampus@gmail.com`) |
-| `functions/` | Firebase Functions (Express) | `/api/questions`, `/api/waitlist`, admin APIs |
-| `functions/data/questions.template.json` | JSON | Default quiz content. `admin/public/` holds the downloadable copy |
+| Create the program | Superadmin | Title, start date, end date |
+| Apply | Student | Up to and including the start date, with a short reason. One active application or place at a time. No tribe is needed yet |
+| Approve or decline | Admin | On the program page. Works before the role has a tribe |
+| Set up tribes | Admin | Add one per role, or copy an earlier one. Opening it to students needs all four weeks filled in and at least one seat |
+| Weeks 1 and 2 | Student, admin | Student sends a link or a file (PDF, PNG, JPG or WEBP, up to 10 MB). Admin approves or asks for changes. Both weeks close at the week 2 deadline (day 8 to 14, default day 12) |
+| Shortlist | Admin | After that deadline, with nothing waiting for review. Students with both goals approved get the mentor weeks; the rest continue self-paced. Waiting applications are declined and the tribe closes to new students |
+| Mentor weeks | Admin, mentor | Assign mentors by hand or automatically. Mentors review weeks 3 and 4 at `/#/mentor`, signed in with the email listed on the tribe |
+| Finish | Student | Once week 4 is approved: confirm the certificate name (fixed afterwards) and a delivery address |
+| Recognition | Admin | Issue, revoke or restore certificates, mark goodies sent, admit to campus, export CSV, send WhatsApp-ready messages |
 
-Firebase project: `sapienscampus-97b6a`
+Anyone can check a certificate at `/#/verify/:id`; that page is also the printable copy. The campus WhatsApp link is shown only to students marked as admitted.
 
-- Web hosting: https://sapienscampus-97b6a.web.app  
-- Admin hosting: https://sapienscampus-admin.web.app  
+### Admin console
 
-Student web includes **Firebase Analytics** + **Performance Monitoring**. Key funnel events: `get_started_click`, `invite_unlocked`, `sign_in_google_*`, `profile_completed`, `quiz_started`, `quiz_milestone`, `quiz_completed`, `results_view`, `retake_quiz_click`, plus `screen_view` per step.
+| Tab | What it does |
+|---|---|
+| Users | Signed-up students, scores and profiles. A superadmin switches Admin and Member access here |
+| Questions | Create, edit, delete, import and export the question pack |
+| Invites | Invite codes, limits and usage |
+| Programs | Programs, applications, tribes, reviews, shortlist and finish |
+| Colleges | College and department lists used at sign-up. Duplicate names are refused |
+| Settings | The campus WhatsApp group link |
+
+Question pack rules: at most 90 questions, and an import must leave all six types with the same count. The quiz needs at least 5 active questions of each type. The API fills an empty question collection from `functions/data/questions.template.json` on the first quiz request. `admin/public/questions.template.json` is the copy admins download, so change both together.
+
+Changes to questions, colleges and departments can take about a minute to reach students, because public reads are cached. A returning browser may show its saved copy while it fetches the new one.
+
+---
+
+## Access
+
+Admin sign-in is Google, and the API accepts only a verified email.
+
+| Role | Who | Can |
+|---|---|---|
+| `superadmin` | `sapienscampus@gmail.com` (set in `functions/index.js`), or an `admins/{email}` document with `role: "superadmin"` | Everything |
+| `admin` | Any other `admins/{email}` document | View and edit, except: delete anything, create programs or invite codes, or change user access. On an invite code only the limit can change |
+
+For someone who has not signed up, or to make another superadmin, create the Firestore document `admins/{email}` (lowercase email) with the field `role`.
+
+Mentors need no admin access: listing their email on a tribe is enough, and they see only the students assigned to them.
+
+After enabling Google in Firebase Auth, make sure both hosting domains and `localhost` are under Authentication → Settings → Authorized domains.
 
 ---
 
@@ -25,94 +121,162 @@ Student web includes **Firebase Analytics** + **Performance Monitoring**. Key fu
 | Collection | Purpose |
 |---|---|
 | `questions/{id}` | Quiz prompts (`area`, `title`, `cue`, `icon`, `scene`, `sortOrder`, `active`) |
-| `quizMeta/config` | Shared `areas`, `pairs`, `anchors`, `roleMap`, `boosts`, `whatsappUrl`, `version` |
-| `inviteCodes/{code}` | Invite codes (`maxLimit`, `consumption`, `active`, `label`) |
-| `colleges/{id}` | Independent college names (`name`, `active`) |
-| `departments/{id}` | Independent department names (`name`, `active`) |
-| `users/{uid}` | Student profiles + discovery answers/scores/roles |
-| `waitlist/{id}` | Legacy signup emails + optional answers/scores |
-| `admins/{email}` | Admin console allowlist, with `role`: `admin` or `superadmin` |
-| `programs/{id}` | A 4-week mentorship program: title, start and end date. Cloud Functions only. |
-| `tribes/{id}` | One role's batch inside a program: the program's title and dates (copied here), seats, an open-to-students flag (`signupOpen`), mentors, weekly goal, pass criteria and learning items. Cloud Functions only. |
-| `enrollments/{tribeId_uid}` | One student's application to a program and place in a tribe (a tribe added later takes the id `programId_roleId`, so waiting applications join it): path, reason, status and the proof sent for each weekly goal. Cloud Functions only. |
+| `quizMeta/config` | `areas`, `pairs`, `anchors`, `roleMap`, `boosts`, `whatsappUrl`, `version` |
+| `inviteCodes/{code}` | `maxLimit`, `consumption`, `active`, `label` |
+| `colleges/{id}`, `departments/{id}` | `name`, `sortOrder`, `active` |
+| `users/{uid}` | Profile, quiz `answers` and `scores`, suggested `roles`, `selectedRole` |
+| `admins/{email}` | Admin console access, with `role` |
+| `programs/{id}` | Title, start and end date |
+| `tribes/{id}` | One role's batch in a program: copied title and dates, seats, `signupOpen`, mentors, weeks, shortlist date. New tribes take the id `programId_roleId`, so waiting applications join them |
+| `enrollments/{tribeId_uid}` | One student's application and place: status, track, mentor, work sent for each week, certificate, goodies and admission |
+| `waitlist/{id}` | Emails from the `/Evelve/` page |
 
-Client SDK access is denied by rules — all reads/writes go through Cloud Functions.
+Goal files go to Cloud Storage under `submissions/{uid}/`, so Storage must be enabled. The bucket can be overridden with `STORAGE_BUCKET`.
 
 ---
 
 ## Local development
 
+Needs Node 22.
+
+> **The dev servers use the live API.** Both Vite configs proxy `/api` to the deployed Cloud Function, so sign-ups and admin changes made locally are real.
+
 ```bash
-# API (uses deployed project by default via Vite proxy)
-cd functions && npm install
-npm test            # backend; run `npm test` in admin/ for the CSV and message checks
-
-# Student app
-cd web && npm install && npm run dev
-
-# Admin app
-cd admin && npm install && npm run dev
+cd web && npm install && npm run dev      # http://localhost:5173
 ```
 
-The API fills an empty question collection from the default quiz content on its first request.
+```bash
+cd admin && npm install && npm run dev    # http://localhost:5174
+```
 
-Admin uses **Google Sign-In** (see Admin roles below). After enabling Google in Auth, make sure `sapienscampus-admin.web.app` and `localhost` are under Authentication → Settings → Authorized domains.
+Set `VITE_API_BASE` to send API calls somewhere else.
+
+### Tests and lint
+
+The backend tests use an in-memory database, so they need no Firebase access.
+
+```bash
+cd functions && npm install && npm test
+```
+
+```bash
+cd admin && npm test
+```
+
+```bash
+cd web && node --test src/lib/*.test.js
+```
+
+`npm run lint` works in `web/` and `admin/`.
 
 ---
 
-## Admin roles
+## Workflow and deploy
 
-| Role | Who | Can |
+**Pushing to `main` deploys to production.** The workflows do not run the tests, so run them before pushing.
+
+| Trigger | Workflow | Does |
 |---|---|---|
-| `superadmin` | `sapienscampus@gmail.com` (hardcoded in Cloud Functions), or `role: "superadmin"` | Everything |
-| `admin` | Any other `admins/{email}` document | View and edit, except: no delete, no new programs, no new invite codes. On invite codes only the limit can change |
+| Push to `main` | `firebase-hosting-merge.yml` | Builds and deploys the student app and the admin console |
+| Push to `main` | `firebase-functions-merge.yml` | Deploys Cloud Functions |
+| Pull request from this repo | `firebase-hosting-pull-request.yml` | Builds both apps and deploys a preview of the student app |
 
-A superadmin switches a signed-up user between Admin and Member on the Users page. For someone who has not signed up, or to make another superadmin, create the Firestore document `admins/{email}` (lowercase email) with the field `role`.
+The two deploys on `main` run separately, so for a short while a new app can be talking to the old API. The workflows use the repository secret `FIREBASE_SERVICE_ACCOUNT_SAPIENSCAMPUS_97B6A`.
 
----
+Firestore rules and indexes are not deployed by any workflow. Deploy them by hand after changing them:
 
-## Deploy
+```bash
+firebase deploy --only firestore
+```
+
+To deploy everything by hand:
 
 ```bash
 cd web && npm run build
-cd ../admin && npm run build
+```
+
+```bash
+cd admin && npm run build
+```
+
+```bash
 firebase deploy --only firestore,functions,hosting
 ```
 
+The student build also copies `web/Explore/` and `web/Evelve/` into `web/dist/`. The home page imports meetup photos from `web/Explore/assets/meetups/`.
+
 ---
 
-## Public API
+## API
 
-- `GET /api/questions` — active questions + roleMap/boosts  
-- `POST /api/invites/check` — validate invite without consuming  
-- `GET /api/colleges` — active colleges + departments  
-- `GET /api/colleges/:id/stats` — signed-up count  
-- `GET /api/me`, `POST /api/me/profile`, `POST /api/me/discovery` — student Bearer token
-- `GET /api/me/program`, `POST /api/me/program/apply`, `POST /api/me/program/:tribeId/goals/:week` (link) and `.../file` (PDF or image, 10 MB) — mentorship program. Students apply to the soonest program that hasn't started, under their chosen role; no tribe is needed to apply. Approved students get the four weeks once their role's tribe is open to students. Files need Cloud Storage enabled; they are stored under `submissions/{uid}/`.
-- `GET /api/me/mentor`, `POST /api/me/mentor/:tribeId/:uid/goals/:week` (weeks 3 and 4) and `.../file` — mentor page at `/#/mentor`. Open to a verified sign-in email listed as a tribe mentor, and only for students assigned to that email.
-- `POST /api/me/program/:tribeId/certificate` (`name`, `address`) — a student whose week 4 goal is approved confirms the certificate name and delivery address
-- `GET /api/certificates/:id` — public check. The certificate page at `/#/verify/:id` is also the printable copy.
-- The campus WhatsApp link (`quizMeta/config.whatsappUrl`) is private: only `GET /api/me/program` returns it, to students marked as admitted to campus.
-- `POST /api/waitlist` — legacy `{ email, consent, company?, answers?, scores? }`  
+Errors come back as `{ ok: false, error, code? }`. Signed-in routes need `Authorization: Bearer <Firebase ID token>`.
 
-## Admin API (Bearer Firebase ID token)
+### Public
 
-- `GET /api/admin/me` — signed-in email and role. `DELETE` routes, question batch delete, and creating programs or invite codes need a superadmin
-- `GET|POST /api/admin/questions`
-- `PUT|DELETE /api/admin/questions/:id`
-- `POST /api/admin/questions/import`
-- `GET|POST /api/admin/invites`, `PUT|DELETE /api/admin/invites/:code`
-- `GET|POST /api/admin/colleges`, `PUT /api/admin/colleges/:id`
-- `POST /api/admin/departments`, `PUT /api/admin/departments/:id`
-- `GET|PUT /api/admin/campus`
-- `GET|POST /api/admin/programs`, `PUT /api/admin/programs/:id` — new dates or title apply to the program's tribes; the list also counts applications waiting per program and goals to review per tribe
-- `POST /api/admin/programs/:id/tribes` (one per role; `adopt` moves in a tribe made before programs), `PUT /api/admin/tribes/:id` — a tribe opens to students only with 4 complete weeks and at least 1 seat
-- `GET /api/admin/tribes/:id/applications`, `POST /api/admin/tribes/:id/applications/:uid` (`approved` or `declined`)
-- `POST /api/admin/tribes/:id/applications/:uid/goals/:week` (`approved` or `changes` with a comment, plus the `revision` reviewed) and `GET .../file` — review a goal, download its file
-- `GET /api/admin/programs/:id/applications` — everyone who applied to the program; approving works before the role has a tribe
-- `POST /api/admin/tribes/:id/shortlist` — after the week 2 deadline and with no week 1–2 goals waiting: gives qualifiers the mentor weeks, closes the tribe to new students, declines waiting applications. `POST .../shortlist/:uid` adds one student later
-- `POST /api/admin/tribes/:id/assign` (spread unassigned students evenly across mentors), `POST /api/admin/tribes/:id/applications/:uid/mentor` (set or clear one)
-- `POST /api/admin/tribes/:id/applications/:uid/recognition` — `certificate` (`issue`, `revoke`, `restore`), `goodiesSent`, `admitted`. CSV export and WhatsApp-ready messages are built in the admin page.
-- `GET /api/admin/users` — paginated directory with scores and join dates
-- `GET /api/admin/users/:uid` — full student profile
-- `POST /api/admin/users/:uid/access` (`admin` or `member`) — superadmin only
+| Route | Purpose |
+|---|---|
+| `GET /api/health` | Service check |
+| `GET /api/questions` | Active questions, roles and quiz tips |
+| `POST /api/invites/check` | Check an invite code without using it |
+| `GET /api/colleges` | Active colleges and departments |
+| `GET /api/colleges/:id/stats` | Students signed up from a college |
+| `GET /api/certificates/:id` | Check a certificate |
+| `POST /api/waitlist` | `{ email, consent, answers?, scores? }` from the `/Evelve/` page; `company` is a spam trap |
+
+### Student
+
+| Route | Purpose |
+|---|---|
+| `GET /api/me` | Own profile |
+| `POST /api/me/profile` | Save profile; uses the invite the first time |
+| `POST /api/me/discovery` | Save quiz `answers`, `scores` and suggested `roles` (all required) |
+| `POST /api/me/role` | Choose or change role |
+| `GET /api/me/programs` | Program list, certificates, campus link and any role lock |
+| `GET /api/me/program?id=` | One program as this student sees it |
+| `POST /api/me/program/apply` | `{ programId, why }` |
+| `POST /api/me/program/:tribeId/goals/:week` | Send a link; add `/file?name=` to upload a file |
+| `POST /api/me/program/:tribeId/certificate` | `{ name, address }` |
+
+### Mentor (verified email)
+
+| Route | Purpose |
+|---|---|
+| `GET /api/me/mentor` | Assigned students |
+| `POST /api/me/mentor/:tribeId/:uid/goals/:week` | Review week 3 or 4 |
+| `GET /api/me/mentor/:tribeId/:uid/goals/:week/file` | Download the file sent |
+
+### Admin
+
+Every `DELETE`, question batch delete, user access changes, and creating programs or invite codes need a superadmin.
+
+| Route | Purpose |
+|---|---|
+| `GET /api/admin/me` | Signed-in email and role |
+| `GET /api/admin/users`, `GET /api/admin/users/:uid` | Paged student list; one profile |
+| `POST /api/admin/users/:uid/access` | `admin` or `member` |
+| `GET\|POST /api/admin/questions`, `PUT\|DELETE /api/admin/questions/:id` | Questions |
+| `POST /api/admin/questions/import`, `.../batch-delete` | `{ pack, overwrite }`; `{ ids }` |
+| `GET\|POST /api/admin/invites`, `PUT\|DELETE /api/admin/invites/:code` | Invite codes; `DELETE` deactivates |
+| `GET\|POST /api/admin/colleges`, `PUT /api/admin/colleges/:id` | Colleges; `GET` also lists departments |
+| `POST /api/admin/departments`, `PUT /api/admin/departments/:id` | Departments |
+| `GET\|PUT /api/admin/campus` | WhatsApp link; also accepts `roleMap` and `boosts` |
+| `GET\|POST /api/admin/programs`, `PUT /api/admin/programs/:id` | Programs; new title or dates apply to their tribes |
+| `GET /api/admin/programs/:id/applications` | Everyone who applied |
+| `POST /api/admin/programs/:id/tribes` | Add a tribe; `adopt` moves in one made before programs |
+| `PUT /api/admin/tribes/:id` | Edit a tribe |
+| `GET /api/admin/tribes/:id/applications` | Students, goals and shortlist blockers |
+| `POST /api/admin/tribes/:id/applications/:uid` | `approved` or `declined` |
+| `POST .../applications/:uid/goals/:week`, `GET .../goals/:week/file` | Review a goal (with the `revision` seen); download its file |
+| `POST /api/admin/tribes/:id/shortlist`, `.../shortlist/:uid` | Confirm the shortlist; add one student later |
+| `POST /api/admin/tribes/:id/assign`, `.../applications/:uid/mentor` | Assign mentors automatically; set one |
+| `POST .../applications/:uid/recognition` | `certificate` (`issue`, `revoke`, `restore`), `goodiesSent`, `admitted` |
+
+---
+
+## Analytics
+
+The student app sends Firebase Analytics events and a `quiz_session` Performance trace:
+
+- Sign-in: `log_in_click`, `invite_submit`, `invite_unlocked`, `invite_failed`, `sign_in_google_*`, `sign_up_email_*`, `sign_in_email_*`, `sign_out`
+- Profile and quiz: `profile_completed`, `profile_failed`, `profile_updated`, `quiz_started`, `quiz_start_failed`, `quiz_milestone`, `quiz_completed`, `results_view`, `role_selected`, `role_select_failed`
+- `screen_view` for each screen
