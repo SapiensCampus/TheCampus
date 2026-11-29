@@ -104,7 +104,34 @@
 .lesson-bar:has(.seg-cell) { display: flex; gap: 4px; border: 0; background: none; height: 16px; }
 .seg-cell { flex: 1; border: var(--b); background: var(--cream); display: block; }
 .seg-cell b { border-right: 0; }
-.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; justify-items: start; }
+
+/* ——— Profile: a campus ID card, then the details it was made from ——— */
+.profile { gap: 28px; align-content: start; }
+.id-card {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 16px; align-items: center;
+  padding: 12px 16px 18px; border: var(--b); box-shadow: var(--shl); background: var(--y);
+}
+/* The lanyard slot. */
+.id-card::before {
+  content: ''; grid-column: 1 / -1; justify-self: center; width: 56px; height: 12px;
+  border: var(--b); border-radius: 6px; background: var(--paper);
+}
+.id-card img { border: var(--b); background: var(--paper); }
+.id-card h1 { font-size: 30px; }
+.id-card p { font-weight: 700; margin-top: 4px; }
+.id-card a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-underline-offset: 4px; }
+.profile section { display: grid; gap: 12px; min-width: 0; }
+.details-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.details { margin: 0; border: var(--b); }
+.details div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 12px 14px; }
+.details div + div { border-top: 1px solid var(--ink); }
+.details dt { color: var(--muted); }
+.details dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.saved { border: var(--b); background: var(--mint); padding: 10px 14px; font-weight: 700; }
+.edit-details { display: grid; gap: 16px; }
+.profile .field-label { font: 700 15px/1.4 var(--body); text-transform: none; letter-spacing: 0; }
+.profile .field-hint { font-size: 13px; color: var(--muted); }
+.sign-out { justify-self: start; }
 @media (min-width: 1100px) {
   .shell { display: grid; grid-template-columns: auto minmax(0, 1fr) 300px; }
 }

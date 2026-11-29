@@ -469,6 +469,13 @@ export function SessionProvider({ children }) {
     }
   }
 
+  /** Edits from the profile page. The invite code is already bound, so it isn't used again. Throws when refused. */
+  async function updateProfile(fields) {
+    const data = await saveProfile({ ...fields, inviteCode: profile.inviteCode })
+    applyMe(data.user)
+    track('profile_updated', { college_id: fields.collegeId, department_id: fields.departmentId, passout_year: fields.passoutYear })
+  }
+
   const resumable = quiz.length === QUIZ_LENGTH && answeredCount > 0 && answeredCount < quiz.length
 
   function startQuiz() {
@@ -581,7 +588,7 @@ export function SessionProvider({ children }) {
     setError, setCollegeId, setDepartmentId, setPassoutYear, setMobile, setNickname, setSelectedRoleId,
     // actions
     go, goLogin, homeFor, onCheckInvite, onGoogleAuth, onEmailAuth, onSaveProfile, startQuiz, answer, quizBack,
-    chooseRole, confirmSelectedRole, onSignOut,
+    chooseRole, confirmSelectedRole, updateProfile, onSignOut,
   }
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

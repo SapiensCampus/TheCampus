@@ -40,7 +40,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -1078,7 +1079,7 @@ h3 {
 
 .combo { position: relative; }
 .combo::after { content: "▾"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.field .combo input { padding-right: 40px; }
+.field .combo input, .field .combo select { padding-right: 40px; }
 .combo-list { list-style: none; margin: 4px 0 0; padding: 0; max-height: 40vh; overflow-y: auto; border: var(--b); background: var(--paper); }
 .combo-list li { padding: 12px 14px; cursor: pointer; }
 .combo-list li[aria-selected="true"], .combo-list li:hover { background: var(--mint); }
