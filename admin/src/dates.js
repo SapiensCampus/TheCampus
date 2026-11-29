@@ -10,4 +10,14 @@ export function addDays(date, days) {
 
 export const roleName = (id) => id.charAt(0).toUpperCase() + id.slice(1)
 
+/** The role mascots, the same files the student app shows. */
+const ANIMALS = { builders: 'beaver', hackers: 'fox', creators: 'peacock', connectors: 'dolphin', leaders: 'wolf', planners: 'spider' }
+export const roleAvatar = (id) => `/avatars/${id}-${ANIMALS[id]}.svg`
+
 export const weekReady = (w) => Boolean(w.goal && w.passCriteria)
+
+/** Where a program stands today. Students can apply up to and including the start date. */
+export function programPhase({ startDate, endDate }, today = new Date().toLocaleDateString('en-CA')) {
+  if (today <= startDate) return 'Taking applications'
+  return today <= endDate ? 'Running' : 'Finished'
+}

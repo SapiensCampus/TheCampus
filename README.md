@@ -99,7 +99,7 @@ firebase deploy --only firestore,functions,hosting
 - `GET|POST /api/admin/colleges`, `PUT /api/admin/colleges/:id`
 - `POST /api/admin/departments`, `PUT /api/admin/departments/:id`
 - `GET|PUT /api/admin/campus`
-- `GET|POST /api/admin/programs`, `PUT /api/admin/programs/:id` — new dates or title apply to the program's tribes
+- `GET|POST /api/admin/programs`, `PUT /api/admin/programs/:id` — new dates or title apply to the program's tribes; the list also counts applications waiting per program and goals to review per tribe
 - `POST /api/admin/programs/:id/tribes` (one per role; `adopt` moves in a tribe made before programs), `PUT /api/admin/tribes/:id` — a tribe opens to students only with 4 complete weeks and at least 1 seat
 - `GET /api/admin/tribes/:id/applications`, `POST /api/admin/tribes/:id/applications/:uid` (`approved` or `declined`)
 - `POST /api/admin/tribes/:id/applications/:uid/goals/:week` (`approved` or `changes` with a comment, plus the `revision` reviewed) and `GET .../file` — review a goal, download its file

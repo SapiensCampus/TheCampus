@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { addTribe, saveTribe } from './api'
-import { addDays, roleName, showDate, weekReady } from './dates'
+import { addDays, roleAvatar, roleName, showDate, weekReady } from './dates'
 import { Applications, Review, Shortlist } from './TribeStudents'
 import Finish from './TribeFinish'
 import { STUDENT_APP } from './exports'
@@ -52,8 +52,7 @@ function Setup({ tribe, patch }) {
   )
 }
 
-function Weeks({ tribe, patch }) {
-  const [index, setIndex] = useState(0)
+function Weeks({ tribe, patch, index, onIndex: setIndex }) {
   // Lessons saved by the old roadmaps are gone; only links remain.
   const week = { ...tribe.weeks[index], items: tribe.weeks[index].items.filter((item) => !item.lessonId) }
   const patchWeek = (change) => patch({ weeks: tribe.weeks.map((w, n) => (n === index ? { ...w, ...change } : w)) })
@@ -104,13 +103,31 @@ function Weeks({ tribe, patch }) {
   )
 }
 
-export default function TribeEditor({ tribe, onBack, onChanged }) {
+const VIEWS = [
+  ['setup', 'Setup'],
+  ['weeks', 'Weeks'],
+  // Applications are handled on the program page; only an older tribe without a program needs them here.
+  ['applications', 'Applications'],
+  ['review', 'Review'],
+  ['shortlist', 'Shortlist'],
+  ['finish', 'Finish'],
+]
+
+export default function TribeEditor({ tribe, initialView = 'setup', onBack, onChanged }) {
   const [draft, setDraft] = useState(tribe)
   const [dirty, setDirty] = useState(!tribe.id)
-  const [view, setView] = useState('setup')
+  const [view, setView] = useState(initialView)
+  const [week, setWeek] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+
+  // What the server requires before students may see the tribe.
+  const missing = [
+    ...(Number(draft.seats) >= 1 ? [] : [{ label: 'Set at least 1 seat', view: 'setup' }]),
+    ...draft.weeks.flatMap((w, i) => (weekReady(w) ? [] : [{ label: `Week ${i + 1}: goal and pass criteria`, view: 'weeks', week: i }])),
+  ]
+  const editing = view === 'setup' || view === 'weeks'
 
   function patch(change) {
     setDraft((cur) => ({ ...cur, ...change }))
@@ -119,7 +136,7 @@ export default function TribeEditor({ tribe, onBack, onChanged }) {
     setError('')
   }
 
-  // Approvals and the shortlist are saved at once, so they don't count as unsaved edits.
+  // Approvals, reviews and the shortlist are saved at once, so they don't count as unsaved edits.
   function tribeChanged(change) {
     setDraft((cur) => ({ ...cur, ...change }))
     onChanged()
@@ -132,7 +149,7 @@ export default function TribeEditor({ tribe, onBack, onChanged }) {
     try {
       const body = { ...draft, signupOpen }
       const { tribe: saved } = draft.id ? await saveTribe(draft.id, body) : await addTribe(draft.programId, body)
-      setDraft(saved)
+      setDraft({ ...saved, toReview: draft.toReview })
       setDirty(false)
       setMessage(signupOpen === draft.signupOpen ? 'Saved.' : signupOpen ? 'Saved. Approved students can see this tribe.' : 'Saved. Hidden from students.')
       onChanged()
@@ -157,41 +174,63 @@ export default function TribeEditor({ tribe, onBack, onChanged }) {
         save(draft.signupOpen)
       }}
     >
-      <div className="row">
-        <button type="button" className="btn sm" onClick={back}>← {draft.programTitle || 'All programs'}</button>
-        <h2>{roleName(draft.roleId)} tribe</h2>
-        <span className={`tag${draft.signupOpen ? ' mint' : ''}`}>{draft.shortlistedAt ? 'Shortlisted' : draft.signupOpen ? 'Open to students' : 'Hidden'}</span>
+      <div>
+        <button type="button" className="back" onClick={back}>← {draft.programTitle || 'All programs'}</button>
       </div>
-      <p className="muted">
-        {draft.endDate ? `${showDate(draft.startDate)} to ${showDate(draft.endDate)}` : `Starts ${showDate(draft.startDate)}`}
-      </p>
-      <div className="mode-tabs" role="group" aria-label="Edit">
-        <button type="button" className={`btn sm${view === 'setup' ? ' dark' : ''}`} aria-pressed={view === 'setup'} onClick={() => setView('setup')}>Setup</button>
-        <button type="button" className={`btn sm${view === 'weeks' ? ' dark' : ''}`} aria-pressed={view === 'weeks'} onClick={() => setView('weeks')}>Weeks</button>
-        {draft.id &&
-          [
-            // Applications are handled on the program page; only an older tribe without a program needs them here.
-            ...(draft.programId ? [] : [['applications', 'Applications']]),
-            ['review', 'Review'], ['shortlist', 'Shortlist'], ['finish', 'Finish'],
-          ].map(([id, label]) => (
-            <button key={id} type="button" className={`btn sm${view === id ? ' dark' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>
-          ))}
+      <header className={`tribe-head ${draft.roleId}`}>
+        <img src={roleAvatar(draft.roleId)} alt="" width="56" height="56" />
+        <div>
+          <h2>{roleName(draft.roleId)} tribe</h2>
+          <p>{draft.endDate ? `${showDate(draft.startDate)} to ${showDate(draft.endDate)}` : `Starts ${showDate(draft.startDate)}`}</p>
+        </div>
+        <span className={`tag${draft.signupOpen ? ' mint' : ''}`}>{draft.shortlistedAt ? 'Shortlisted' : draft.signupOpen ? 'Open to students' : 'Hidden'}</span>
+      </header>
+      <div className="mode-tabs" role="group" aria-label="Tribe">
+        {VIEWS.filter(([id]) =>
+          id === 'setup' || id === 'weeks' ? true : Boolean(draft.id) && (id !== 'applications' || !draft.programId)
+        ).map(([id, label]) => (
+          <button key={id} type="button" className={`btn sm${view === id ? ' dark' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>
+            {label}
+            {id === 'review' && draft.toReview > 0 ? ` ${draft.toReview}` : ''}
+          </button>
+        ))}
       </div>
 
+      {editing && !draft.signupOpen && !draft.shortlistedAt && missing.length > 0 && (
+        <div className="callout yellove">
+          <strong>Finish these to open the tribe to students</strong>
+          <div className="row">
+            {missing.map((m) => (
+              <button
+                key={m.label}
+                type="button"
+                className="chip"
+                onClick={() => {
+                  setView(m.view)
+                  if (m.week !== undefined) setWeek(m.week)
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {view === 'setup' && <Setup tribe={draft} patch={patch} />}
-      {view === 'weeks' && <Weeks tribe={draft} patch={patch} />}
+      {view === 'weeks' && <Weeks tribe={draft} patch={patch} index={week} onIndex={setWeek} />}
       {view === 'applications' && <Applications tribe={draft} onTribe={tribeChanged} />}
-      {view === 'review' && <Review tribe={draft} />}
-      {view === 'shortlist' && <Shortlist tribe={draft} unsaved={dirty} onTribe={tribeChanged} />}
+      {view === 'review' && <Review tribe={draft} onTribe={tribeChanged} />}
+      {view === 'shortlist' && <Shortlist tribe={draft} unsaved={dirty} onTribe={tribeChanged} onReview={() => setView('review')} />}
       {view === 'finish' && <Finish tribe={draft} />}
 
       {error && <p className="flash err" role="alert">{error}</p>}
-      {message && <p className="flash ok" role="status">{message}</p>}
-      {(view === 'setup' || view === 'weeks') && (
-        <div className="form-actions">
-          <button type="submit" className="btn dark" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+      {(editing || dirty) && (
+        <div className="save-bar">
+          <p role="status">{!draft.id ? 'Not added yet.' : dirty ? 'Unsaved changes.' : message || 'All changes saved.'}</p>
+          <button type="submit" className="btn sm dark" disabled={busy || !dirty}>{busy ? 'Saving…' : draft.id ? 'Save' : 'Add tribe'}</button>
           {!draft.shortlistedAt && (
-            <button type="button" className="btn" disabled={busy} onClick={() => save(!draft.signupOpen)}>
+            <button type="button" className="btn sm" disabled={busy || (!draft.signupOpen && missing.length > 0)} onClick={() => save(!draft.signupOpen)}>
               {draft.signupOpen ? 'Save and hide from students' : 'Save and open to students'}
             </button>
           )}

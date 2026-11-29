@@ -122,7 +122,16 @@ test("programs hold one tribe per role, share dates and adopt older tribes", asy
   const pending = db.collection("enrollments").doc("a1");
   pending.write({ uid: "a", tribeId: `${program.id}_hackers`, status: "applied" });
   assert.match((await add(program.id, { adopt: "old1" })).error, /already applied/);
-  pending.merge({ tribeId: "elsewhere" });
+
+  // The list counts what the admin still has to act on.
+  const goal = db.collection("enrollments").doc("b1");
+  goal.write({ uid: "b", tribeId: moved.id, status: "approved", goals: { 1: { status: "pending" }, 2: { status: "approved" } } });
+  const counted = (await call("GET", "/admin/programs")).programs.find((p) => p.id === program.id);
+  assert.deepStrictEqual([counted.waiting, counted.tribes.find((t) => t.id === moved.id).toReview], [0, 1]);
+  pending.merge({ programId: program.id });
+  assert.strictEqual((await call("GET", "/admin/programs")).programs.find((p) => p.id === program.id).waiting, 1);
+  goal.merge({ tribeId: "elsewhere" });
+  pending.merge({ tribeId: "elsewhere", programId: "elsewhere" });
   const adopted = await add(program.id, { adopt: "old1" });
   assert.deepStrictEqual(
     [adopted.tribe.programId, adopted.tribe.startDate, adopted.tribe.week2Deadline, adopted.tribe.approvedCount],

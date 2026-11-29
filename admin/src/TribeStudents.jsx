@@ -8,7 +8,7 @@ import {
   reviewGoal,
   setStudentMentor,
 } from './api'
-import { showDate } from './dates'
+import { roleAvatar, roleName, showDate } from './dates'
 import { useStudents } from './useStudents'
 
 const STATUS = { applied: 'Applied', approved: 'Approved', declined: 'Declined' }
@@ -65,41 +65,49 @@ export function Applications({ tribe, onTribe }) {
       </p>
       <Problem students={students} />
       {data && !rows.length && <Empty title="No applications yet">They appear here when students of this role apply to the program.</Empty>}
-      <ul className="tribe-list">
-        {rows.map((r) => (
-          <ApplicationCard key={r.uid} row={r} closed={Boolean(data.tribe.shortlistedAt)} busy={busy} onDecide={decide} />
-        ))}
-      </ul>
+      {rows.length > 0 && (
+        <ul className="app-list">
+          {rows.map((r) => (
+            <ApplicationRow key={r.uid} row={r} college={r.collegeId} closed={Boolean(data.tribe.shortlistedAt)} busy={busy} onDecide={decide} />
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
 
 /** One application with its approve and decline buttons. `closed` means no new approvals. */
-export function ApplicationCard({ row: r, role, closed, busy, onDecide, onView }) {
+export function ApplicationRow({ row: r, role, college, closed, busy, onDecide, onView }) {
   return (
-    <li className="tribe-card">
-      <div>
-        <h3>{nameOf(r)}</h3>
-        {role && <p><strong>{role}</strong></p>}
-        <p className="muted">{[r.email, r.collegeId, r.pathTitle].filter(Boolean).join(', ')}</p>
+    <li className="app-row">
+      {role && <img src={roleAvatar(role)} alt="" width="40" height="40" />}
+      <div className="who">
+        <h4>
+          {nameOf(r)}
+          {r.status !== 'applied' && <span className={`tag${r.status === 'approved' ? ' mint' : ' peach'}`}>{STATUS[r.status]}</span>}
+        </h4>
+        <p className="muted">
+          {[role && roleName(role), r.pathTitle, college].filter(Boolean).join(', ')}
+        </p>
         <p className="why">{r.why}</p>
-        <p className="muted">Applied {showDate(r.appliedOn)}</p>
+        <p className="muted">
+          {r.email}, applied {showDate(r.appliedOn)}
+        </p>
       </div>
-      <span className={`tag${r.status === 'approved' ? ' mint' : r.status === 'declined' ? ' peach' : ''}`}>{STATUS[r.status]}</span>
       <div className="row">
-        {onView && (
-          <button type="button" className="btn sm" aria-label={`View profile of ${nameOf(r)}`} onClick={() => onView(r.uid)}>
-            View profile
-          </button>
-        )}
         {r.status !== 'approved' && !closed && (
           <button type="button" className="btn sm dark" disabled={busy} aria-label={`Approve ${nameOf(r)}`} onClick={() => onDecide(r, 'approved')}>
             Approve
           </button>
         )}
         {r.status !== 'declined' && (
-          <button type="button" className="btn sm" disabled={busy} aria-label={`Decline ${nameOf(r)}`} onClick={() => onDecide(r, 'declined')}>
+          <button type="button" className="btn sm" disabled={busy} aria-label={`${r.status === 'approved' ? 'Remove' : 'Decline'} ${nameOf(r)}`} onClick={() => onDecide(r, 'declined')}>
             {r.status === 'approved' ? 'Remove' : 'Decline'}
+          </button>
+        )}
+        {onView && (
+          <button type="button" className="back" aria-label={`View profile of ${nameOf(r)}`} onClick={() => onView(r.uid)}>
+            View profile
           </button>
         )}
       </div>
@@ -110,6 +118,7 @@ export function ApplicationCard({ row: r, role, closed, busy, onDecide, onView }
 function GoalCard({ tribeId, item, content, closed, busy, run, onDone }) {
   const { row, week, goal } = item
   const [comment, setComment] = useState('')
+  const [returning, setReturning] = useState(false)
   const sentBack = goal.status === 'changes'
   const who = `${nameOf(row)}, week ${week}`
 
@@ -139,26 +148,35 @@ function GoalCard({ tribeId, item, content, closed, busy, run, onDone }) {
       </div>
       <span className={`tag${sentBack ? ' peach' : ''}`}>{sentBack ? 'Needs changes' : 'Waiting'}</span>
       <div className="row">
-        {!sentBack && (
-          <label className="field review-comment">
-            <span>Comment (required to send back)</span>
-            <textarea rows={2} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
-          </label>
-        )}
-        <button type="button" className="btn sm dark" disabled={busy} aria-label={`Approve ${who}`} onClick={() => judge('approved')}>
-          {sentBack ? 'Approve instead' : 'Approve'}
-        </button>
-        {!sentBack && (
-          <button type="button" className="btn sm" disabled={busy || comment.trim().length < 3} aria-label={`Needs changes: ${who}`} onClick={() => judge('changes')}>
-            Needs changes
-          </button>
+        {returning ? (
+          <>
+            <label className="field review-comment">
+              <span>What should they change?</span>
+              <textarea autoFocus rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
+            </label>
+            <button type="button" className="btn sm dark" disabled={busy || comment.trim().length < 3} aria-label={`Send back: ${who}`} onClick={() => judge('changes')}>
+              Send back
+            </button>
+            <button type="button" className="btn sm" onClick={() => setReturning(false)}>Cancel</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn sm dark" disabled={busy} aria-label={`Approve ${who}`} onClick={() => judge('approved')}>
+              {sentBack ? 'Approve instead' : 'Approve'}
+            </button>
+            {!sentBack && (
+              <button type="button" className="btn sm" disabled={busy} aria-label={`Needs changes: ${who}`} onClick={() => setReturning(true)}>
+                Needs changes
+              </button>
+            )}
+          </>
         )}
       </div>
     </li>
   )
 }
 
-export function Review({ tribe }) {
+export function Review({ tribe, onTribe }) {
   const students = useStudents(tribe.id)
   const { data, busy, run, setData } = students
   const items = (data?.applications || [])
@@ -180,7 +198,14 @@ export function Review({ tribe }) {
       closed={item.week <= 2 && data.today > data.tribe.week2Deadline}
       busy={busy}
       run={run}
-      onDone={setData}
+      onDone={(next) => {
+        setData(next)
+        onTribe({
+          toReview: next.applications
+            .filter((r) => r.status === 'approved')
+            .reduce((n, r) => n + Object.values(r.goals).filter((g) => g.status === 'pending').length, 0),
+        })
+      }}
     />
   )
 
@@ -242,7 +267,7 @@ function Mentors({ mentors, students, busy, onAuto }) {
   )
 }
 
-export function Shortlist({ tribe, unsaved, onTribe }) {
+export function Shortlist({ tribe, unsaved, onTribe, onReview }) {
   const students = useStudents(tribe.id)
   const { data, busy, run, setData } = students
   const approved = (data?.applications || []).filter((r) => r.status === 'approved')
@@ -279,6 +304,23 @@ export function Shortlist({ tribe, unsaved, onTribe }) {
                 : 'Students with week 1 and week 2 approved get the mentor weeks.'}
             </strong>
           </p>
+          {!confirmed && (
+            <>
+              {data.blockers.length > 0 && (
+                <ul className="callout yellove" role="status">
+                  {data.blockers.map((b) => <li key={b}>{b}</li>)}
+                </ul>
+              )}
+              <div className="row">
+                <button type="button" className="btn dark" disabled={busy || data.blockers.length > 0} onClick={confirm}>
+                  Confirm shortlist
+                </button>
+                {approved.some((r) => [1, 2].some((n) => r.goals[n]?.status === 'pending')) && (
+                  <button type="button" className="btn" onClick={onReview}>Review waiting goals</button>
+                )}
+              </div>
+            </>
+          )}
           {confirmed && mentored.length > 0 && (
             <Mentors mentors={data.tribe.mentors} students={mentored} busy={busy} onAuto={() => change(() => autoAssignMentors(tribe.id))} />
           )}
@@ -318,20 +360,6 @@ export function Shortlist({ tribe, unsaved, onTribe }) {
               ))
             }
           />
-          {!confirmed && (
-            <>
-              {data.blockers.length > 0 && (
-                <ul className="callout yellove" role="status">
-                  {data.blockers.map((b) => <li key={b}>{b}</li>)}
-                </ul>
-              )}
-              <div>
-                <button type="button" className="btn dark" disabled={busy || data.blockers.length > 0} onClick={confirm}>
-                  Confirm shortlist
-                </button>
-              </div>
-            </>
-          )}
         </>
       )}
     </div>

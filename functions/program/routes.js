@@ -64,15 +64,30 @@ function createProgramRouter({
 
   const newestFirst = (a, b) => b.startDate.localeCompare(a.startDate);
 
-  /** Programs with their tribes. `loose` holds tribes made before programs existed. */
+  /**
+   * Programs with their tribes. `loose` holds tribes made before programs existed.
+   * `waiting` (per program) and `toReview` (per tribe) are what the admin still has to act on.
+   */
   router.get("/admin/programs", requireAdmin, handle(async (_req, res) => {
-    const [programSnap, tribeSnap] = await Promise.all([programs.get(), tribes.get()]);
-    const every = all(tribeSnap).sort(newestFirst);
+    // ponytail: reads every enrollment; keep counters on the documents once that gets slow.
+    const [programSnap, tribeSnap, enrollmentSnap] = await Promise.all([programs.get(), tribes.get(), enrollments.get()]);
+    const rows = all(enrollmentSnap);
+    const unreviewed = (e) =>
+      e.status === "approved" ? Object.values(e.goals || {}).filter((g) => g.status === "pending").length : 0;
+    const every = all(tribeSnap)
+      .sort(newestFirst)
+      .map((t) => ({ ...t, toReview: rows.filter((e) => e.tribeId === t.id).reduce((n, e) => n + unreviewed(e), 0) }));
     res.json({
       ok: true,
       programs: all(programSnap)
         .sort(newestFirst)
-        .map((p) => ({ ...p, tribes: every.filter((t) => t.programId === p.id) })),
+        .map((p) => {
+          const inside = every.filter((t) => t.programId === p.id);
+          const waiting = rows.filter(
+            (e) => e.status === "applied" && (e.programId === p.id || inside.some((t) => t.id === e.tribeId))
+          ).length;
+          return { ...p, tribes: inside, waiting };
+        }),
       loose: every.filter((t) => !t.programId),
     });
   }));
