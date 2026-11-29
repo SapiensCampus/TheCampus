@@ -1,3 +1,4 @@
+import { saveFile } from './download'
 import { auth } from './firebase'
 
 const API_BASE = import.meta.env.VITE_API_BASE || ''
@@ -32,27 +33,8 @@ export const updateQuestion = (id, body) =>
   request(`/api/admin/questions/${id}`, { method: 'PUT', body: JSON.stringify(body) })
 export const deleteQuestion = (id) =>
   request(`/api/admin/questions/${id}`, { method: 'DELETE' })
-export const batchDeleteQuestions = async (ids) => {
-  try {
-    return await request('/api/admin/questions/batch-delete', {
-      method: 'POST',
-      body: JSON.stringify({ ids }),
-    })
-  } catch (err) {
-    // If batch-delete endpoint is not yet available on the deployed backend, fall back to individual deletes
-    if (
-      err.message &&
-      (err.message.includes('404') ||
-        err.message.includes('Cannot POST') ||
-        err.message.includes('Not Found'))
-    ) {
-      await Promise.all(ids.map((id) => deleteQuestion(id)))
-      return { ok: true, deleted: ids.length }
-    }
-    throw err
-  }
-}
-export const exportQuestions = () => request('/api/admin/questions/export')
+export const batchDeleteQuestions = (ids) =>
+  request('/api/admin/questions/batch-delete', { method: 'POST', body: JSON.stringify({ ids }) })
 export const importQuestions = (pack, options = {}) =>
   request('/api/admin/questions/import', {
     method: 'POST',
@@ -90,13 +72,8 @@ export const getCampus = () => request('/api/admin/campus')
 export const updateCampus = (body) =>
   request('/api/admin/campus', { method: 'PUT', body: JSON.stringify(body) })
 
-export const listUsers = ({ limit = 25, cursor = '' } = {}) => {
-  const params = new URLSearchParams()
-  if (limit) params.set('limit', String(limit))
-  if (cursor) params.set('cursor', cursor)
-  const query = params.toString()
-  return request(`/api/admin/users${query ? `?${query}` : ''}`)
-}
+export const listUsers = ({ limit, cursor }) =>
+  request(`/api/admin/users?${new URLSearchParams({ limit, cursor })}`)
 export const getUser = (uid) => request(`/api/admin/users/${encodeURIComponent(uid)}`)
 
 export const setUserAccess = (uid, access) =>
@@ -147,9 +124,5 @@ export async function downloadGoalFile(tribeId, uid, week, fileName) {
     const data = await res.json().catch(() => ({}))
     throw new Error(data.error || `Request failed (${res.status})`)
   }
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(await res.blob())
-  link.download = fileName
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  saveFile(await res.blob(), fileName)
 }

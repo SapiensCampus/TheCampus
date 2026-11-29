@@ -1,15 +1,6 @@
 import { auth } from '../firebase'
-import { cachedFetch, peekMemory, readLocal, writeLocal } from './cache'
 
 const API_BASE = import.meta.env.VITE_API_BASE || ''
-
-const PUBLIC_TTL_MS = 10 * 60_000
-const STATS_TTL_MS = 60_000
-
-let meInflight = null
-let meUid = null
-let meCache = null
-let meCacheUid = null
 
 async function request(path, options = {}) {
   let res
@@ -31,7 +22,6 @@ async function request(path, options = {}) {
     const error = new Error(data.error || `Request failed (${res.status})`)
     error.code = data.code || `http_${res.status}`
     error.status = res.status
-    error.details = data
     throw error
   }
   return data
@@ -50,50 +40,32 @@ async function authRequest(path, options = {}) {
   })
 }
 
-async function loadPublic(key, path, { force = false } = {}) {
-  if (!force) {
-    const warm = peekMemory(key, PUBLIC_TTL_MS) || readLocal(key, PUBLIC_TTL_MS)
-    if (warm != null) {
-      // Soft revalidate so the next visit is fresher without blocking UI.
-      cachedFetch(
-        `${key}:revalidate`,
-        async () => {
-          const data = await request(path)
-          writeLocal(key, data)
-          return data
-        },
-        { memoryTtlMs: 5_000 }
-      ).catch(() => {})
-      return warm
-    }
+const CACHE_MS = 10 * 60_000
+
+/** The last copy saved in this browser, so the app can boot before the network answers. */
+function saved(key) {
+  try {
+    const hit = JSON.parse(localStorage.getItem(`sc-cache:${key}`))
+    return Date.now() - hit.at < CACHE_MS ? hit.value : null
+  } catch {
+    return null
   }
-  return cachedFetch(
-    key,
-    async () => {
-      const data = await request(path)
-      writeLocal(key, data)
-      return data
-    },
-    { memoryTtlMs: PUBLIC_TTL_MS }
-  )
 }
 
-/** Instant hydrate for boot — memory, then localStorage, no network. */
-export function peekQuestions() {
-  return peekMemory('questions', PUBLIC_TTL_MS) || readLocal('questions', PUBLIC_TTL_MS)
+async function loadPublic(key) {
+  const value = await request(`/api/${key}`)
+  try {
+    localStorage.setItem(`sc-cache:${key}`, JSON.stringify({ at: Date.now(), value }))
+  } catch {
+    // private mode / quota
+  }
+  return value
 }
 
-export function peekColleges() {
-  return peekMemory('colleges', PUBLIC_TTL_MS) || readLocal('colleges', PUBLIC_TTL_MS)
-}
-
-export function fetchQuestions(options) {
-  return loadPublic('questions', '/api/questions', options)
-}
-
-export function fetchColleges(options) {
-  return loadPublic('colleges', '/api/colleges', options)
-}
+export const peekQuestions = () => saved('questions')
+export const peekColleges = () => saved('colleges')
+export const fetchQuestions = () => loadPublic('questions')
+export const fetchColleges = () => loadPublic('colleges')
 
 export function checkInvite(code) {
   return request('/api/invites/check', {
@@ -102,73 +74,13 @@ export function checkInvite(code) {
   })
 }
 
-export function fetchCollegeStats(collegeId) {
-  const id = String(collegeId || '').trim()
-  if (!id) return Promise.resolve({ ok: true, collegeId: '', signedUpCount: 0 })
-  const key = `college-stats:${id}`
-  return cachedFetch(key, () => request(`/api/colleges/${encodeURIComponent(id)}/stats`), {
-    memoryTtlMs: STATS_TTL_MS,
-  })
-}
-
-/** Dedupes concurrent /api/me calls for the same signed-in user. */
-export function fetchMe() {
-  const user = auth.currentUser
-  if (!user) throw new Error('Not signed in')
-  if (meCache && meCacheUid === user.uid) return Promise.resolve(meCache)
-  if (meInflight && meUid === user.uid) return meInflight
-  meUid = user.uid
-  meInflight = authRequest('/api/me')
-    .then((data) => {
-      meCache = data
-      meCacheUid = user.uid
-      return data
-    })
-    .finally(() => {
-      meInflight = null
-    })
-  return meInflight
-}
-
-export function invalidateMeCache() {
-  meInflight = null
-  meUid = null
-  meCache = null
-  meCacheUid = null
-}
-
-export function saveProfile(payload) {
-  invalidateMeCache()
-  return authRequest('/api/me/profile', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
-}
-
-export function saveDiscovery(payload) {
-  invalidateMeCache()
-  return authRequest('/api/me/discovery', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
-}
-
-export function saveRole(payload) {
-  invalidateMeCache()
-  return authRequest('/api/me/role', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
-}
-
-export function joinWaitlist(payload) {
-  return request('/api/waitlist', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
-}
+export const fetchCollegeStats = (id) => request(`/api/colleges/${encodeURIComponent(id)}/stats`)
+export const fetchMe = () => authRequest('/api/me')
 
 const post = (path, body = {}) => authRequest(path, { method: 'POST', body: JSON.stringify(body) })
+export const saveProfile = (body) => post('/api/me/profile', body)
+export const saveDiscovery = (body) => post('/api/me/discovery', body)
+export const saveRole = (body) => post('/api/me/role', body)
 
 // Mentorship program. Always fresh, never cached.
 export const fetchPrograms = () => authRequest('/api/me/programs')

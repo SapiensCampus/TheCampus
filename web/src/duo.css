@@ -79,13 +79,6 @@
 .quiz-back { justify-self: start; }
 .lesson h1, .onboard h1 { margin: 0; }
 
-.check-card {
-  display: flex; align-items: flex-start; gap: 12px; min-height: 56px; padding: 14px;
-  border: var(--b); background: var(--paper); cursor: pointer;
-}
-.check-card input { width: 24px; height: 24px; flex: none; accent-color: var(--ink); margin-top: 2px; }
-.check-card small { display: block; color: var(--muted); font-weight: 400; }
-.check-card.on { background: var(--mint); }
 
 .notice { border: var(--b); background: var(--cream); padding: 14px; display: grid; gap: 10px; }
 .notice p { margin: 0; }

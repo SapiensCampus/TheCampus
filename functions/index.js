@@ -1,5 +1,3 @@
-const fs = require("fs");
-const path = require("path");
 const { onRequest } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const { initializeApp, getApps } = require("firebase-admin/app");
@@ -7,6 +5,8 @@ const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const express = require("express");
 const cors = require("cors");
+const { DEFAULT_ROLE_MAP, DEFAULT_BOOSTS } = require("./data/defaults");
+const template = require("./data/questions.template.json");
 
 setGlobalOptions({ region: "asia-south1" });
 
@@ -32,316 +32,88 @@ const DEPARTMENTS = db.collection("departments");
 const USERS = db.collection("users");
 /** Always superadmins. Anyone else needs an `admins/{email}` document; `role: "superadmin"` lifts the limits. */
 const BOOTSTRAP_ADMIN_EMAILS = new Set(["sapienscampus@gmail.com"]);
+const AREAS = ["R", "I", "A", "S", "E", "C"];
+const MAX_QUESTIONS = 90;
 
-/** Short TTL cache for hot public reads (questions / colleges / college stats). */
-const PUBLIC_READ_TTL_MS = 60_000;
-const STATS_READ_TTL_MS = 30_000;
-const publicReadCache = new Map();
-let questionsSeeded = false;
+// ——— Helpers ———
 
-function getPublicCache(key, ttlMs = PUBLIC_READ_TTL_MS) {
-  const hit = publicReadCache.get(key);
-  if (hit && Date.now() - hit.at < ttlMs) return hit.value;
-  return null;
-}
-
-function setPublicCache(key, value) {
-  publicReadCache.set(key, { at: Date.now(), value });
-  return value;
-}
-
-function bustPublicCache(...keys) {
-  if (!keys.length) {
-    publicReadCache.clear();
-    return;
-  }
-  for (const key of keys) publicReadCache.delete(key);
-}
-
-function clampPageSize(raw, { fallback = 25, max = 50 } = {}) {
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) return fallback;
-  return Math.min(max, Math.floor(n));
-}
-
-const DEFAULT_ROLE_MAP = {
-  R: {
-    id: "builders",
-    name: "Builders",
-    color: "mint",
-    icon: "hammer",
-    blurb: "You like making things real — shipping, prototyping, solving with your hands and head.",
-    careers: [
-      { title: "AI engineer" },
-      { title: "Forward deployed engineer (FDE)" },
-      { title: "Full-stack developer" },
-      { title: "Embedded / robotics engineer" },
-    ],
-    skills: ["Coding", "Prototyping", "Product thinking", "Problem-solving"],
-  },
-  I: {
-    id: "hackers",
-    name: "Hackers",
-    color: "sky",
-    icon: "search",
-    blurb: "You dig into puzzles — why things break, how systems work, what the data is saying.",
-    careers: [
-      { title: "Security / SOC analyst" },
-      { title: "AI red teamer" },
-      { title: "Data scientist" },
-      { title: "AI evaluation engineer" },
-    ],
-    skills: ["Security fundamentals", "Testing & debugging", "Research", "Analytical thinking"],
-  },
-  A: {
-    id: "creators",
-    name: "Creators",
-    color: "lilac",
-    icon: "brush",
-    blurb: "You shape how things look and feel — stories, interfaces, and experiences people remember.",
-    careers: [
-      { title: "Product (UI/UX) designer" },
-      { title: "Design engineer" },
-      { title: "Content creator" },
-      { title: "Motion / video designer" },
-    ],
-    skills: ["User research", "Wireframing", "Design philosophies", "Prototyping"],
-  },
-  S: {
-    id: "connectors",
-    name: "Connectors",
-    color: "yellove",
-    icon: "people",
-    blurb: "You bring people together — listening, storytelling, and making rooms feel alive.",
-    careers: [
-      { title: "Developer advocate (DevRel)" },
-      { title: "Community manager" },
-      { title: "Customer success manager" },
-      { title: "Public Speaker" },
-    ],
-    skills: ["Communication", "Storytelling", "Facilitation", "Community building"],
-  },
-  E: {
-    id: "leaders",
-    name: "Leaders",
-    color: "peach",
-    icon: "flag",
-    blurb: "You spot openings and move people toward them — pitching, deciding, starting.",
-    careers: [
-      { title: "Startup founder" },
-      { title: "Founder’s office" },
-      { title: "AI product manager" },
-      { title: "GTM (go-to-market) engineer" },
-    ],
-    skills: ["Opportunity spotting", "Pitching", "Decision-making", "Negotiation"],
-  },
-  C: {
-    id: "planners",
-    name: "Planners",
-    color: "mint",
-    icon: "checklist",
-    blurb: "You turn chaos into clarity — plans, processes, budgets, and guardrails that let teams move.",
-    careers: [
-      { title: "DevOps / platform engineer" },
-      { title: "AI automation specialist" },
-      { title: "Business analyst" },
-      { title: "AI governance analyst" },
-    ],
-    skills: ["Planning & organization", "Budgeting", "Process design", "Risk assessment", "AI guardrails"],
-  },
+/** Throw this from any route or middleware; the error handler at the bottom answers with it. */
+const httpError = (status, message, code) => Object.assign(new Error(message), { status, code });
+const fail = (message, code, status = 400) => {
+  throw httpError(status, message, code);
 };
+const now = () => FieldValue.serverTimestamp();
+const iso = (value) => value?.toDate?.()?.toISOString?.() || null;
+const text = (value) => String(value || "").trim();
+const cleanCode = (value) => text(value).toUpperCase().replace(/\s+/g, "");
+const numberOr0 = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+const isObject = (value) => Boolean(value) && typeof value === "object";
+const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
-const DEFAULT_BOOSTS = [
-  {
-    id: "welcome",
-    title: "You’re in.",
-    body: "Discovery here is inspired by Ikigai — the sweet spot where what you love, what you’re good at, what the world needs, and what can pay you start to overlap. Today we start with what pulls you.",
-  },
-  {
-    id: "ikigai-intro",
-    title: "How this works",
-    body: "Ikigai means ‘reason for being.’ Give honest gut reactions and we’ll turn them into roles you can grow into.",
-  },
-  {
-    id: "mid-1",
-    title: "Nice pace.",
-    body: "Trying a few things is how you find out what you like. That is all this quiz asks.",
-  },
-  {
-    id: "mid-2",
-    title: "Keep mapping",
-    body: "You’re mapping curiosity, not talent. Ikigai grows when you try tiny experiments — the quiz is your first map.",
-  },
-  {
-    id: "mid-3",
-    title: "Keep going",
-    body: "A ‘maybe’ still tells us something. Keep answering honestly.",
-  },
-  {
-    id: "mid-4",
-    title: "Almost there",
-    body: "Your mix will become Builders, Hackers, Creators, Connectors, Leaders, or Planners — campus roles, not alphabet soup.",
-  },
-  {
-    id: "mid-5",
-    title: "Last stretch",
-    body: "One more round. Then roles, careers that pay, interesting paths, and a peer group waiting on WhatsApp.",
-  },
-];
+/** The document, or a 404. */
+async function existing(ref, label) {
+  const snap = await ref.get();
+  if (!snap.exists) fail(`${label} not found`, undefined, 404);
+  return snap;
+}
 
-function isEmail(value) {
-  return typeof value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+/** Short TTL cache for hot public reads, in memory and in the browser. */
+const publicCache = new Map();
+async function sendPublic(res, key, seconds, staleSeconds, load) {
+  let hit = publicCache.get(key);
+  if (!hit || Date.now() - hit.at >= seconds * 1000) {
+    hit = { at: Date.now(), body: await load() };
+    publicCache.set(key, hit);
+  }
+  res.set("Cache-Control", `public, max-age=${seconds}, stale-while-revalidate=${staleSeconds}`);
+  res.json(hit.body);
 }
 
 /** Normalize to 10-digit Indian mobile; returns null if invalid. */
 function normalizeMobile(value) {
-  const digits = String(value || "").replace(/\D/g, "");
-  let mobile = digits;
-  if (mobile.length === 12 && mobile.startsWith("91")) {
-    mobile = mobile.slice(2);
-  } else if (mobile.length === 11 && mobile.startsWith("0")) {
-    mobile = mobile.slice(1);
-  }
-  if (!/^[6-9]\d{9}$/.test(mobile)) return null;
-  return mobile;
+  let mobile = String(value || "").replace(/\D/g, "");
+  if (mobile.length === 12 && mobile.startsWith("91")) mobile = mobile.slice(2);
+  else if (mobile.length === 11 && mobile.startsWith("0")) mobile = mobile.slice(1);
+  return /^[6-9]\d{9}$/.test(mobile) ? mobile : null;
 }
 
-function slugify(value) {
-  return String(value || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 64);
-}
-
-function normalizeInviteCode(input = {}, existingCode) {
-  const code = String(input.code || existingCode || "")
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, "");
-  if (!code || code.length < 3) {
-    throw Object.assign(new Error("Invite code must be at least 3 characters"), { status: 400 });
-  }
+function normalizeInviteCode(input, code) {
+  if (code.length < 3) fail("Invite code must be at least 3 characters");
   const maxLimit = Number(input.maxLimit);
-  if (!Number.isFinite(maxLimit) || maxLimit < 1) {
-    throw Object.assign(new Error("maxLimit must be a positive number"), { status: 400 });
-  }
+  if (!Number.isFinite(maxLimit) || maxLimit < 1) fail("maxLimit must be a positive number");
   return {
     code,
-    label: String(input.label || "").trim(),
+    label: text(input.label),
     maxLimit: Math.floor(maxLimit),
-    consumption: Number.isFinite(Number(input.consumption))
-      ? Math.max(0, Math.floor(Number(input.consumption)))
-      : 0,
+    consumption: Math.max(0, Math.floor(numberOr0(input.consumption))),
     active: input.active !== false,
-    updatedAt: FieldValue.serverTimestamp(),
+    updatedAt: now(),
   };
 }
 
-/** "R.M.K. Engineering College" and "rmk engineering college" are the same entry. */
-function nameKey(name) {
-  return String(name || "")
-    .toLowerCase()
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, "");
-}
-
-/** The 409 message when the id or the name is already taken, otherwise "". */
-async function duplicateError(collection, label, item) {
-  const { docs } = await collection.get();
-  const key = nameKey(item.name);
-  const same = docs.find((d) => d.id === item.id || nameKey(d.data().name) === key);
-  if (!same) return "";
-  const { name, active } = same.data();
-  return `${label} already exists: ${name}${active === false ? " (inactive, reactivate it instead)" : ""}`;
-}
-
-function normalizeCollege(input = {}, existingId) {
-  const name = String(input.name || "").trim();
-  if (!name) throw Object.assign(new Error("College name is required"), { status: 400 });
-  const id = String(input.id || existingId || slugify(name)).trim();
-  if (!id) throw Object.assign(new Error("College id is required"), { status: 400 });
-  return {
-    id,
-    name,
-    sortOrder: Number.isFinite(Number(input.sortOrder)) ? Number(input.sortOrder) : 0,
-    active: input.active !== false,
-    updatedAt: FieldValue.serverTimestamp(),
-  };
-}
-
-function normalizeDepartment(input = {}, existingId) {
-  const name = String(input.name || "").trim();
-  if (!name) throw Object.assign(new Error("Department name is required"), { status: 400 });
-  const id = String(input.id || existingId || slugify(name)).trim();
-  if (!id) throw Object.assign(new Error("Department id is required"), { status: 400 });
-  return {
-    id,
-    name,
-    sortOrder: Number.isFinite(Number(input.sortOrder)) ? Number(input.sortOrder) : 0,
-    active: input.active !== false,
-    updatedAt: FieldValue.serverTimestamp(),
-  };
-}
-
-async function requireStudent(req, res, next) {
-  try {
-    const header = req.headers.authorization || "";
-    const match = header.match(/^Bearer\s+(.+)$/i);
-    if (!match) {
-      return res.status(401).json({ ok: false, error: "Missing bearer token" });
-    }
-    const decoded = await auth.verifyIdToken(match[1]);
-    req.student = {
-      uid: decoded.uid,
-      email: (decoded.email || "").toLowerCase(),
-      emailVerified: decoded.email_verified === true,
-      name: decoded.name || "",
-    };
-    return next();
-  } catch (_err) {
-    return res.status(401).json({ ok: false, error: "Invalid token" });
+/** Why this invite cannot take another student, or nothing when it can. */
+function checkInviteUsable(invite) {
+  if (invite.active === false) fail("This invite code is inactive", "invite_inactive");
+  if ((Number(invite.consumption) || 0) >= (Number(invite.maxLimit) || 0)) {
+    fail("This invite code is fully used — ask for a new code", "invite_exhausted");
   }
 }
 
-async function ensureDiscoveryMeta(meta = {}) {
-  const patch = {};
-  if (!meta.roleMap || typeof meta.roleMap !== "object" || !Object.keys(meta.roleMap).length) {
-    patch.roleMap = DEFAULT_ROLE_MAP;
-  }
-  if (!Array.isArray(meta.boosts) || !meta.boosts.length) {
-    patch.boosts = DEFAULT_BOOSTS;
-  }
-  if (meta.whatsappUrl === undefined) {
-    patch.whatsappUrl = meta.whatsappUrl || "";
-  }
-  if (Object.keys(patch).length) {
-    await QUIZ_META.set({ ...patch, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    return { ...meta, ...patch };
-  }
-  return meta;
-}
-
-function normalizeQuestion(input = {}, existingId) {
-  const id = String(input.id || existingId || "").trim();
-  if (!id) throw Object.assign(new Error("Question id is required"), { status: 400 });
-  if (!input.area || !/^[RIASEC]$/.test(input.area)) {
-    throw Object.assign(new Error("area must be one of R,I,A,S,E,C"), { status: 400 });
-  }
-  if (!input.title || !String(input.title).trim()) {
-    throw Object.assign(new Error("title is required"), { status: 400 });
-  }
+function normalizeQuestion(input = {}) {
+  const id = text(input.id);
+  if (!id) fail("Question id is required");
+  if (!AREAS.includes(input.area)) fail(`Question ${id}: area must be one of R,I,A,S,E,C`);
+  if (!text(input.title)) fail(`Question ${id}: title is required`);
   return {
     id,
     area: input.area,
-    title: String(input.title).trim(),
-    cue: String(input.cue || "").trim(),
-    icon: String(input.icon || "spark").trim(),
-    scene: String(input.scene || "").trim(),
-    sortOrder: Number.isFinite(Number(input.sortOrder)) ? Number(input.sortOrder) : 0,
+    title: text(input.title),
+    cue: text(input.cue),
+    icon: text(input.icon || "spark"),
+    scene: text(input.scene),
+    sortOrder: numberOr0(input.sortOrder),
     active: input.active !== false,
-    updatedAt: FieldValue.serverTimestamp(),
+    updatedAt: now(),
   };
 }
 
@@ -350,18 +122,47 @@ function packFromDocs(meta, questions) {
     version: meta?.version || "sc-discovery-1",
     areas: meta?.areas || {},
     pairs: meta?.pairs || {},
-    anchors: meta?.anchors || [
-      { value: 0, label: "Not for me", detail: "I would pass", face: "pass", color: "pink" },
-      { value: 1, label: "Maybe", detail: "Open to trying", face: "maybe", color: "paper" },
-      { value: 2, label: "I’d love it", detail: "Count me in", face: "love", color: "green" },
-    ],
+    anchors: meta?.anchors || template.anchors,
     roleMap: meta?.roleMap && Object.keys(meta.roleMap).length ? meta.roleMap : DEFAULT_ROLE_MAP,
-    boosts: Array.isArray(meta?.boosts) && meta.boosts.length ? meta.boosts : DEFAULT_BOOSTS,
+    boosts: meta?.boosts?.length ? meta.boosts : DEFAULT_BOOSTS,
     whatsappUrl: String(meta?.whatsappUrl || ""),
     questions: questions
       .map((doc) => ({ id: doc.id, ...doc.data() }))
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)),
   };
+}
+
+/** The quiz settings with defaults filled in. */
+const quizSettings = async () => packFromDocs((await QUIZ_META.get()).data(), []);
+
+/** Colleges and departments share one shape. */
+async function listDirectory(collection) {
+  const { docs } = await collection.get();
+  return docs
+    .map((doc) => {
+      const { name, sortOrder, active, createdAt } = doc.data();
+      return { id: doc.id, name, sortOrder: sortOrder ?? 0, active: active !== false, createdAt: iso(createdAt) };
+    })
+    .sort((a, b) => a.sortOrder - b.sortOrder || String(a.name).localeCompare(String(b.name)));
+}
+
+// ——— Sign-in ———
+
+async function verifyToken(req) {
+  const match = (req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
+  if (!match) fail("Missing bearer token", undefined, 401);
+  return auth.verifyIdToken(match[1]).catch(() => fail("Invalid token", undefined, 401));
+}
+
+async function requireStudent(req, _res, next) {
+  const decoded = await verifyToken(req);
+  req.student = {
+    uid: decoded.uid,
+    email: (decoded.email || "").toLowerCase(),
+    emailVerified: decoded.email_verified === true,
+    name: decoded.name || "",
+  };
+  next();
 }
 
 /** These need a superadmin, as does every DELETE. */
@@ -381,1121 +182,492 @@ async function accessOf(email) {
   return snap.data()?.role === "superadmin" ? "superadmin" : "admin";
 }
 
-async function requireAdmin(req, res, next) {
-  try {
-    const header = req.headers.authorization || "";
-    const match = header.match(/^Bearer\s+(.+)$/i);
-    if (!match) {
-      return res.status(401).json({ ok: false, error: "Missing bearer token" });
-    }
-    const decoded = await auth.verifyIdToken(match[1]);
-    const email = (decoded.email || "").toLowerCase();
-    // Unverified email/password accounts can claim any address, so the allowlist alone is not proof.
-    if (!email || decoded.email_verified !== true) {
-      return res.status(403).json({ ok: false, error: "Verified admin email required" });
-    }
-    const role = await accessOf(email);
-    if (role === "member") {
-      return res.status(403).json({ ok: false, error: "Not an admin" });
-    }
-    // `req.route.path` is the declared route, so letter case or a trailing slash cannot dodge the check.
-    const restricted = req.method === "DELETE" || (req.method === "POST" && SUPERADMIN_POSTS.has(req.route.path));
-    if (restricted && role !== "superadmin") {
-      return res.status(403).json({ ok: false, error: "Only a superadmin can do this" });
-    }
-    req.admin = { uid: decoded.uid, email, role };
-    return next();
-  } catch (_err) {
-    return res.status(401).json({ ok: false, error: "Invalid token" });
-  }
+async function requireAdmin(req, _res, next) {
+  const decoded = await verifyToken(req);
+  const email = (decoded.email || "").toLowerCase();
+  // Unverified email/password accounts can claim any address, so the allowlist alone is not proof.
+  if (!email || decoded.email_verified !== true) fail("Verified admin email required", undefined, 403);
+  const role = await accessOf(email);
+  if (role === "member") fail("Not an admin", undefined, 403);
+  // `req.route.path` is the declared route, so letter case or a trailing slash cannot dodge the check.
+  const restricted = req.method === "DELETE" || (req.method === "POST" && SUPERADMIN_POSTS.has(req.route.path));
+  if (restricted && role !== "superadmin") fail("Only a superadmin can do this", undefined, 403);
+  req.admin = { uid: decoded.uid, email, role };
+  next();
 }
 
+// ——— Public ———
+
+let questionsSeeded = false;
 async function seedFromTemplateIfEmpty() {
-  if (questionsSeeded) return false;
-  const existing = await QUESTIONS.limit(1).get();
-  if (!existing.empty) {
-    questionsSeeded = true;
-    return false;
-  }
-
-  const packPath = path.join(__dirname, "data", "questions.template.json");
-  const pack = JSON.parse(fs.readFileSync(packPath, "utf8"));
-  const batch = db.batch();
-
-  batch.set(
-    QUIZ_META,
-    {
-      version: pack.version,
-      areas: pack.areas,
-      pairs: pack.pairs,
-      anchors: pack.anchors,
-      roleMap: DEFAULT_ROLE_MAP,
-      boosts: DEFAULT_BOOSTS,
-      whatsappUrl: "",
-      updatedAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true }
-  );
-
-  pack.questions.forEach((q, index) => {
-    batch.set(QUESTIONS.doc(q.id), {
-      ...q,
-      sortOrder: q.sortOrder ?? index,
-      active: q.active !== false,
-      createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
+  if (questionsSeeded) return;
+  if ((await QUESTIONS.limit(1).get()).empty) {
+    const { version, areas, pairs, anchors, questions } = template;
+    const batch = db.batch();
+    batch.set(
+      QUIZ_META,
+      { version, areas, pairs, anchors, roleMap: DEFAULT_ROLE_MAP, boosts: DEFAULT_BOOSTS, whatsappUrl: "", updatedAt: now() },
+      { merge: true }
+    );
+    questions.forEach((q, index) => {
+      batch.set(QUESTIONS.doc(q.id), {
+        ...q,
+        sortOrder: q.sortOrder ?? index,
+        active: q.active !== false,
+        createdAt: now(),
+        updatedAt: now(),
+      });
     });
-  });
-
-  const adminEmail = "sapienscampus@gmail.com";
-  batch.set(ADMINS.doc(adminEmail), {
-    email: adminEmail,
-    role: "admin",
-    createdAt: FieldValue.serverTimestamp(),
-  });
-
-  await batch.commit();
+    await batch.commit();
+  }
   questionsSeeded = true;
-  bustPublicCache("questions");
-  return true;
 }
 
 router.get("/health", (_req, res) => {
   res.json({ ok: true, service: "sapienscampus-api" });
 });
 
-router.get("/questions", async (_req, res) => {
-  try {
-    const cached = getPublicCache("questions");
-    if (cached) {
-      res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-      return res.json(cached);
-    }
+router.get("/questions", (_req, res) =>
+  sendPublic(res, "questions", 60, 300, async () => {
     await seedFromTemplateIfEmpty();
     const [metaSnap, questionSnap] = await Promise.all([
       QUIZ_META.get(),
       QUESTIONS.where("active", "==", true).get(),
     ]);
-    const meta = await ensureDiscoveryMeta(metaSnap.data() || {});
-    const pack = packFromDocs(meta, questionSnap.docs);
-    if (!pack.questions.length) {
-      return res.status(503).json({ ok: false, error: "Questions are not seeded yet" });
-    }
-    const body = {
+    const { whatsappUrl: _private, questions, ...pack } = packFromDocs(metaSnap.data(), questionSnap.docs);
+    if (!questions.length) fail("Questions are not seeded yet", undefined, 503);
+    return {
       ok: true,
-      version: pack.version,
-      areas: pack.areas,
-      pairs: pack.pairs,
-      anchors: pack.anchors,
-      roleMap: pack.roleMap,
-      boosts: pack.boosts,
-      questions: pack.questions.map(({ id, area, title, cue, icon, scene, sortOrder }) => ({
-        id,
-        area,
-        title,
-        cue,
-        icon,
-        scene,
-        sortOrder,
+      ...pack,
+      questions: questions.map(({ id, area, title, cue, icon, scene, sortOrder }) => ({
+        id, area, title, cue, icon, scene, sortOrder,
       })),
     };
-    setPublicCache("questions", body);
-    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-    res.json(body);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to load questions" });
-  }
-});
+  })
+);
 
 router.post("/invites/check", async (req, res) => {
-  try {
-    const code = String(req.body?.code || "")
-      .trim()
-      .toUpperCase()
-      .replace(/\s+/g, "");
-    if (!code) {
-      return res.status(400).json({ ok: false, error: "Invite code required" });
-    }
-    const snap = await INVITE_CODES.doc(code).get();
-    if (!snap.exists) {
-      return res.status(404).json({ ok: false, error: "Invalid invite code" });
-    }
-    const data = snap.data();
-    if (data.active === false) {
-      return res.status(400).json({ ok: false, error: "This invite code is inactive" });
-    }
-    const consumption = Number(data.consumption) || 0;
-    const maxLimit = Number(data.maxLimit) || 0;
-    if (consumption >= maxLimit) {
-      return res.status(400).json({ ok: false, error: "This invite code is fully used" });
-    }
-    res.json({
-      ok: true,
-      code,
-      label: data.label || "",
-      remaining: maxLimit - consumption,
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to check invite" });
-  }
+  const code = cleanCode(req.body?.code);
+  if (!code) fail("Invite code required");
+  const snap = await INVITE_CODES.doc(code).get();
+  if (!snap.exists) fail("Invalid invite code", undefined, 404);
+  const invite = snap.data();
+  checkInviteUsable(invite);
+  res.json({ ok: true, code, label: invite.label || "", remaining: invite.maxLimit - (invite.consumption || 0) });
 });
 
-router.get("/colleges", async (_req, res) => {
-  try {
-    const cached = getPublicCache("colleges");
-    if (cached) {
-      res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-      return res.json(cached);
-    }
-    const [collegeSnap, deptSnap] = await Promise.all([COLLEGES.get(), DEPARTMENTS.get()]);
-    const departments = deptSnap.docs
-      .map((doc) => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          name: data.name,
-          sortOrder: data.sortOrder ?? 0,
-          active: data.active !== false,
-        };
-      })
-      .filter((d) => d.active)
-      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
-    const colleges = collegeSnap.docs
-      .map((doc) => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          name: data.name,
-          sortOrder: data.sortOrder ?? 0,
-          active: data.active !== false,
-        };
-      })
-      .filter((c) => c.active)
-      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
+router.get("/colleges", (_req, res) =>
+  sendPublic(res, "colleges", 60, 300, async () => {
+    const [colleges, departments] = await Promise.all(
+      [COLLEGES, DEPARTMENTS].map(async (collection) =>
+        (await listDirectory(collection)).filter((item) => item.active).map(({ createdAt: _c, ...item }) => item)
+      )
+    );
+    return { ok: true, colleges, departments };
+  })
+);
 
-    const body = {
-      ok: true,
-      colleges,
-      departments,
-    };
-    setPublicCache("colleges", body);
-    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-    res.json(body);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to list colleges" });
-  }
-});
-
-router.get("/colleges/:id/stats", async (req, res) => {
-  try {
-    const collegeId = String(req.params.id || "").trim();
-    if (!collegeId) {
-      return res.status(400).json({ ok: false, error: "College id required" });
-    }
-    const cacheKey = `college-stats:${collegeId}`;
-    const cached = getPublicCache(cacheKey, STATS_READ_TTL_MS);
-    if (cached) {
-      res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
-      return res.json(cached);
-    }
+router.get("/colleges/:id/stats", (req, res) => {
+  const collegeId = req.params.id;
+  return sendPublic(res, `college-stats:${collegeId}`, 30, 120, async () => {
     const snap = await USERS.where("collegeId", "==", collegeId).count().get();
-    const body = { ok: true, collegeId, signedUpCount: snap.data().count || 0 };
-    setPublicCache(cacheKey, body);
-    res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
-    res.json(body);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to load college stats" });
-  }
-});
-
-router.get("/me", requireStudent, async (req, res) => {
-  try {
-    const snap = await USERS.doc(req.student.uid).get();
-    if (!snap.exists) {
-      return res.json({ ok: true, user: null });
-    }
-    const data = snap.data();
-    res.json({
-      ok: true,
-      user: {
-        uid: snap.id,
-        email: data.email || req.student.email,
-        displayName: data.displayName || "",
-        inviteCode: data.inviteCode || "",
-        collegeId: data.collegeId || "",
-        departmentId: data.departmentId || "",
-        passoutYear: data.passoutYear || null,
-        mobile: data.mobile || "",
-        scores: data.scores || null,
-        roles: data.roles || [],
-        selectedRole: data.selectedRole || null,
-        scores: data.scores || null,
-        hasAnswers: Boolean(data.answers),
-        createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null,
-        updatedAt: data.updatedAt?.toDate?.()?.toISOString?.() || null,
-      },
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to load profile" });
-  }
-});
-
-router.post("/me/profile", requireStudent, async (req, res) => {
-  try {
-    const inviteCode = String(req.body?.inviteCode || "")
-      .trim()
-      .toUpperCase()
-      .replace(/\s+/g, "");
-    const collegeId = String(req.body?.collegeId || "").trim();
-    const departmentId = String(req.body?.departmentId || "").trim();
-    const passoutYear = Number(req.body?.passoutYear);
-    const displayName = String(req.body?.displayName || req.student.name || "").trim().slice(0, 30);
-    const mobile = normalizeMobile(req.body?.mobile);
-
-    if (!inviteCode) {
-      return res.status(400).json({
-        ok: false,
-        error: "Invite code missing — enter the code you unlocked with",
-        code: "invite_required",
-      });
-    }
-    if (!collegeId) {
-      return res.status(400).json({ ok: false, error: "College required", code: "college_required" });
-    }
-    if (!departmentId) {
-      return res
-        .status(400)
-        .json({ ok: false, error: "Department required", code: "department_required" });
-    }
-    if (!Number.isFinite(passoutYear) || passoutYear < 2027 || passoutYear > 2032) {
-      return res.status(400).json({
-        ok: false,
-        error: "Valid passout year required (2027 to 2032)",
-        code: "passout_invalid",
-      });
-    }
-    if (!mobile) {
-      return res.status(400).json({
-        ok: false,
-        error: "Enter a valid 10-digit mobile number (same number used in campus WhatsApp)",
-        code: "mobile_invalid",
-      });
-    }
-
-    const [collegeSnap, deptSnap] = await Promise.all([
-      COLLEGES.doc(collegeId).get(),
-      DEPARTMENTS.doc(departmentId).get(),
-    ]);
-    if (!collegeSnap.exists || collegeSnap.data().active === false) {
-      return res.status(400).json({ ok: false, error: "Unknown college", code: "college_unknown" });
-    }
-    if (!deptSnap.exists || deptSnap.data().active === false) {
-      return res
-        .status(400)
-        .json({ ok: false, error: "Unknown department", code: "department_unknown" });
-    }
-
-    const userRef = USERS.doc(req.student.uid);
-    const inviteRef = INVITE_CODES.doc(inviteCode);
-    let prior = null;
-
-    try {
-      await db.runTransaction(async (tx) => {
-        const userSnap = await tx.get(userRef);
-        const inviteSnap = await tx.get(inviteRef);
-        const existing = userSnap.exists ? userSnap.data() : null;
-        prior = existing;
-        const alreadyBound =
-          existing?.inviteCode && String(existing.inviteCode).toUpperCase() === inviteCode;
-
-        if (!alreadyBound) {
-          if (!inviteSnap.exists) {
-            const e = new Error("Invalid invite code — unlock again with a valid code");
-            e.status = 404;
-            e.code = "invite_invalid";
-            throw e;
-          }
-          const invite = inviteSnap.data();
-          if (invite.active === false) {
-            const e = new Error("This invite code is inactive");
-            e.status = 400;
-            e.code = "invite_inactive";
-            throw e;
-          }
-          const consumption = Number(invite.consumption) || 0;
-          const maxLimit = Number(invite.maxLimit) || 0;
-          if (consumption >= maxLimit) {
-            const e = new Error("This invite code is fully used — ask for a new code");
-            e.status = 400;
-            e.code = "invite_exhausted";
-            throw e;
-          }
-          tx.set(
-            inviteRef,
-            {
-              consumption: consumption + 1,
-              updatedAt: FieldValue.serverTimestamp(),
-            },
-            { merge: true }
-          );
-        }
-
-        tx.set(
-          userRef,
-          {
-            email: req.student.email || "",
-            displayName,
-            inviteCode,
-            collegeId,
-            departmentId,
-            passoutYear: Math.floor(passoutYear),
-            mobile,
-            updatedAt: FieldValue.serverTimestamp(),
-            ...(userSnap.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
-          },
-          { merge: true }
-        );
-      });
-    } catch (txErr) {
-      const status = txErr.status || 500;
-      const message = txErr.message || "Failed to save profile";
-      const code = txErr.code || "profile_save_failed";
-      console.error("profile transaction failed", { status, code, message, inviteCode, collegeId });
-      return res.status(status).json({ ok: false, error: message, code });
-    }
-
-    // Reuse transaction snapshot — no extra Firestore read.
-    res.json({
-      ok: true,
-      user: {
-        uid: req.student.uid,
-        email: req.student.email || "",
-        displayName,
-        inviteCode,
-        collegeId,
-        departmentId,
-        passoutYear: Math.floor(passoutYear),
-        mobile,
-        roles: prior?.roles || [],
-        selectedRole: prior?.selectedRole || null,
-        scores: prior?.scores || null,
-        hasAnswers: Boolean(prior?.answers),
-      },
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(err.status || 500).json({
-      ok: false,
-      error: err.message || "Failed to save profile",
-      code: err.code || "profile_save_failed",
-    });
-  }
-});
-
-router.post("/me/discovery", requireStudent, async (req, res) => {
-  try {
-    const userRef = USERS.doc(req.student.uid);
-    const existing = await userRef.get();
-    if (!existing.exists || !existing.data().collegeId) {
-      return res.status(400).json({
-        ok: false,
-        error: "Complete profile before saving discovery",
-        code: "profile_incomplete",
-      });
-    }
-    const existingData = existing.data() || {};
-
-    const roles =
-      Array.isArray(req.body?.roles) && req.body.roles.length
-        ? req.body.roles
-        : Array.isArray(existingData.roles)
-          ? existingData.roles
-          : [];
-    const answers =
-      req.body?.answers && typeof req.body.answers === "object"
-        ? req.body.answers
-        : existingData.answers || null;
-    const scores =
-      req.body?.scores && typeof req.body.scores === "object"
-        ? req.body.scores
-        : existingData.scores || null;
-
-    if (!answers || typeof answers !== "object") {
-      return res.status(400).json({ ok: false, error: "answers required", code: "answers_required" });
-    }
-    if (!scores || typeof scores !== "object") {
-      return res.status(400).json({ ok: false, error: "scores required", code: "scores_required" });
-    }
-    if (!roles.length) {
-      return res.status(400).json({
-        ok: false,
-        error: "suggested roles required",
-        code: "roles_required",
-      });
-    }
-
-    // The chosen role is saved by /me/role, which checks the student is free to change it.
-    await userRef.set({ answers, scores, roles, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    res.json({ ok: true });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to save discovery" });
-  }
+    return { ok: true, collegeId, signedUpCount: snap.data().count || 0 };
+  });
 });
 
 router.post("/waitlist", async (req, res) => {
-  try {
-    const email = String(req.body?.email || "").trim().toLowerCase();
-    const consent = Boolean(req.body?.consent);
-    const company = String(req.body?.company || "").trim();
-    const answers = req.body?.answers ?? null;
-    const scores = req.body?.scores ?? null;
+  const email = text(req.body?.email).toLowerCase();
+  // Honeypot field: bots fill it in.
+  if (text(req.body?.company)) return res.json({ ok: true, status: "joined" });
+  if (!isEmail(email)) fail("Invalid email");
+  if (!req.body?.consent) fail("Consent required");
 
-    if (company) {
-      return res.status(200).json({ ok: true, status: "joined" });
-    }
-    if (!isEmail(email)) {
-      return res.status(400).json({ ok: false, error: "Invalid email" });
-    }
-    if (!consent) {
-      return res.status(400).json({ ok: false, error: "Consent required" });
-    }
-
-    const existing = await WAITLIST.where("email", "==", email).limit(1).get();
-    const normalizedAnswers = answers && typeof answers === "object" ? answers : null;
-    const normalizedScores = scores && typeof scores === "object" ? scores : null;
-    const payload = {
-      email,
-      consent: true,
-      answers: normalizedAnswers,
-      scores: normalizedScores,
-      hasAnswers: Boolean(normalizedAnswers),
-      updatedAt: FieldValue.serverTimestamp(),
-    };
-
-    if (existing.empty) {
-      await WAITLIST.add({
-        ...payload,
-        createdAt: FieldValue.serverTimestamp(),
-      });
-    } else {
-      await existing.docs[0].ref.set(payload, { merge: true });
-    }
-
-    res.json({ ok: true, status: "joined" });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to join waitlist" });
-  }
+  const found = await WAITLIST.where("email", "==", email).limit(1).get();
+  const answers = isObject(req.body.answers) ? req.body.answers : null;
+  const payload = {
+    email,
+    consent: true,
+    answers,
+    scores: isObject(req.body.scores) ? req.body.scores : null,
+    hasAnswers: Boolean(answers),
+    updatedAt: now(),
+  };
+  if (found.empty) await WAITLIST.add({ ...payload, createdAt: now() });
+  else await found.docs[0].ref.set(payload, { merge: true });
+  res.json({ ok: true, status: "joined" });
 });
+
+// ——— Student profile ———
+
+/** A stored user as the apps see it. */
+function serializeUser(data = {}) {
+  return {
+    email: data.email || "",
+    displayName: data.displayName || "",
+    inviteCode: data.inviteCode || "",
+    collegeId: data.collegeId || "",
+    departmentId: data.departmentId || "",
+    passoutYear: data.passoutYear || null,
+    mobile: data.mobile || "",
+    roles: Array.isArray(data.roles) ? data.roles : [],
+    selectedRole: data.selectedRole || null,
+    scores: data.scores || null,
+    hasAnswers: Boolean(data.answers),
+    createdAt: iso(data.createdAt),
+    updatedAt: iso(data.updatedAt),
+  };
+}
+
+router.get("/me", requireStudent, async (req, res) => {
+  const snap = await USERS.doc(req.student.uid).get();
+  if (!snap.exists) return res.json({ ok: true, user: null });
+  const user = serializeUser(snap.data());
+  res.json({ ok: true, user: { ...user, uid: snap.id, email: user.email || req.student.email } });
+});
+
+router.post("/me/profile", requireStudent, async (req, res) => {
+  const inviteCode = cleanCode(req.body?.inviteCode);
+  const collegeId = text(req.body?.collegeId);
+  const departmentId = text(req.body?.departmentId);
+  const passoutYear = Number(req.body?.passoutYear);
+  const displayName = text(req.body?.displayName || req.student.name).slice(0, 30);
+  const mobile = normalizeMobile(req.body?.mobile);
+
+  if (!inviteCode) fail("Invite code missing — enter the code you unlocked with", "invite_required");
+  if (!collegeId) fail("College required", "college_required");
+  if (!departmentId) fail("Department required", "department_required");
+  if (!Number.isFinite(passoutYear) || passoutYear < 2027 || passoutYear > 2032) {
+    fail("Valid passout year required (2027 to 2032)", "passout_invalid");
+  }
+  if (!mobile) fail("Enter a valid 10-digit mobile number (same number used in campus WhatsApp)", "mobile_invalid");
+
+  const [college, department] = await Promise.all([COLLEGES.doc(collegeId).get(), DEPARTMENTS.doc(departmentId).get()]);
+  if (!college.exists || college.data().active === false) fail("Unknown college", "college_unknown");
+  if (!department.exists || department.data().active === false) fail("Unknown department", "department_unknown");
+
+  const saved = {
+    email: req.student.email,
+    displayName,
+    inviteCode,
+    collegeId,
+    departmentId,
+    passoutYear: Math.floor(passoutYear),
+    mobile,
+  };
+  const userRef = USERS.doc(req.student.uid);
+  const inviteRef = INVITE_CODES.doc(inviteCode);
+  const prior = await db.runTransaction(async (tx) => {
+    const userSnap = await tx.get(userRef);
+    const inviteSnap = await tx.get(inviteRef);
+    const user = userSnap.data();
+    // An invite is used once per student; later profile edits keep it.
+    if (String(user?.inviteCode || "").toUpperCase() !== inviteCode) {
+      if (!inviteSnap.exists) fail("Invalid invite code — unlock again with a valid code", "invite_invalid", 404);
+      const invite = inviteSnap.data();
+      checkInviteUsable(invite);
+      tx.set(inviteRef, { consumption: (Number(invite.consumption) || 0) + 1, updatedAt: now() }, { merge: true });
+    }
+    tx.set(
+      userRef,
+      { ...saved, updatedAt: now(), ...(userSnap.exists ? {} : { createdAt: now() }) },
+      { merge: true }
+    );
+    return user;
+  });
+
+  res.json({ ok: true, user: { ...serializeUser({ ...prior, ...saved }), uid: req.student.uid } });
+});
+
+router.post("/me/discovery", requireStudent, async (req, res) => {
+  const userRef = USERS.doc(req.student.uid);
+  if (!(await userRef.get()).data()?.collegeId) {
+    fail("Complete profile before saving discovery", "profile_incomplete");
+  }
+  const { answers, scores, roles } = req.body || {};
+  if (!isObject(answers)) fail("answers required", "answers_required");
+  if (!isObject(scores)) fail("scores required", "scores_required");
+  if (!Array.isArray(roles) || !roles.length) fail("suggested roles required", "roles_required");
+  // The chosen role is saved by /me/role, which checks the student is free to change it.
+  await userRef.set({ answers, scores, roles, updatedAt: now() }, { merge: true });
+  res.json({ ok: true });
+});
+
+// ——— Admin: questions ———
 
 router.get("/admin/me", requireAdmin, (req, res) => {
   res.json({ ok: true, email: req.admin.email, role: req.admin.role });
 });
 
 router.get("/admin/questions", requireAdmin, async (_req, res) => {
-  try {
-    const [metaSnap, questionSnap] = await Promise.all([
-      QUIZ_META.get(),
-      QUESTIONS.get(),
-    ]);
-    res.json({ ok: true, pack: packFromDocs(metaSnap.data(), questionSnap.docs) });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to list questions" });
-  }
+  const [metaSnap, questionSnap] = await Promise.all([QUIZ_META.get(), QUESTIONS.get()]);
+  res.json({ ok: true, pack: packFromDocs(metaSnap.data(), questionSnap.docs) });
 });
 
 router.post("/admin/questions", requireAdmin, async (req, res) => {
-  try {
-    const question = normalizeQuestion(req.body);
-    const existing = await QUESTIONS.doc(question.id).get();
-    if (!existing.exists) {
-      const countSnap = await QUESTIONS.count().get();
-      if (countSnap.data().count >= 90) {
-        return res.status(400).json({
-          ok: false,
-          error: "Maximum limit of 90 questions reached. Delete questions before adding new ones.",
-        });
-      }
-    }
-    question.createdAt = FieldValue.serverTimestamp();
-    await QUESTIONS.doc(question.id).set(question, { merge: true });
-    bustPublicCache("questions");
-    res.status(201).json({ ok: true, question });
-  } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message || "Create failed" });
+  const question = normalizeQuestion(req.body);
+  const ref = QUESTIONS.doc(question.id);
+  if (!(await ref.get()).exists && (await QUESTIONS.count().get()).data().count >= MAX_QUESTIONS) {
+    fail(`Maximum limit of ${MAX_QUESTIONS} questions reached. Delete questions before adding new ones.`);
   }
+  await ref.set({ ...question, createdAt: now() }, { merge: true });
+  publicCache.delete("questions");
+  res.status(201).json({ ok: true, question });
 });
 
 router.put("/admin/questions/:id", requireAdmin, async (req, res) => {
-  try {
-    const question = normalizeQuestion({ ...req.body, id: req.params.id }, req.params.id);
-    const ref = QUESTIONS.doc(question.id);
-    const existing = await ref.get();
-    if (!existing.exists) {
-      return res.status(404).json({ ok: false, error: "Question not found" });
-    }
-    await ref.set(question, { merge: true });
-    bustPublicCache("questions");
-    res.json({ ok: true, question });
-  } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message || "Update failed" });
-  }
+  const question = normalizeQuestion({ ...req.body, id: req.params.id });
+  const ref = QUESTIONS.doc(question.id);
+  await existing(ref, "Question");
+  await ref.set(question, { merge: true });
+  publicCache.delete("questions");
+  res.json({ ok: true, question });
 });
 
 router.delete("/admin/questions/:id", requireAdmin, async (req, res) => {
-  try {
-    const ref = QUESTIONS.doc(req.params.id);
-    const existing = await ref.get();
-    if (!existing.exists) {
-      return res.status(404).json({ ok: false, error: "Question not found" });
-    }
-    await ref.delete();
-    bustPublicCache("questions");
-    res.json({ ok: true });
-  } catch (_err) {
-    res.status(500).json({ ok: false, error: "Delete failed" });
-  }
+  const ref = QUESTIONS.doc(req.params.id);
+  await existing(ref, "Question");
+  await ref.delete();
+  publicCache.delete("questions");
+  res.json({ ok: true });
 });
 
 router.post("/admin/questions/batch-delete", requireAdmin, async (req, res) => {
-  try {
-    const ids = req.body?.ids;
-    if (!Array.isArray(ids) || !ids.length) {
-      return res.status(400).json({ ok: false, error: "ids array required" });
-    }
-    const chunks = [];
-    for (let i = 0; i < ids.length; i += 400) {
-      chunks.push(ids.slice(i, i + 400));
-    }
-    for (const chunk of chunks) {
-      const batch = db.batch();
-      chunk.forEach((id) => {
-        batch.delete(QUESTIONS.doc(String(id)));
-      });
-      await batch.commit();
-    }
-    bustPublicCache("questions");
-    res.json({ ok: true, deleted: ids.length });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Batch delete failed" });
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || !ids.length) fail("ids array required");
+  // A Firestore batch holds at most 500 writes.
+  for (let i = 0; i < ids.length; i += 400) {
+    const batch = db.batch();
+    ids.slice(i, i + 400).forEach((id) => batch.delete(QUESTIONS.doc(String(id))));
+    await batch.commit();
   }
-});
-
-router.get("/admin/questions/export", requireAdmin, async (_req, res) => {
-  try {
-    const [metaSnap, questionSnap] = await Promise.all([
-      QUIZ_META.get(),
-      QUESTIONS.get(),
-    ]);
-    const pack = packFromDocs(metaSnap.data(), questionSnap.docs);
-    res.json({
-      ok: true,
-      pack: {
-        version: pack.version,
-        areas: pack.areas,
-        pairs: pack.pairs,
-        anchors: pack.anchors,
-        questions: pack.questions.map(
-          ({ id, area, title, cue, icon, scene, sortOrder, active }) => ({
-            id,
-            area,
-            title,
-            cue,
-            icon,
-            scene,
-            sortOrder,
-            active: active !== false,
-          })
-        ),
-      },
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Export failed" });
-  }
+  publicCache.delete("questions");
+  res.json({ ok: true, deleted: ids.length });
 });
 
 router.post("/admin/questions/import", requireAdmin, async (req, res) => {
-  try {
-    const pack = req.body?.pack || req.body;
-    const overwrite = req.body?.overwrite !== false;
-    if (!pack || !Array.isArray(pack.questions)) {
-      return res.status(400).json({ ok: false, error: "pack.questions array required" });
-    }
+  const pack = req.body?.pack || req.body;
+  const overwrite = req.body?.overwrite !== false;
+  if (!Array.isArray(pack?.questions)) fail("pack.questions array required");
 
-    const existingSnap = await QUESTIONS.get();
-    const existingDocs = new Map(existingSnap.docs.map((doc) => [doc.id, doc.data()]));
+  const stored = await QUESTIONS.get();
+  const merged = new Map(stored.docs.map((doc) => [doc.id, { ...doc.data(), id: doc.id }]));
+  pack.questions.forEach((raw, index) => {
+    const question = normalizeQuestion({ ...raw, sortOrder: raw.sortOrder ?? index });
+    if (overwrite || !merged.has(question.id)) merged.set(question.id, question);
+  });
+  const questions = [...merged.values()];
 
-    // Start with existing questions in the database
-    const resultMap = new Map();
-    existingDocs.forEach((data, id) => {
-      resultMap.set(id, { ...data, id });
-    });
-
-    // Merge/append imported questions
-    for (let index = 0; index < pack.questions.length; index++) {
-      const raw = pack.questions[index];
-      const question = normalizeQuestion({
-        ...raw,
-        sortOrder: raw.sortOrder ?? index,
-      });
-
-      if (!resultMap.has(question.id) || overwrite) {
-        resultMap.set(question.id, question);
-      }
-    }
-
-    const resultingQuestions = Array.from(resultMap.values());
-
-    // 1. Validate max 90 limit
-    if (resultingQuestions.length > 90) {
-      return res.status(400).json({
-        ok: false,
-        error: `Total questions cannot exceed 90 (currently at ${existingDocs.size}, resulting total would be ${resultingQuestions.length}). Please delete some questions first.`,
-      });
-    }
-
-    // 2. Validate equal distribution across all 6 RIASEC types
-    const counts = { R: 0, I: 0, A: 0, S: 0, E: 0, C: 0 };
-    for (const q of resultingQuestions) {
-      if (counts[q.area] === undefined) {
-        return res.status(400).json({
-          ok: false,
-          error: `Invalid area "${q.area}" in question ${q.id}. Must be one of R, I, A, S, E, C.`,
-        });
-      }
-      counts[q.area] += 1;
-    }
-
-    const countValues = Object.values(counts);
-    const targetCount = countValues[0];
-    const isBalanced = countValues.every((c) => c === targetCount);
-    if (!isBalanced) {
-      return res.status(400).json({
-        ok: false,
-        error: `All 6 RIASEC types must have an equal number of questions. Current resulting distribution: R: ${counts.R}, I: ${counts.I}, A: ${counts.A}, S: ${counts.S}, E: ${counts.E}, C: ${counts.C}. Every type must have the exact same count.`,
-      });
-    }
-
-    const batch = db.batch();
-    batch.set(
-      QUIZ_META,
-      {
-        version: pack.version || "sc-discovery-1",
-        areas: pack.areas || {},
-        pairs: pack.pairs || {},
-        anchors: pack.anchors || [],
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true }
-    );
-
-    resultingQuestions.forEach((q, index) => {
-      q.sortOrder = q.sortOrder ?? index;
-      q.updatedAt = FieldValue.serverTimestamp();
-      if (!q.createdAt) {
-        q.createdAt = FieldValue.serverTimestamp();
-      }
-      batch.set(QUESTIONS.doc(q.id), q);
-    });
-
-    await batch.commit();
-    bustPublicCache("questions", "colleges");
-    res.json({
-      ok: true,
-      imported: pack.questions.length,
-      total: resultingQuestions.length,
-      perType: targetCount,
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(err.status || 500).json({ ok: false, error: err.message || "Import failed" });
+  if (questions.length > MAX_QUESTIONS) {
+    fail(`Total questions cannot exceed ${MAX_QUESTIONS} (currently at ${stored.docs.length}, resulting total would be ${questions.length}). Please delete some questions first.`);
   }
+  const counts = AREAS.map((area) => questions.filter((q) => q.area === area).length);
+  if (counts.some((count) => count * AREAS.length !== questions.length)) {
+    fail(`All 6 RIASEC types must have an equal number of questions. Current resulting distribution: ${AREAS.map((area, i) => `${area}: ${counts[i]}`).join(", ")}.`);
+  }
+
+  const batch = db.batch();
+  batch.set(
+    QUIZ_META,
+    {
+      version: pack.version || "sc-discovery-1",
+      areas: pack.areas || {},
+      pairs: pack.pairs || {},
+      anchors: pack.anchors || [],
+      updatedAt: now(),
+    },
+    { merge: true }
+  );
+  questions.forEach((q) => {
+    batch.set(QUESTIONS.doc(q.id), { ...q, updatedAt: now(), createdAt: q.createdAt || now() });
+  });
+  await batch.commit();
+  publicCache.delete("questions");
+  res.json({ ok: true, imported: pack.questions.length, total: questions.length, perType: counts[0] });
 });
 
-// --- Admin: invites ---
+// ——— Admin: invites ———
+
 router.get("/admin/invites", requireAdmin, async (_req, res) => {
-  try {
-    const snap = await INVITE_CODES.get();
-    const invites = snap.docs
-      .map((doc) => {
-        const data = doc.data();
-        return {
-          code: doc.id,
-          label: data.label || "",
-          maxLimit: data.maxLimit || 0,
-          consumption: data.consumption || 0,
-          active: data.active !== false,
-          createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null,
-          updatedAt: data.updatedAt?.toDate?.()?.toISOString?.() || null,
-        };
-      })
-      .sort((a, b) => a.code.localeCompare(b.code));
-    res.json({ ok: true, invites });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to list invites" });
-  }
+  const { docs } = await INVITE_CODES.get();
+  const invites = docs
+    .map((doc) => {
+      const data = doc.data();
+      return {
+        code: doc.id,
+        label: data.label || "",
+        maxLimit: data.maxLimit || 0,
+        consumption: data.consumption || 0,
+        active: data.active !== false,
+        createdAt: iso(data.createdAt),
+        updatedAt: iso(data.updatedAt),
+      };
+    })
+    .sort((a, b) => a.code.localeCompare(b.code));
+  res.json({ ok: true, invites });
 });
 
 router.post("/admin/invites", requireAdmin, async (req, res) => {
-  try {
-    const invite = normalizeInviteCode(req.body);
-    const ref = INVITE_CODES.doc(invite.code);
-    const existing = await ref.get();
-    if (existing.exists) {
-      return res.status(409).json({ ok: false, error: "Invite code already exists" });
-    }
-    await ref.set({
-      ...invite,
-      consumption: 0,
-      createdAt: FieldValue.serverTimestamp(),
-    });
-    res.status(201).json({ ok: true, invite: { ...invite, consumption: 0 } });
-  } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message || "Create failed" });
-  }
+  const invite = { ...normalizeInviteCode(req.body, cleanCode(req.body?.code)), consumption: 0 };
+  const ref = INVITE_CODES.doc(invite.code);
+  if ((await ref.get()).exists) fail("Invite code already exists", undefined, 409);
+  await ref.set({ ...invite, createdAt: now() });
+  res.status(201).json({ ok: true, invite });
 });
 
 router.put("/admin/invites/:code", requireAdmin, async (req, res) => {
-  try {
-    const code = String(req.params.code || "")
-      .trim()
-      .toUpperCase();
-    const ref = INVITE_CODES.doc(code);
-    const existing = await ref.get();
-    if (!existing.exists) {
-      return res.status(404).json({ ok: false, error: "Invite not found" });
-    }
-    const current = existing.data();
-    // A plain admin may change the limit and nothing else.
-    const changes =
-      req.admin.role === "superadmin" ? req.body : { ...current, maxLimit: req.body?.maxLimit };
-    const invite = normalizeInviteCode(
-      {
-        ...changes,
-        code,
-        consumption:
-          changes?.consumption !== undefined ? changes.consumption : current.consumption,
-      },
-      code
-    );
-    await ref.set(invite, { merge: true });
-    res.json({ ok: true, invite });
-  } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message || "Update failed" });
-  }
+  const code = cleanCode(req.params.code);
+  const ref = INVITE_CODES.doc(code);
+  const current = (await existing(ref, "Invite")).data();
+  // A plain admin may change the limit and nothing else.
+  const changes = req.admin.role === "superadmin" ? req.body : { maxLimit: req.body?.maxLimit };
+  const invite = normalizeInviteCode({ ...current, ...changes }, code);
+  await ref.set(invite, { merge: true });
+  res.json({ ok: true, invite });
 });
 
 router.delete("/admin/invites/:code", requireAdmin, async (req, res) => {
-  try {
-    const code = String(req.params.code || "")
-      .trim()
-      .toUpperCase();
-    const ref = INVITE_CODES.doc(code);
-    const existing = await ref.get();
-    if (!existing.exists) {
-      return res.status(404).json({ ok: false, error: "Invite not found" });
-    }
-    await ref.set({ active: false, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    res.json({ ok: true });
-  } catch (_err) {
-    res.status(500).json({ ok: false, error: "Deactivate failed" });
-  }
+  const ref = INVITE_CODES.doc(cleanCode(req.params.code));
+  await existing(ref, "Invite");
+  await ref.set({ active: false, updatedAt: now() }, { merge: true });
+  res.json({ ok: true });
 });
 
-// --- Admin: colleges & departments ---
+// ——— Admin: colleges & departments ———
+
+/** "R.M.K. Engineering College" and "rmk engineering college" are the same entry. */
+function nameKey(name) {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+const slugify = (value) =>
+  value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 64);
+
+function normalizeEntry(label, input = {}) {
+  const name = text(input.name);
+  if (!name) fail(`${label} name is required`);
+  const id = text(input.id || slugify(name));
+  if (!id) fail(`${label} id is required`);
+  return { id, name, sortOrder: numberOr0(input.sortOrder), active: input.active !== false, updatedAt: now() };
+}
+
 router.get("/admin/colleges", requireAdmin, async (_req, res) => {
-  try {
-    const [collegeSnap, deptSnap] = await Promise.all([COLLEGES.get(), DEPARTMENTS.get()]);
-    const departments = deptSnap.docs
-      .map((doc) => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          name: data.name,
-          sortOrder: data.sortOrder ?? 0,
-          active: data.active !== false,
-          createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null,
-        };
-      })
-      .sort(
-        (a, b) =>
-          (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || String(a.name).localeCompare(String(b.name))
-      );
-    const colleges = collegeSnap.docs
-      .map((doc) => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          name: data.name,
-          sortOrder: data.sortOrder ?? 0,
-          active: data.active !== false,
-          createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null,
-        };
-      })
-      .sort(
-        (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name)
-      );
-    res.json({ ok: true, colleges, departments });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to list colleges" });
-  }
+  const [colleges, departments] = await Promise.all([listDirectory(COLLEGES), listDirectory(DEPARTMENTS)]);
+  res.json({ ok: true, colleges, departments });
 });
 
-router.post("/admin/colleges", requireAdmin, async (req, res) => {
-  try {
-    const college = normalizeCollege(req.body);
-    const duplicate = await duplicateError(COLLEGES, "College", college);
-    if (duplicate) {
-      return res.status(409).json({ ok: false, error: duplicate });
+for (const [collection, key, label] of [
+  [COLLEGES, "college", "College"],
+  [DEPARTMENTS, "department", "Department"],
+]) {
+  router.post(`/admin/${key}s`, requireAdmin, async (req, res) => {
+    const entry = normalizeEntry(label, req.body);
+    const { docs } = await collection.get();
+    const same = docs.find((d) => d.id === entry.id || nameKey(d.data().name) === nameKey(entry.name));
+    if (same) {
+      const { name, active } = same.data();
+      fail(`${label} already exists: ${name}${active === false ? " (inactive, reactivate it instead)" : ""}`, undefined, 409);
     }
-    const ref = COLLEGES.doc(college.id);
-    await ref.set({ ...college, createdAt: FieldValue.serverTimestamp() });
-    bustPublicCache("colleges");
-    res.status(201).json({ ok: true, college });
-  } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message || "Create failed" });
-  }
-});
+    await collection.doc(entry.id).set({ ...entry, createdAt: now() });
+    publicCache.delete("colleges");
+    res.status(201).json({ ok: true, [key]: entry });
+  });
 
-router.put("/admin/colleges/:id", requireAdmin, async (req, res) => {
-  try {
-    const college = normalizeCollege({ ...req.body, id: req.params.id }, req.params.id);
-    const ref = COLLEGES.doc(college.id);
-    const existing = await ref.get();
-    if (!existing.exists) {
-      return res.status(404).json({ ok: false, error: "College not found" });
-    }
-    await ref.set(college, { merge: true });
-    bustPublicCache("colleges");
-    res.json({ ok: true, college });
-  } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message || "Update failed" });
-  }
-});
+  router.put(`/admin/${key}s/:id`, requireAdmin, async (req, res) => {
+    const entry = normalizeEntry(label, { ...req.body, id: req.params.id });
+    const ref = collection.doc(entry.id);
+    await existing(ref, label);
+    await ref.set(entry, { merge: true });
+    publicCache.delete("colleges");
+    res.json({ ok: true, [key]: entry });
+  });
+}
 
-router.post("/admin/departments", requireAdmin, async (req, res) => {
-  try {
-    const department = normalizeDepartment(req.body);
-    const duplicate = await duplicateError(DEPARTMENTS, "Department", department);
-    if (duplicate) {
-      return res.status(409).json({ ok: false, error: duplicate });
-    }
-    const ref = DEPARTMENTS.doc(department.id);
-    await ref.set({ ...department, createdAt: FieldValue.serverTimestamp() });
-    bustPublicCache("colleges");
-    res.status(201).json({ ok: true, department });
-  } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message || "Create failed" });
-  }
-});
-
-router.put("/admin/departments/:id", requireAdmin, async (req, res) => {
-  try {
-    const department = normalizeDepartment({ ...req.body, id: req.params.id }, req.params.id);
-    const ref = DEPARTMENTS.doc(department.id);
-    const existing = await ref.get();
-    if (!existing.exists) {
-      return res.status(404).json({ ok: false, error: "Department not found" });
-    }
-    await ref.set(department, { merge: true });
-    bustPublicCache("colleges");
-    res.json({ ok: true, department });
-  } catch (err) {
-    res.status(err.status || 500).json({ ok: false, error: err.message || "Update failed" });
-  }
-});
+// ——— Admin: campus settings ———
 
 router.get("/admin/campus", requireAdmin, async (_req, res) => {
-  try {
-    const metaSnap = await QUIZ_META.get();
-    const meta = await ensureDiscoveryMeta(metaSnap.data() || {});
-    res.json({
-      ok: true,
-      campus: {
-        whatsappUrl: String(meta.whatsappUrl || ""),
-        boosts: meta.boosts || DEFAULT_BOOSTS,
-        roleMap: meta.roleMap || DEFAULT_ROLE_MAP,
-      },
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to load campus config" });
-  }
+  const { whatsappUrl, boosts, roleMap } = await quizSettings();
+  res.json({ ok: true, campus: { whatsappUrl, boosts, roleMap } });
 });
 
 router.put("/admin/campus", requireAdmin, async (req, res) => {
-  try {
-    const whatsappUrl = String(req.body?.whatsappUrl || "").trim();
-    const patch = {
-      whatsappUrl,
-      updatedAt: FieldValue.serverTimestamp(),
-    };
-    if (Array.isArray(req.body?.boosts)) {
-      patch.boosts = req.body.boosts;
-    }
-    if (req.body?.roleMap && typeof req.body.roleMap === "object") {
-      patch.roleMap = req.body.roleMap;
-    }
-    await QUIZ_META.set(patch, { merge: true });
-    bustPublicCache("questions", "colleges");
-    res.json({ ok: true, campus: { whatsappUrl, boosts: patch.boosts, roleMap: patch.roleMap } });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to update campus config" });
-  }
+  const { boosts, roleMap } = req.body || {};
+  const campus = {
+    whatsappUrl: text(req.body?.whatsappUrl),
+    ...(Array.isArray(boosts) ? { boosts } : {}),
+    ...(isObject(roleMap) ? { roleMap } : {}),
+  };
+  await QUIZ_META.set({ ...campus, updatedAt: now() }, { merge: true });
+  publicCache.delete("questions");
+  res.json({ ok: true, campus });
 });
 
-function serializeAdminUser(doc, names = {}) {
-  const data = doc.data() || {};
-  const collegeId = data.collegeId || "";
-  const departmentId = data.departmentId || "";
-  return {
-    id: doc.id,
-    email: data.email || "",
-    displayName: data.displayName || "",
-    collegeId,
-    collegeName: names.colleges?.[collegeId] || "",
-    departmentId,
-    departmentName: names.departments?.[departmentId] || "",
-    passoutYear: data.passoutYear || null,
-    mobile: data.mobile || "",
-    inviteCode: data.inviteCode || "",
-    roles: Array.isArray(data.roles) ? data.roles : [],
-    selectedRole: data.selectedRole || null,
-    scores: data.scores && typeof data.scores === "object" ? data.scores : null,
-    hasAnswers: Boolean(data.answers),
-    createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null,
-    updatedAt: data.updatedAt?.toDate?.()?.toISOString?.() || null,
-  };
-}
+// ——— Admin: users ———
 
-async function resolveDirectoryNames(users) {
-  const collegeIds = [...new Set(users.map((u) => u.collegeId).filter(Boolean))];
-  const departmentIds = [...new Set(users.map((u) => u.departmentId).filter(Boolean))];
-  const [collegeSnaps, deptSnaps] = await Promise.all([
-    Promise.all(collegeIds.map((id) => COLLEGES.doc(id).get())),
-    Promise.all(departmentIds.map((id) => DEPARTMENTS.doc(id).get())),
+/** Users with their college and department names filled in. */
+async function adminUsers(snaps) {
+  const rows = snaps.map((snap) => ({ id: snap.id, ...serializeUser(snap.data()) }));
+  const names = async (collection, key) => {
+    const ids = [...new Set(rows.map((row) => row[key]).filter(Boolean))];
+    return new Map(await Promise.all(ids.map(async (id) => [id, (await collection.doc(id).get()).data()?.name || ""])));
+  };
+  const [colleges, departments] = await Promise.all([
+    names(COLLEGES, "collegeId"),
+    names(DEPARTMENTS, "departmentId"),
   ]);
-  const colleges = {};
-  collegeSnaps.forEach((snap, index) => {
-    if (snap.exists) colleges[collegeIds[index]] = snap.data()?.name || collegeIds[index];
-  });
-  const departments = {};
-  deptSnaps.forEach((snap, index) => {
-    if (snap.exists) departments[departmentIds[index]] = snap.data()?.name || departmentIds[index];
-  });
-  return { colleges, departments };
+  return rows.map((row) => ({
+    ...row,
+    collegeName: colleges.get(row.collegeId) || "",
+    departmentName: departments.get(row.departmentId) || "",
+  }));
 }
 
 router.get("/admin/users", requireAdmin, async (req, res) => {
-  try {
-    const limit = clampPageSize(req.query.limit, { fallback: 25, max: 50 });
-    const cursor = String(req.query.cursor || "").trim();
-    let query = USERS.orderBy("createdAt", "desc").limit(limit);
-    if (cursor) {
-      const cursorSnap = await USERS.doc(cursor).get();
-      if (cursorSnap.exists) {
-        query = query.startAfter(cursorSnap);
-      }
-    }
-
-    const [snap, totalSnap] = await Promise.all([query.get(), USERS.count().get()]);
-    const bare = snap.docs.map((doc) => serializeAdminUser(doc));
-    const names = await resolveDirectoryNames(bare);
-    const users = snap.docs.map((doc) => serializeAdminUser(doc, names));
-    if (req.admin.role === "superadmin") {
-      await Promise.all(users.map(async (u) => (u.access = await accessOf(u.email.toLowerCase()))));
-    }
-    const nextCursor = snap.docs.length === limit ? snap.docs[snap.docs.length - 1].id : null;
-    res.json({
-      ok: true,
-      users,
-      pageSize: limit,
-      nextCursor,
-      total: totalSnap.data().count || 0,
-      withDiscoveryOnPage: users.filter((row) => row.hasAnswers).length,
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to list users" });
+  const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit)) || 25));
+  const cursor = text(req.query.cursor);
+  let query = USERS.orderBy("createdAt", "desc").limit(limit);
+  if (cursor) {
+    const cursorSnap = await USERS.doc(cursor).get();
+    if (cursorSnap.exists) query = query.startAfter(cursorSnap);
   }
+  const [snap, totalSnap] = await Promise.all([query.get(), USERS.count().get()]);
+  const users = await adminUsers(snap.docs);
+  if (req.admin.role === "superadmin") {
+    await Promise.all(users.map(async (u) => (u.access = await accessOf(u.email.toLowerCase()))));
+  }
+  res.json({
+    ok: true,
+    users,
+    nextCursor: snap.docs.length === limit ? snap.docs.at(-1).id : null,
+    total: totalSnap.data().count || 0,
+  });
 });
 
 router.get("/admin/users/:uid", requireAdmin, async (req, res) => {
-  try {
-    const uid = String(req.params.uid || "").trim();
-    if (!uid) {
-      return res.status(400).json({ ok: false, error: "User id required" });
-    }
-    const snap = await USERS.doc(uid).get();
-    if (!snap.exists) {
-      return res.status(404).json({ ok: false, error: "User not found" });
-    }
-    const bare = serializeAdminUser(snap);
-    const names = await resolveDirectoryNames([bare]);
-    const user = serializeAdminUser(snap, names);
-    const answerKeys =
-      snap.data()?.answers && typeof snap.data().answers === "object"
-        ? Object.keys(snap.data().answers).length
-        : 0;
-    res.json({
-      ok: true,
-      user: {
-        ...user,
-        answerCount: answerKeys,
-      },
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to load user" });
-  }
+  const snap = await existing(USERS.doc(req.params.uid), "User");
+  const [user] = await adminUsers([snap]);
+  res.json({ ok: true, user: { ...user, answerCount: Object.keys(snap.data().answers || {}).length } });
 });
 
 router.post("/admin/users/:uid/access", requireAdmin, async (req, res) => {
-  try {
-    const access = req.body?.access;
-    if (access !== "admin" && access !== "member") {
-      return res.status(400).json({ ok: false, error: "access must be admin or member" });
-    }
-    const snap = await USERS.doc(String(req.params.uid)).get();
-    if (!snap.exists) {
-      return res.status(404).json({ ok: false, error: "User not found" });
-    }
-    // The stored email comes from the sign-in token, never from the profile form.
-    const email = String(snap.data()?.email || "").toLowerCase();
-    if (!email) {
-      return res.status(400).json({ ok: false, error: "This user has no email" });
-    }
-    if ((await accessOf(email)) === "superadmin") {
-      return res.status(400).json({ ok: false, error: "A superadmin cannot be changed here" });
-    }
-    if (access === "admin") {
-      await ADMINS.doc(email).set({
-        email,
-        role: "admin",
-        updatedBy: req.admin.email,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-    } else {
-      await ADMINS.doc(email).delete();
-    }
-    res.json({ ok: true, access });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Failed to change access" });
+  const access = req.body?.access;
+  if (access !== "admin" && access !== "member") fail("access must be admin or member");
+  const snap = await existing(USERS.doc(req.params.uid), "User");
+  // The stored email comes from the sign-in token, never from the profile form.
+  const email = String(snap.data().email || "").toLowerCase();
+  if (!email) fail("This user has no email");
+  if ((await accessOf(email)) === "superadmin") fail("A superadmin cannot be changed here");
+  if (access === "admin") {
+    await ADMINS.doc(email).set({ email, role: "admin", updatedBy: req.admin.email, updatedAt: now() });
+  } else {
+    await ADMINS.doc(email).delete();
   }
+  res.json({ ok: true, access });
 });
+
+// ——— Mentorship program ———
 
 router.use(
   require("./program/routes").createProgramRouter({
@@ -1511,11 +683,10 @@ router.use(
         mobile: data.mobile || "",
       };
     },
-    getCampusLink: async () => String((await QUIZ_META.get()).data()?.whatsappUrl || ""),
+    getCampusLink: async () => (await quizSettings()).whatsappUrl,
     // A student's "path" is one of the careers listed for their role in the quiz settings.
     async getCareers(roleId) {
-      const roleMap = (await QUIZ_META.get()).data()?.roleMap;
-      const roles = Object.values(roleMap && Object.keys(roleMap).length ? roleMap : DEFAULT_ROLE_MAP);
+      const roles = Object.values((await quizSettings()).roleMap);
       const careers = roles.find((r) => r.id === roleId)?.careers || [];
       return careers.map((c) => ({ id: c.title, title: c.title }));
     },
@@ -1529,9 +700,16 @@ router.use(
 app.use("/api", router);
 app.use(router);
 
+// Express 5 sends anything a route or middleware throws here.
 app.use((err, _req, res, _next) => {
-  console.error(err);
-  res.status(500).json({ ok: false, error: "Server error" });
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  const expected = Boolean(err.status);
+  res.status(status).json({
+    ok: false,
+    error: expected ? err.message : "Server error",
+    code: expected ? err.code : undefined,
+  });
 });
 
 exports.api = onRequest(

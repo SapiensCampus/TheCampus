@@ -1,70 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getUser, listUsers, setUserAccess } from './api'
+import { AREAS, AREA_COLORS, Flash, Pager, Stat, Window } from './ui'
 
 const PAGE_SIZE = 25
-const RIASEC_ORDER = ['R', 'I', 'A', 'S', 'E', 'C']
-
-const AREA_COLORS = {
-  R: 'mint',
-  I: 'sky',
-  A: 'lilac',
-  S: 'yellove',
-  E: 'peach',
-  C: 'mint',
-}
-
-function formatWhen(value) {
-  if (!value) return '—'
-  try {
-    return new Date(value).toLocaleString()
-  } catch {
-    return '—'
-  }
-}
+const formatWhen = (value) => (value ? new Date(value).toLocaleString() : '—')
+const roleOf = (user) => user.selectedRole?.name || user.roles?.[0]?.name || (user.hasAnswers ? 'Unpicked' : '—')
 
 function ScoreChips({ scores }) {
-  if (!scores || typeof scores !== 'object') return <span className="muted">—</span>
-  const entries = RIASEC_ORDER.filter((key) => scores[key] != null).map((key) => [key, scores[key]])
-  if (!entries.length) {
-    const fallback = Object.entries(scores)
-    if (!fallback.length) return <span className="muted">—</span>
-    return (
-      <div className="score-chips">
-        {fallback.map(([key, value]) => (
-          <span key={key} className={`tag ${AREA_COLORS[key] || ''}`}>
-            {key}:{value}
-          </span>
-        ))}
-      </div>
-    )
-  }
+  const areas = AREAS.filter((key) => scores?.[key] != null)
+  if (!areas.length) return <span className="muted">—</span>
   return (
     <div className="score-chips">
-      {entries.map(([key, value]) => (
-        <span key={key} className={`tag ${AREA_COLORS[key] || ''}`}>
-          {key}:{value}
+      {areas.map((key) => (
+        <span key={key} className={`tag ${AREA_COLORS[key]}`}>
+          {key}:{scores[key]}
         </span>
       ))}
-    </div>
-  )
-}
-
-function Pager({ page, pageSize, total, hasNext, hasPrev, onPrev, onNext, busy }) {
-  const from = total === 0 ? 0 : (page - 1) * pageSize + 1
-  const to = Math.min(page * pageSize, total || page * pageSize)
-  return (
-    <div className="pager">
-      <span className="pager-meta mono">
-        {total != null ? `${from}–${Math.min(to, total)} of ${total}` : `Page ${page}`}
-      </span>
-      <div className="pager-actions">
-        <button type="button" className="btn sm ghost" disabled={!hasPrev || busy} onClick={onPrev}>
-          ← Prev
-        </button>
-        <button type="button" className="btn sm ghost" disabled={!hasNext || busy} onClick={onNext}>
-          Next →
-        </button>
-      </div>
     </div>
   )
 }
@@ -72,25 +23,12 @@ function Pager({ page, pageSize, total, hasNext, hasPrev, onPrev, onNext, busy }
 export function UserDetail({ uid, onClose }) {
   const [user, setUser] = useState(null)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(true)
 
+  // The parent keys this by uid, so each student starts empty.
   useEffect(() => {
-    let alive = true
-    setBusy(true)
-    setError('')
     getUser(uid)
-      .then((profile) => {
-        if (alive) setUser(profile.user || null)
-      })
-      .catch((err) => {
-        if (alive) setError(err.message || 'Failed to load student')
-      })
-      .finally(() => {
-        if (alive) setBusy(false)
-      })
-    return () => {
-      alive = false
-    }
+      .then((res) => setUser(res.user))
+      .catch((err) => setError(err.message))
   }, [uid])
 
   useEffect(() => {
@@ -110,33 +48,19 @@ export function UserDetail({ uid, onClose }) {
         aria-labelledby="user-detail-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <section className="window">
-          <div className="window-bar">
-            <div className="window-dots" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </div>
-            <div className="title" id="user-detail-title">
-              Student
-            </div>
-            <button type="button" className="btn sm ghost" onClick={onClose}>
-              Close
-            </button>
-          </div>
-          <div className="window-body user-detail-body">
-            {busy && (
+        <Window
+          title="Student"
+          titleId="user-detail-title"
+          className="user-detail-body"
+          actions={<button type="button" className="btn sm ghost" onClick={onClose}>Close</button>}
+        >
+            {!user && !error && (
               <div className="empty">
                 <strong>Loading student…</strong>
-                              </div>
-            )}
-            {!busy && error && (
-              <div className="flash err" role="alert">
-                <span className="mono">Error</span>
-                <div>{error}</div>
               </div>
             )}
-            {!busy && user && (
+            <Flash err={error} />
+            {user && (
               <>
                 <header className="user-detail-hero">
                   <div>
@@ -187,9 +111,7 @@ export function UserDetail({ uid, onClose }) {
                     <div>
                       <span className="label">Selected role</span>
                       <strong>
-                        {user.selectedRole?.name ||
-                          user.roles?.[0]?.name ||
-                          (user.hasAnswers ? 'Unpicked' : '—')}
+                        {roleOf(user)}
                       </strong>
                       {user.selectedRole?.score != null && (
                         <span className="muted"> · score {user.selectedRole.score}</span>
@@ -197,7 +119,7 @@ export function UserDetail({ uid, onClose }) {
                     </div>
                     <ScoreChips scores={user.scores} />
                   </div>
-                  {Array.isArray(user.roles) && user.roles.length > 0 && (
+                  {user.roles.length > 0 && (
                     <div className="role-chip-row">
                       {user.roles.map((role) => (
                         <span
@@ -220,8 +142,7 @@ export function UserDetail({ uid, onClose }) {
                 </p>
               </>
             )}
-          </div>
-        </section>
+        </Window>
       </div>
     </div>
   )
@@ -230,19 +151,13 @@ export function UserDetail({ uid, onClose }) {
 export default function UsersAdmin({ canManage }) {
   const [users, setUsers] = useState([])
   const [total, setTotal] = useState(0)
-  const [cursor, setCursor] = useState('')
-  const [cursorStack, setCursorStack] = useState([])
-  const [page, setPage] = useState(1)
+  // One cursor per page visited; the last one is the page on screen.
+  const [cursors, setCursors] = useState([''])
   const [nextCursor, setNextCursor] = useState(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const [selectedUid, setSelectedUid] = useState(null)
-
-  const applyPage = useCallback((data) => {
-    setUsers(data.users || [])
-    setTotal(data.total || 0)
-    setNextCursor(data.nextCursor || null)
-  }, [])
+  const cursor = cursors.at(-1)
 
   useEffect(() => {
     let alive = true
@@ -250,23 +165,17 @@ export default function UsersAdmin({ canManage }) {
     setError('')
     listUsers({ limit: PAGE_SIZE, cursor })
       .then((data) => {
-        if (alive) applyPage(data)
+        if (!alive) return
+        setUsers(data.users)
+        setTotal(data.total)
+        setNextCursor(data.nextCursor)
       })
-      .catch((err) => {
-        if (alive) setError(err.message)
-      })
-      .finally(() => {
-        if (alive) setBusy(false)
-      })
+      .catch((err) => alive && setError(err.message))
+      .finally(() => alive && setBusy(false))
     return () => {
       alive = false
     }
-  }, [cursor, applyPage])
-
-  const withDiscovery = useMemo(
-    () => users.filter((row) => row.hasAnswers).length,
-    [users]
-  )
+  }, [cursor])
 
   async function changeAccess(row, access) {
     const who = row.email || row.displayName
@@ -286,59 +195,17 @@ export default function UsersAdmin({ canManage }) {
     }
   }
 
-  function goNext() {
-    if (!nextCursor) return
-    setCursorStack((stack) => [...stack, cursor])
-    setCursor(nextCursor)
-    setPage((value) => value + 1)
-  }
-
-  function goPrev() {
-    if (!cursorStack.length) return
-    const stack = [...cursorStack]
-    const prev = stack.pop() || ''
-    setCursorStack(stack)
-    setCursor(prev)
-    setPage((value) => Math.max(1, value - 1))
-  }
-
   return (
     <>
-      {error && (
-        <div className="flash err" role="status">
-          <span className="mono">Error</span>
-          <div>{error}</div>
-        </div>
-      )}
+      <Flash err={error} />
 
       <div className="stats">
-        <div className="stat">
-          <span className="label">Total</span>
-          <strong>{total}</strong>
-          <span>signed-up users</span>
-        </div>
-        <div className="stat mint">
-          <span className="label">This page</span>
-          <strong>{withDiscovery}</strong>
-          <span>with discovery</span>
-        </div>
-        <div className="stat sky">
-          <span className="label">Page size</span>
-          <strong>{PAGE_SIZE}</strong>
-          <span>rows per request</span>
-        </div>
+        <Stat label="Total" value={total} note="signed-up users" />
+        <Stat label="This page" value={users.filter((row) => row.hasAnswers).length} note="with discovery" tone="mint" />
+        <Stat label="Page size" value={PAGE_SIZE} note="rows per request" tone="sky" />
       </div>
 
-      <section className="window">
-        <div className="window-bar">
-          <div className="window-dots" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </div>
-          <div className="title">Users · {total}</div>
-        </div>
-        <div className="window-body">
+      <Window title={`Users · ${total}`}>
           {users.length === 0 && !busy ? (
             <div className="empty">
               <strong>No signed-up users yet</strong>
@@ -388,9 +255,7 @@ export default function UsersAdmin({ canManage }) {
                           ) : null}
                         </td>
                         <td>
-                          {row.selectedRole?.name ||
-                            row.roles?.[0]?.name ||
-                            (row.hasAnswers ? 'Unpicked' : '—')}
+                          {roleOf(row)}
                         </td>
                         <td>
                           <ScoreChips scores={row.scores} />
@@ -423,22 +288,21 @@ export default function UsersAdmin({ canManage }) {
                 </table>
               </div>
               <Pager
-                page={page}
+                page={cursors.length}
                 pageSize={PAGE_SIZE}
                 total={total}
-                hasPrev={cursorStack.length > 0}
+                hasPrev={cursors.length > 1}
                 hasNext={Boolean(nextCursor)}
-                onPrev={goPrev}
-                onNext={goNext}
+                onPrev={() => setCursors(cursors.slice(0, -1))}
+                onNext={() => setCursors([...cursors, nextCursor])}
                 busy={busy}
               />
             </>
           )}
-        </div>
-      </section>
+      </Window>
 
       {selectedUid && (
-        <UserDetail uid={selectedUid} onClose={() => setSelectedUid(null)} />
+        <UserDetail key={selectedUid} uid={selectedUid} onClose={() => setSelectedUid(null)} />
       )}
     </>
   )

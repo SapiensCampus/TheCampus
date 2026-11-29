@@ -39,11 +39,9 @@ export function track(eventName, params = {}) {
 
 /** Fire at most once per browser tab for a given key (prevents effect re-run spam). */
 export function trackOnce(key, eventName, params = {}) {
-  const id = String(key || eventName)
-  if (!id || onceKeys.has(id)) return false
-  onceKeys.add(id)
+  if (onceKeys.has(key)) return
+  onceKeys.add(key)
   track(eventName, params)
-  return true
 }
 
 export function trackScreen(screenName) {

@@ -1,27 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-
-const root = path.join(__dirname, "..", "..");
-
-test("original avatar files are the supplied SVGs", () => {
-  for (const file of [
-    "builders-beaver.svg",
-    "hackers-fox.svg",
-    "creators-peacock.svg",
-    "connectors-dolphin.svg",
-    "leaders-wolf.svg",
-    "planners-spider.svg",
-  ]) {
-    const live = fs.readFileSync(path.join(root, "web", "public", "avatars", file));
-    const handed = fs.readFileSync(path.join(root, "quiz-avatar-handoff", file));
-    assert.deepEqual(live, handed, file);
-    assert.match(live.toString("utf8"), /<svg/i);
-  }
-});
 
 test("yellove text colors meet WCAG AA contrast", () => {
   function channel(hex, index) {

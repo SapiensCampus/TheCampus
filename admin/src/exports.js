@@ -1,8 +1,8 @@
 /** Admin downloads and ready-to-send messages. Plain functions so they can be tested with Node. */
+import { roleName } from './dates.js'
 
 export const STUDENT_APP = 'https://sapienscampus-97b6a.web.app'
 
-const roleName = (id) => id.charAt(0).toUpperCase() + id.slice(1)
 
 export function counts(rows) {
   const joined = rows.filter((r) => r.status === 'approved')

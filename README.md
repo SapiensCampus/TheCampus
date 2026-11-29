@@ -7,9 +7,9 @@ Monorepo for the SapiensCampus interest-discovery experience:
 | App | Stack | Role |
 |---|---|---|
 | `web/` | Vite + React | Student quiz and 4-week mentorship program |
-| `admin/` | Vite + React + Google Sign-In | Manage programs, tribes, students and the quiz (`sapienscampus.in@gmail.com`) |
+| `admin/` | Vite + React + Google Sign-In | Manage programs, tribes, students and the quiz (superadmin: `sapienscampus@gmail.com`) |
 | `functions/` | Firebase Functions (Express) | `/api/questions`, `/api/waitlist`, admin APIs |
-| `shared/questions.template.json` | JSON | Import/export template for quiz content |
+| `functions/data/questions.template.json` | JSON | Default quiz content. `admin/public/` holds the downloadable copy |
 
 Firebase project: `sapienscampus-97b6a`
 
@@ -54,14 +54,9 @@ cd web && npm install && npm run dev
 cd admin && npm install && npm run dev
 ```
 
-Seed questions + admin allowlist (requires Application Default Credentials / `firebase login`):
+The API fills an empty question collection from the default quiz content on its first request.
 
-```bash
-cd functions
-ADMIN_EMAIL=sapienscampus.in@gmail.com npm run seed
-```
-
-Admin uses **Google Sign-In**. The allowlisted account is `sapienscampus.in@gmail.com` (also hardcoded in Cloud Functions). After enabling Google in Auth, make sure `sapienscampus-admin.web.app` and `localhost` are under Authentication → Settings → Authorized domains.
+Admin uses **Google Sign-In** (see Admin roles below). After enabling Google in Auth, make sure `sapienscampus-admin.web.app` and `localhost` are under Authentication → Settings → Authorized domains.
 
 ---
 
@@ -105,7 +100,6 @@ firebase deploy --only firestore,functions,hosting
 - `GET /api/admin/me` — signed-in email and role. `DELETE` routes, question batch delete, and creating programs or invite codes need a superadmin
 - `GET|POST /api/admin/questions`
 - `PUT|DELETE /api/admin/questions/:id`
-- `GET /api/admin/questions/export`
 - `POST /api/admin/questions/import`
 - `GET|POST /api/admin/invites`, `PUT|DELETE /api/admin/invites/:code`
 - `GET|POST /api/admin/colleges`, `PUT /api/admin/colleges/:id`

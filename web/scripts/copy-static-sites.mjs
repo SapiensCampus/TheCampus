@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
-const sites = ['Explore', 'Evelve', 'Engineer']
+const sites = ['Explore', 'Evelve']
 
 if (!existsSync(dist)) {
   mkdirSync(dist, { recursive: true })

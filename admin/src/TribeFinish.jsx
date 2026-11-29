@@ -1,18 +1,10 @@
 import { useState } from 'react'
 import { setRecognition } from './api'
 import { showDate } from './dates'
+import { saveFile } from './download'
 import { counts, MESSAGE_KINDS, messages, STUDENT_APP, toCsv, whatsappLink } from './exports'
 import { Empty, Problem } from './TribeStudents'
 import { useStudents } from './useStudents'
-
-function download(name, text) {
-  const link = document.createElement('a')
-  // The byte order mark makes spreadsheet apps read the file as UTF-8.
-  link.href = URL.createObjectURL(new Blob(['﻿', text], { type: 'text/csv' }))
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-}
 
 function Finisher({ row, busy, onChange }) {
   const { certificate } = row
@@ -133,7 +125,10 @@ export default function Finish({ tribe }) {
             ))}
           </dl>
           <div>
-            <button type="button" className="btn sm" disabled={!rows.length} onClick={() => download(`${data.tribe.roleId}-tribe-${data.tribe.startDate}.csv`, toCsv(rows))}>
+            <button type="button" className="btn sm" disabled={!rows.length} onClick={() =>
+              // The byte order mark makes spreadsheet apps read the file as UTF-8.
+              saveFile(new Blob(['\uFEFF', toCsv(rows)], { type: 'text/csv' }), `${data.tribe.roleId}-tribe-${data.tribe.startDate}.csv`)
+            }>
               Export CSV
             </button>
           </div>

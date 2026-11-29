@@ -211,7 +211,7 @@ function ProgramApplications({ program, students, filter, onFilter, colleges, on
           ))}
         </ul>
       )}
-      {profile && <UserDetail uid={profile} onClose={() => setProfile('')} />}
+      {profile && <UserDetail key={profile} uid={profile} onClose={() => setProfile('')} />}
     </section>
   )
 }

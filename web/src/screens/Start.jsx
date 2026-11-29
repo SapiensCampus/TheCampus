@@ -281,7 +281,7 @@ export function Intro() {
       cta={s.resumable ? 'Continue your quiz' : 'Start the quiz'}
       onCta={s.startQuiz}
     >
-      <LufySays>{s.introBoost.body}</LufySays>
+      <LufySays>{s.introText}</LufySays>
       <p className="muted">30 quick cards, about 5 minutes. No right answers.</p>
       {s.error && (
         <p className="form-error" role="alert">

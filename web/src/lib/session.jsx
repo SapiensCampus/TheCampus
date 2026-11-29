@@ -15,7 +15,9 @@ import {
 import {
   QUIZ_LENGTH,
   QUESTIONS_PER_AREA,
+  profileOf,
   resolveRoles,
+  toRole,
   selectQuizQuestions,
   scoreAnswers,
 } from './scoring'
@@ -60,18 +62,7 @@ function clearState() {
   }
 }
 
-export const FALLBACK_BOOSTS = [
-  {
-    id: 'ikigai-intro',
-    title: 'How this works',
-    body: 'Ikigai means “reason for being.” Give honest gut reactions and we’ll turn them into roles you can grow into.',
-  },
-  { id: 'mid-1', title: 'Nice pace.', body: 'Trying a few things is how you find out what you like. That is all this quiz asks.' },
-  { id: 'mid-2', title: 'Keep mapping', body: 'You’re mapping curiosity, not talent. Ikigai grows through tiny experiments — this quiz is your first map.' },
-  { id: 'mid-3', title: 'Keep going', body: 'A “maybe” still tells us something. Keep answering honestly.' },
-  { id: 'mid-4', title: 'Almost there', body: 'Your mix becomes Builders, Hackers, Creators, Connectors, Leaders, or Planners — campus roles, not alphabet soup.' },
-  { id: 'mid-5', title: 'Last stretch', body: 'One more round. Then your path, careers and peers.' },
-]
+const INTRO_FALLBACK = 'Ikigai means “reason for being.” Give honest gut reactions and we’ll turn them into roles you can grow into.'
 
 export const PASSOUT_YEARS = Array.from({ length: 6 }, (_, i) => 2027 + i)
 
@@ -82,7 +73,7 @@ export function isValidMobile(value) {
   return /^[6-9]\d{9}$/.test(mobile)
 }
 
-export function authErrorMessage(err, mode) {
+function authErrorMessage(err, mode) {
   const code = err?.code || ''
   if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-login-credentials'].includes(code)) {
     return 'That email and password don’t match. Try again, or create an account.'
@@ -96,7 +87,7 @@ export function authErrorMessage(err, mode) {
   return mode === 'signup' ? 'Couldn’t create the account. Try again.' : 'Couldn’t sign in. Try again.'
 }
 
-export const PATHS = {
+const PATHS = {
   landing: '/',
   invite: '/start/invite',
   signin: '/start/signin',
@@ -147,11 +138,10 @@ export function SessionProvider({ children }) {
   const profileRef = useRef(profile)
   profileRef.current = profile
 
-  const boosts = pack?.boosts?.length ? pack.boosts : FALLBACK_BOOSTS
+  const boosts = pack?.boosts || []
   const midBoosts = boosts.filter((b) => String(b.id || '').startsWith('mid-'))
-  const introBoost = boosts.find((b) => b.id === 'ikigai-intro') || FALLBACK_BOOSTS[0]
-
-  const go = (path, opts) => navigate(path, opts)
+  const introText = boosts.find((b) => b.id === 'ikigai-intro')?.body || INTRO_FALLBACK
+  const go = navigate
 
   function applyMe(me) {
     setProfile(me)
@@ -234,7 +224,7 @@ export function SessionProvider({ children }) {
       restoreSession(warmQ)
       setLoading(false)
     }
-    Promise.all([fetchQuestions({ force: true }), fetchColleges({ force: true })])
+    Promise.all([fetchQuestions(), fetchColleges()])
       .then(([qData, cData]) => {
         if (!alive) return
         applyCatalog(qData, cData)
@@ -319,35 +309,16 @@ export function SessionProvider({ children }) {
 
   const savedRoles = profile?.roles
   const roleProfile = useMemo(() => {
-    if (scores && pack) return resolveRoles(scores, pack.roleMap || {}, { max: 2 })
-    if (savedRoles?.length && pack?.roleMap) {
-      const roles = savedRoles
-        .map((r) => {
-          const key = r.key || Object.keys(pack.roleMap).find((k) => pack.roleMap[k]?.id === r.id)
-          const meta = (key && pack.roleMap[key]) || {}
-          return {
-            key,
-            score: r.score || 0,
-            id: r.id || meta.id,
-            name: r.name || meta.name,
-            color: meta.color || 'cream',
-            icon: meta.icon || 'spark',
-            blurb: meta.blurb || '',
-            careers: Array.isArray(meta.careers) ? meta.careers : [],
-            skills: Array.isArray(meta.skills) ? meta.skills : [],
-          }
-        })
-        .filter((r) => r.name)
-      if (!roles.length) return null
-      return {
-        roles,
-        mode: roles.length === 2 ? 'blend' : 'single',
-        title: roles.length === 2 ? `${roles[0].name} · ${roles[1].name}` : roles[0].name,
-        description: roles[0].blurb || '',
-        keys: roles.map((r) => r.key).filter(Boolean),
-      }
-    }
-    return null
+    if (scores && pack) return resolveRoles(scores, pack.roleMap)
+    if (!savedRoles?.length || !pack?.roleMap) return null
+    const roles = savedRoles
+      .map((r) => {
+        const key = r.key || Object.keys(pack.roleMap).find((k) => pack.roleMap[k]?.id === r.id)
+        const meta = pack.roleMap[key] || {}
+        return toRole(key, r.score || 0, { ...meta, id: r.id || meta.id, name: r.name || meta.name })
+      })
+      .filter((r) => r.name)
+    return roles.length ? profileOf(roles) : null
   }, [scores, pack, savedRoles])
 
   const selectedCollege = useMemo(() => colleges.find((c) => c.id === collegeId) || null, [colleges, collegeId])
@@ -580,7 +551,7 @@ export function SessionProvider({ children }) {
     // data
     pack, colleges, departments, loading, authChecked, error, user, profile,
     inviteCode, inviteLabel, collegeId, departmentId, passoutYear, mobile, nickname, collegeCount, selectedCollege,
-    quiz, index, answers, current, answeredCount, boostIndex, liveTrivia, introBoost, resumable,
+    quiz, index, answers, current, answeredCount, boostIndex, liveTrivia, introText, resumable,
     roleProfile, chosenRole, selectedRoleId,
     // flags
     submitting, busyAuth, confirmingRole,
