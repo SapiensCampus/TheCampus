@@ -1,8 +1,8 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useSession } from '../lib/session'
 
-export function Header({ note = true }) {
-  const { user, onSignOut, go } = useSession()
+export function Header({ login = true }) {
+  const { user, onSignOut, go, goLogin } = useSession()
   return (
     <header className="site-header">
       <div className="nav-wrap">
@@ -23,10 +23,10 @@ export function Header({ note = true }) {
           <button type="button" className="linkish" onClick={onSignOut}>
             Sign out
           </button>
-        ) : note ? (
-          <span className="header-note">
-            A campus for your kind of curious <span aria-hidden="true">✳</span>
-          </span>
+        ) : login ? (
+          <button type="button" className="btn dark sm" onClick={goLogin}>
+            Login
+          </button>
         ) : null}
       </div>
     </header>

@@ -75,7 +75,7 @@ export default function Verify() {
   const { id } = useParams()
   return (
     <>
-      <div className="no-print"><Header note={false} /></div>
+      <div className="no-print"><Header login={false} /></div>
       <main className="pad verify">
         <Check key={id} id={id} />
       </main>

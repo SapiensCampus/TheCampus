@@ -3,6 +3,7 @@ import { SessionProvider, useSession } from './lib/session'
 import { ProgramProvider } from './lib/program'
 import { AppShell, Header } from './components/Chrome'
 import Landing from './screens/Landing'
+import Discovery from './components/Discovery'
 import { Intro, Invite, ProfileSteps, SignIn } from './screens/Start'
 import Quiz from './screens/Quiz'
 import Result from './screens/Result'
@@ -54,7 +55,7 @@ function Screens() {
   if (error && !pack) {
     return (
       <div className="err-screen">
-        <Header note={false} />
+        <Header login={false} />
         <h1>Couldn’t load questions</h1>
         <p className="muted">{error}</p>
       </div>
@@ -64,6 +65,7 @@ function Screens() {
     <div className="app">
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/discover" element={<Discovery />} />
         <Route path="/start/invite" element={<Invite />} />
         <Route path="/start/signin" element={<SignIn />} />
         <Route path="/start/profile" element={<ProfileSteps />} />

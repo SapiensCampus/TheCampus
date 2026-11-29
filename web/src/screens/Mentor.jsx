@@ -191,7 +191,7 @@ export default function Mentor() {
   const { user } = useSession()
   return (
     <>
-      <Header note={false} />
+      <Header login={false} />
       <main className="pad program">
         <h1>Mentor page</h1>
         {user ? <Home key={user.uid} email={user.email} /> : <SignIn />}

@@ -175,16 +175,10 @@ export function SessionProvider({ children }) {
     return PATHS.profile
   }
 
-  function goGetStarted() {
+  function goLogin() {
     setError('')
-    track('get_started_click', {
-      has_profile: Boolean(profile?.collegeId),
-      has_results: Boolean(profile?.hasAnswers),
-      signed_in: Boolean(user),
-    })
-    if (user && profile) go(homeFor(profile))
-    else if (user) go(PATHS.profile)
-    else go(inviteCode ? PATHS.signin : PATHS.invite)
+    track('log_in_click')
+    go(PATHS.signin, { state: { login: true } })
   }
 
   useEffect(() => {
@@ -466,7 +460,6 @@ export function SessionProvider({ children }) {
       if (!isValidMobile(mobile)) {
         return showProfileError('Enter a valid 10-digit mobile number — the same one you’ll use for campus WhatsApp.', 'mobile_invalid')
       }
-      if (!inviteCode) setInviteCode(codeToUse)
       const data = await saveProfile({
         inviteCode: codeToUse,
         collegeId,
@@ -611,7 +604,7 @@ export function SessionProvider({ children }) {
     // setters for form fields
     setError, setCollegeId, setDepartmentId, setPassoutYear, setMobile, setNickname, setSelectedRoleId, setRoleConfirmed,
     // actions
-    go, goGetStarted, homeFor, onCheckInvite, onGoogleAuth, onEmailAuth, onSaveProfile, startQuiz, answer, quizBack,
+    go, goLogin, homeFor, onCheckInvite, onGoogleAuth, onEmailAuth, onSaveProfile, startQuiz, answer, quizBack,
     confirmSelectedRole, onSignOut, retakeQuiz,
   }
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

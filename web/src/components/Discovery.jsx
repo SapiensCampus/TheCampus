@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { avatarForRole } from '../lib/roleAvatars'
+import { Footer, Header } from './Chrome'
 
-/** Home page introduction: why self-discovery, the six roles, and the way in. */
+/** Self-discovery page: why it matters, the six roles and how it works. */
 
 // RIASEC order. The letters match the quiz's role mapping.
 const ROLES = [
@@ -90,16 +92,20 @@ function Ikigai() {
   )
 }
 
-export default function Discovery({ onStart }) {
+export default function Discovery() {
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
   return (
     <>
+      <Header />
       <section className="about about-why" aria-labelledby="why-h">
         <div className="wrap">
           <div className="about-head">
             <div>
-              <h2 id="why-h">
+              <h1 id="why-h">
                 Why <span className="hl ink">self-discovery?</span>
-              </h2>
+              </h1>
               <p className="about-lead">
                 Many students pick a path by <mark>default</mark>: a popular course, a friend’s choice, a family guess. Not
                 by <mark>fit</mark>. Self-discovery helps you choose on purpose.
@@ -174,11 +180,9 @@ export default function Discovery({ onStart }) {
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <button type="button" className="btn dark lg" onClick={onStart}>
-            Find your role ✳
-          </button>
         </div>
       </section>
+      <Footer />
     </>
   )
 }
