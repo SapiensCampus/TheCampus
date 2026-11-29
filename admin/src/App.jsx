@@ -538,7 +538,7 @@ export default function App() {
     },
     campus: {
       mono: 'Config',
-      title: 'Campus',
+      title: 'Settings',
       desc: 'The campus WhatsApp group that students join after finishing the mentorship.',
       sticker: 'Connect ✳',
     },
@@ -939,24 +939,24 @@ export default function App() {
             onClick={switchTab}
           />
           <NavItem
+            id="programs"
+            label="Programs"
+            code="04"
+            active={tab === 'programs'}
+            onClick={switchTab}
+          />
+          <NavItem
             id="colleges"
             label="Colleges"
-            code="04"
+            code="05"
             active={tab === 'colleges'}
             onClick={switchTab}
           />
           <NavItem
             id="campus"
-            label="Campus"
-            code="05"
-            active={tab === 'campus'}
-            onClick={switchTab}
-          />
-          <NavItem
-            id="programs"
-            label="Programs"
+            label="Settings"
             code="06"
-            active={tab === 'programs'}
+            active={tab === 'campus'}
             onClick={switchTab}
           />
           <button
@@ -994,24 +994,24 @@ export default function App() {
               onClick={switchTab}
             />
             <NavItem
+              id="programs"
+              label="Programs"
+              code="04"
+              active={tab === 'programs'}
+              onClick={switchTab}
+            />
+            <NavItem
               id="colleges"
               label="Colleges"
-              code="04"
+              code="05"
               active={tab === 'colleges'}
               onClick={switchTab}
             />
             <NavItem
               id="campus"
-              label="Campus"
-              code="05"
-              active={tab === 'campus'}
-              onClick={switchTab}
-            />
-            <NavItem
-              id="programs"
-              label="Programs"
+              label="Settings"
               code="06"
-              active={tab === 'programs'}
+              active={tab === 'campus'}
               onClick={switchTab}
             />
           </nav>
