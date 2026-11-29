@@ -636,11 +636,16 @@ h3 {
   border-bottom: var(--b);
 }
 
-.about-role.builders .top { --tone: #ffc78f; }
-.about-role.hackers .top { --tone: var(--sky); }
-.about-role.creators .top { --tone: var(--lilac); }
-.about-role.connectors .top { --tone: var(--peach); }
-.about-role.planners .top { --tone: var(--mint); }
+.about-role.builders .top,
+.role-tile.builders { --tone: #ffc78f; }
+.about-role.hackers .top,
+.role-tile.hackers { --tone: var(--sky); }
+.about-role.creators .top,
+.role-tile.creators { --tone: var(--lilac); }
+.about-role.connectors .top,
+.role-tile.connectors { --tone: var(--peach); }
+.about-role.planners .top,
+.role-tile.planners { --tone: var(--mint); }
 
 .about-role img {
   display: block;

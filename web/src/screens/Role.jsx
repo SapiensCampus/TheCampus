@@ -6,7 +6,7 @@ import { ROLES } from '../lib/roles'
 import { roleName } from '../lib/format'
 import { LufySays } from '../components/Chrome'
 
-/** All six roles. Opening a card picks it. Used right after signup and for changing role later. */
+/** Six roles to pick from, with one panel showing the picked one. Used after signup and to change role. */
 export default function Role() {
   const { pack, profile, chooseRole, go } = useSession()
   const { data, error: loadError } = useProgram()
@@ -19,7 +19,9 @@ export default function Role() {
   const blocked = Boolean(lock && picked !== lock.roleId)
   const checking = Boolean(current) && !data && !loadError
   const suggested = (profile.roles || []).map((r) => r.id)
-  const skillsFor = (id) => Object.values(pack?.roleMap || {}).find((r) => r.id === id)?.skills || []
+  const role = ROLES.find((r) => r.id === picked)
+  const skills = Object.values(pack?.roleMap || {}).find((r) => r.id === picked)?.skills || []
+  const tag = (id) => (current === id ? 'Your role' : suggested.includes(id) ? 'Suggested by your quiz' : '')
 
   async function submit() {
     if (picked === current) return go('/home')
@@ -34,57 +36,67 @@ export default function Role() {
   }
 
   return (
-    <div className="onboard">
+    <div className="onboard role-screen">
       <div className="onboard-top">
         <button type="button" className="lesson-x" onClick={() => go(current ? '/home' : '/start/profile')} aria-label="Back">
           ←
         </button>
       </div>
       <div className="onboard-body">
-        <LufySays>{current ? 'Switch your role here.' : 'Pick a role to start.'} Tap a card to see its jobs and skills.</LufySays>
-        {lock ? (
+        <LufySays>
+          {current ? 'Switch your role here.' : 'Pick a role to start.'}
+          {!lock && <strong> Don’t worry, you can change your role anytime.</strong>}
+        </LufySays>
+        {lock && (
           <div className="notice" role="status">
             <p>
               You’re in {lock.title || 'a program'} as a {roleName(lock.roleId)} learner. You can switch roles once it ends.
             </p>
           </div>
-        ) : (
-          <p><strong>Don’t worry, you can change your role anytime.</strong></p>
         )}
-        <ul className="about-roles role-cards">
-          {ROLES.map((role) => {
-            const open = picked === role.id
-            const skills = skillsFor(role.id)
-            return (
-              <li key={role.id} className={`about-role ${role.id}${open ? ' selected' : ''}`}>
-                <button type="button" className="top" aria-expanded={open} onClick={() => setPicked(role.id)}>
-                  <img src={avatarForRole(role.id).src} alt="" width="64" height="64" />
-                  <span>
-                    <strong>{role.name}</strong>
-                    {current === role.id ? <em>Your role</em> : suggested.includes(role.id) && <em>Suggested by your quiz</em>}
-                  </span>
-                  <span className="what">{role.text}</span>
+        <div className="role-picker">
+          <ul className="role-tiles">
+            {ROLES.map(({ id, name }) => (
+              <li key={id}>
+                <button type="button" className={`role-tile ${id}`} aria-pressed={picked === id} onClick={() => setPicked(id)}>
+                  <img src={avatarForRole(id).src} alt="" width="56" height="56" />
+                  <strong>{name}</strong>
+                  {tag(id) && <em>{current === id ? 'Yours' : 'Quiz pick'}</em>}
                 </button>
-                {open && (
-                  <div className="jobs">
-                    <h4>Jobs it can lead to</h4>
-                    <ul>
-                      {role.jobs.map((job) => <li key={job}>{job}</li>)}
-                    </ul>
-                    {skills.length > 0 && (
-                      <>
-                        <h4>Skills you’ll need</h4>
-                        <ul>
-                          {skills.map((skill) => <li key={skill}>{skill}</li>)}
-                        </ul>
-                      </>
-                    )}
-                  </div>
-                )}
               </li>
-            )
-          })}
-        </ul>
+            ))}
+          </ul>
+          <div aria-live="polite">
+            {role ? (
+              <section key={role.id} className={`about-role role-stage ${role.id}`}>
+                <div className="top">
+                  <img src={avatarForRole(role.id).src} alt="" width="96" height="96" />
+                  <div>
+                    <h2>{role.name}</h2>
+                    {tag(role.id) && <em>{tag(role.id)}</em>}
+                  </div>
+                  <p className="what">{role.text}</p>
+                </div>
+                <div className="jobs">
+                  <h4>Jobs it can lead to</h4>
+                  <ul>
+                    {role.jobs.map((job) => <li key={job}>{job}</li>)}
+                  </ul>
+                  {skills.length > 0 && (
+                    <>
+                      <h4>Skills you’ll need</h4>
+                      <ul>
+                        {skills.map((skill) => <li key={skill}>{skill}</li>)}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </section>
+            ) : (
+              <p className="role-empty">Tap a role to see its jobs and skills.</p>
+            )}
+          </div>
+        </div>
       </div>
       <div className="lesson-foot">
         {error && <p className="form-error" role="alert">{error}</p>}
