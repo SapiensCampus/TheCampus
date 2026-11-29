@@ -72,8 +72,10 @@ const DEFAULT_ROLE_MAP = {
     icon: "hammer",
     blurb: "You like making things real — shipping, prototyping, solving with your hands and head.",
     careers: [
-      { title: "Developer", tag: "pays" },
-      { title: "Product manager", tag: "interesting" },
+      { title: "AI engineer" },
+      { title: "Forward deployed engineer (FDE)" },
+      { title: "Full-stack developer" },
+      { title: "Embedded / robotics engineer" },
     ],
     skills: ["Coding", "Prototyping", "Product thinking", "Problem-solving"],
   },
@@ -84,8 +86,10 @@ const DEFAULT_ROLE_MAP = {
     icon: "search",
     blurb: "You dig into puzzles — why things break, how systems work, what the data is saying.",
     careers: [
-      { title: "Cybersecurity", tag: "pays" },
-      { title: "Researcher", tag: "interesting" },
+      { title: "Security / SOC analyst" },
+      { title: "AI red teamer" },
+      { title: "Data scientist" },
+      { title: "AI evaluation engineer" },
     ],
     skills: ["Security fundamentals", "Testing & debugging", "Research", "Analytical thinking"],
   },
@@ -96,8 +100,10 @@ const DEFAULT_ROLE_MAP = {
     icon: "brush",
     blurb: "You shape how things look and feel — stories, interfaces, and experiences people remember.",
     careers: [
-      { title: "UI/UX designer", tag: "pays" },
-      { title: "Social media content", tag: "interesting" },
+      { title: "Product (UI/UX) designer" },
+      { title: "Design engineer" },
+      { title: "Content creator" },
+      { title: "Motion / video designer" },
     ],
     skills: ["User research", "Wireframing", "Design philosophies", "Prototyping"],
   },
@@ -108,8 +114,10 @@ const DEFAULT_ROLE_MAP = {
     icon: "people",
     blurb: "You bring people together — listening, storytelling, and making rooms feel alive.",
     careers: [
-      { title: "Public speaker", tag: "interesting" },
-      { title: "Community lead / Influencer", tag: "pays" },
+      { title: "Developer advocate (DevRel)" },
+      { title: "Community manager" },
+      { title: "Customer success manager" },
+      { title: "Public Speaker" },
     ],
     skills: ["Communication", "Storytelling", "Facilitation", "Community building"],
   },
@@ -120,8 +128,10 @@ const DEFAULT_ROLE_MAP = {
     icon: "flag",
     blurb: "You spot openings and move people toward them — pitching, deciding, starting.",
     careers: [
-      { title: "Business development", tag: "pays" },
-      { title: "Founder", tag: "interesting" },
+      { title: "Startup founder" },
+      { title: "Founder’s office" },
+      { title: "AI product manager" },
+      { title: "GTM (go-to-market) engineer" },
     ],
     skills: ["Opportunity spotting", "Pitching", "Decision-making", "Negotiation"],
   },
@@ -132,8 +142,10 @@ const DEFAULT_ROLE_MAP = {
     icon: "checklist",
     blurb: "You turn chaos into clarity — plans, processes, budgets, and guardrails that let teams move.",
     careers: [
-      { title: "Project manager", tag: "pays" },
-      { title: "Risk & AI governance", tag: "interesting" },
+      { title: "DevOps / platform engineer" },
+      { title: "AI automation specialist" },
+      { title: "Business analyst" },
+      { title: "AI governance analyst" },
     ],
     skills: ["Planning & organization", "Budgeting", "Process design", "Risk assessment", "AI guardrails"],
   },
@@ -773,7 +785,6 @@ router.post("/me/discovery", requireStudent, async (req, res) => {
       req.body?.scores && typeof req.body.scores === "object"
         ? req.body.scores
         : existingData.scores || null;
-    const selectedRole = req.body?.selectedRole ?? null;
 
     if (!answers || typeof answers !== "object") {
       return res.status(400).json({ ok: false, error: "answers required", code: "answers_required" });
@@ -789,38 +800,9 @@ router.post("/me/discovery", requireStudent, async (req, res) => {
       });
     }
 
-    let normalizedSelected = null;
-    if (selectedRole && typeof selectedRole === "object") {
-      const selectedId = String(selectedRole.id || "").trim();
-      const match = roles.find((r) => r && String(r.id) === selectedId);
-      if (!selectedId || !match) {
-        return res.status(400).json({
-          ok: false,
-          error: "selectedRole must match one of the suggested roles",
-          code: "selected_role_invalid",
-        });
-      }
-      normalizedSelected = {
-        id: match.id,
-        name: match.name || selectedRole.name || "",
-        key: match.key || selectedRole.key || "",
-        score: Number(match.score) || Number(selectedRole.score) || 0,
-        animal: String(selectedRole.animal || "").trim(),
-      };
-    }
-
-    const payload = {
-      answers,
-      scores,
-      roles,
-      updatedAt: FieldValue.serverTimestamp(),
-    };
-    if (normalizedSelected) {
-      payload.selectedRole = normalizedSelected;
-    }
-
-    await userRef.set(payload, { merge: true });
-    res.json({ ok: true, selectedRole: normalizedSelected });
+    // The chosen role is saved by /me/role, which checks the student is free to change it.
+    await userRef.set({ answers, scores, roles, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    res.json({ ok: true });
   } catch (err) {
     console.error(err);
     res.status(500).json({ ok: false, error: "Failed to save discovery" });

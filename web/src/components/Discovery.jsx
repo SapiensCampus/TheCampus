@@ -1,57 +1,12 @@
 import { useEffect } from 'react'
 import { avatarForRole } from '../lib/roleAvatars'
+import { ROLES } from '../lib/roles'
 import { Footer, Header } from './Chrome'
 
 /** Self-discovery page: why it matters, the six roles and how it works. */
 
-// RIASEC order. The letters match the quiz's role mapping.
-const ROLES = [
-  {
-    id: 'builders',
-    name: 'Builders',
-    type: 'Realistic',
-    text: 'Make things that work: apps, products and devices.',
-    jobs: ['Software / full-stack developer', 'Embedded / firmware engineer', 'Product software engineer'],
-  },
-  {
-    id: 'hackers',
-    name: 'Hackers',
-    type: 'Investigative',
-    text: 'Investigate, test and break things to make them stronger.',
-    jobs: ['Cybersecurity / SOC analyst', 'QA / test engineer', 'Research analyst'],
-  },
-  {
-    id: 'creators',
-    name: 'Creators',
-    type: 'Artistic',
-    text: 'Turn ideas into designs, stories and content.',
-    jobs: ['UI/UX designer', 'Graphic designer', 'Content writer', 'Social media executive'],
-  },
-  {
-    id: 'connectors',
-    name: 'Connectors',
-    type: 'Social',
-    text: 'Bring people together and help them grow.',
-    jobs: ['Community manager', 'Developer relations', 'Customer success associate', 'PR / communications'],
-  },
-  {
-    id: 'leaders',
-    name: 'Leaders',
-    type: 'Enterprising',
-    text: 'Spot real problems and rally people to solve them.',
-    jobs: ['Business development associate', 'Associate product manager', 'Founder’s office / startup generalist'],
-  },
-  {
-    id: 'planners',
-    name: 'Planners',
-    type: 'Conventional',
-    text: 'Bring order and clarity so work gets done.',
-    jobs: ['Project coordinator', 'Business analyst', 'Operations analyst', 'Risk and compliance analyst'],
-  },
-]
-
 const STEPS = [
-  'Take the quiz',
+  'Pick a role, or take the quiz',
   'See your interest mix',
   'Meet your role mascot',
   'Join a 4-week mentorship',
@@ -167,7 +122,7 @@ export default function Discovery() {
             })}
           </ul>
           <p className="about-fine">
-            Entry-level examples from our research on Chennai fresher openings. Paths to explore, not job guarantees.
+            Paths to explore as of 2026, not job guarantees. Some, like forward deployed engineer or AI red teamer, usually need experience first.
           </p>
         </div>
       </section>

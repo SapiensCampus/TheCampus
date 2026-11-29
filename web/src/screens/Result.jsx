@@ -51,10 +51,7 @@ export default function Result() {
                       name="selected-campus-role"
                       value={role.id}
                       checked={checked}
-                      onChange={() => {
-                        s.setSelectedRoleId(role.id)
-                        s.setRoleConfirmed(false)
-                      }}
+                      onChange={() => s.setSelectedRoleId(role.id)}
                     />
                     {avatar ? (
                       <img src={avatar.src} alt={avatar.alt} width={160} height={160} />
@@ -85,11 +82,14 @@ export default function Result() {
           )}
         </div>
         <div className="lesson-foot">
-          {!selectedRoleId && <p className="muted" role="status">Pick one role to continue.</p>}
-          <button type="button" className="btn dark lg block" disabled={!selectedRoleId || confirmingRole} onClick={s.confirmSelectedRole}>
+          {!chosenRole && <p className="muted" role="status">Pick one role to continue.</p>}
+          <button type="button" className="btn dark lg block" disabled={!chosenRole || confirmingRole} onClick={s.confirmSelectedRole}>
             {confirmingRole ? 'Saving…' : 'Continue with this role'}
           </button>
-          <button type="button" className="linkish" onClick={s.retakeQuiz}>
+          <button type="button" className="linkish" onClick={() => s.go('/role')}>
+            See all six roles
+          </button>
+          <button type="button" className="linkish" onClick={() => s.go('/start/intro')}>
             Take the quiz again
           </button>
         </div>

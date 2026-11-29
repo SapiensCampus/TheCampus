@@ -8,7 +8,9 @@ import { Intro, Invite, ProfileSteps, SignIn } from './screens/Start'
 import Quiz from './screens/Quiz'
 import Result from './screens/Result'
 import Me from './screens/Me'
+import Main from './screens/Main'
 import Program from './screens/Program'
+import Role from './screens/Role'
 import Mentor from './screens/Mentor'
 import Verify from './screens/Verify'
 import './App.css'
@@ -24,12 +26,12 @@ function Boot() {
   )
 }
 
-/** Signed-in students who picked a role. Everyone else is sent to where they belong. */
-function RequireRole() {
+/** Signed-in students with a finished profile and, for `role`, a picked role. Others go where they belong. */
+function Require({ role = false }) {
   const { user, profile, homeFor } = useSession()
   if (!user) return <Navigate to="/" replace />
   if (!profile) return <Boot />
-  if (!profile.selectedRole?.id) return <Navigate to={homeFor(profile)} replace />
+  if (role ? !profile.selectedRole?.id : !profile.collegeId) return <Navigate to={homeFor(profile)} replace />
   return <Outlet />
 }
 
@@ -42,9 +44,7 @@ function Home() {
 export default function App() {
   return (
     <SessionProvider>
-      <ProgramProvider>
-        <Screens />
-      </ProgramProvider>
+      <Screens />
     </SessionProvider>
   )
 }
@@ -74,10 +74,14 @@ function Screens() {
         <Route path="/result" element={<Result />} />
         <Route path="/mentor" element={<Mentor />} />
         <Route path="/verify/:id" element={<Verify />} />
-        <Route element={<RequireRole />}>
+        <Route element={<Require />}>
+          <Route path="/role" element={<ProgramProvider key="role"><Role /></ProgramProvider>} />
+        </Route>
+        <Route element={<Require role />}>
           <Route element={<AppShell />}>
-            <Route path="/program" element={<Program />} />
-            <Route path="/me" element={<Me />} />
+            <Route path="/home" element={<ProgramProvider key="home"><Main /></ProgramProvider>} />
+            <Route path="/programs/:id" element={<Program />} />
+            <Route path="/me" element={<ProgramProvider key="me"><Me /></ProgramProvider>} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

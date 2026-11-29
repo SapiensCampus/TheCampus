@@ -296,7 +296,7 @@ export function Intro() {
     <Frame
       step={5}
       of={5}
-      onBack={() => s.go('/start/profile')}
+      onBack={() => s.go('/role')}
       cta={s.resumable ? 'Continue your quiz' : 'Start the quiz'}
       onCta={s.startQuiz}
     >

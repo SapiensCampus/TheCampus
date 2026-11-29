@@ -496,46 +496,101 @@ function createProgramRouter({
 
   // ——— Student ———
 
-  async function studentView(uid) {
+  /** Everything the student screens are built from. */
+  async function studentData(uid) {
     const [programSnap, tribeSnap, mineSnap, learner] = await Promise.all([
       programs.get(),
       tribes.get(),
       enrollments.where("uid", "==", uid).get(),
       getLearner(uid),
     ]);
-    const list = all(tribeSnap);
-    const day = today();
+    const list = all(programSnap);
+    const tribeList = all(tribeSnap);
     const mine = all(mineSnap);
-    const found = logic.studentState({
-      roleId: learner.roleId, programs: all(programSnap), tribes: list, enrollments: mine, today: day,
-    });
-    const { state, program, tribe, enrollment, next, elsewhere } = found;
-    const enrolled = state === "enrolled";
+    const day = today();
     // Certificates and campus admission stay with the student after they join another tribe.
     const certificates = mine.filter(logic.certificateValid).map((e) => ({
       id: e.certificate.id,
-      roleId: list.find((t) => t.id === e.tribeId)?.roleId || e.roleId || "",
+      roleId: tribeList.find((t) => t.id === e.tribeId)?.roleId || e.roleId || "",
     }));
     const admitted = mine.some((e) => e.status === "approved" && e.admittedAt);
     const link = admitted ? await getCampusLink() : "";
     return {
-      ok: true,
-      elsewhere,
-      certificates,
-      campus: admitted ? { link: /^https:\/\//.test(link) ? link : "" } : null,
-      today: day,
-      state,
-      // Before the student is in, only the program is shown; the tribe's content stays on the server.
-      intake: !enrolled && program ? logic.programSummary(program) : null,
-      tribe: enrolled ? logic.tribeSummary(tribe) : null,
-      next: next && logic.programSummary(next),
-      application: enrollment && { appliedOn: enrollment.appliedOn, pathTitle: enrollment.pathTitle },
-      program: enrolled ? logic.programView(tribe, enrollment, day) : null,
+      roleId: learner.roleId,
+      programs: list,
+      every: logic.memberships(mine, tribeList, list),
+      shared: {
+        ok: true,
+        today: day,
+        certificates,
+        campus: admitted ? { link: /^https:\/\//.test(link) ? link : "" } : null,
+      },
     };
   }
 
+  /** One program as this student may see it. */
+  async function studentView(uid, programId) {
+    const data = await studentData(uid);
+    const found = logic.studentState({ ...data, programId, today: data.shared.today });
+    const { state, program, tribe, enrollment, roleId, elsewhere } = found;
+    if (!program && !tribe) throw new ProgramError(404, "Program not found.");
+    const enrolled = state === "enrolled";
+    return {
+      ...data.shared,
+      state,
+      roleId,
+      elsewhere,
+      // Before the student is in, only the program is shown; the tribe's content stays on the server.
+      intake: !enrolled && program ? logic.programSummary(program) : null,
+      tribe: enrolled ? logic.tribeSummary(tribe) : null,
+      application: enrollment && { appliedOn: enrollment.appliedOn, pathTitle: enrollment.pathTitle },
+      program: enrolled ? logic.programView(tribe, enrollment, data.shared.today) : null,
+    };
+  }
+
+  /** The student's program list, and the program that holds them to a role right now. */
+  router.get("/me/programs", requireStudent, handle(async (req, res) => {
+    const data = await studentData(req.student.uid);
+    const day = data.shared.today;
+    res.json({
+      ...data.shared,
+      programs: logic.programList({ ...data, today: day }),
+      lock: logic.activeHold(data.every, day),
+    });
+  }));
+
   router.get("/me/program", requireStudent, handle(async (req, res) => {
-    res.json(await studentView(req.student.uid));
+    res.json(await studentView(req.student.uid, String(req.query.id || "")));
+  }));
+
+  /** Choose or change the starting role. Fixed while an application or place is active. */
+  router.post("/me/role", requireStudent, handle(async (req, res) => {
+    const { uid } = req.student;
+    const roleId = String(req.body?.roleId || "");
+    const index = logic.ROLE_IDS.indexOf(roleId);
+    if (index < 0) throw new ProgramError(400, "Choose a role.");
+    const userRef = db.collection("users").doc(uid);
+    const selectedRole = await db.runTransaction(async (tx) => {
+      const user = (await tx.get(userRef)).data();
+      if (!user?.collegeId) throw new ProgramError(400, "Complete your profile first.");
+      const mine = all(await tx.get(enrollments.where("uid", "==", uid)));
+      const every = logic.memberships(mine, all(await tx.get(tribes)), all(await tx.get(programs)));
+      const held = logic.activeHold(every, today());
+      if (held && held.roleId !== roleId) {
+        throw new ProgramError(409, "You can’t switch roles while you’re in a program.");
+      }
+      const next = {
+        id: roleId,
+        name: roleId.charAt(0).toUpperCase() + roleId.slice(1),
+        // The role ids are listed in RIASEC order.
+        key: "RIASEC"[index],
+        score: Number(user.roles?.find((r) => r.id === roleId)?.score) || 0,
+        animal: String(req.body?.animal || "").trim().slice(0, 40),
+      };
+      tx.update(userRef, touched({ selectedRole: next }));
+      return next;
+    });
+    res.json({ ok: true, selectedRole });
   }));
 
   router.post("/me/program/apply", requireStudent, handle(async (req, res) => {
@@ -580,7 +635,7 @@ function createProgramRouter({
         createdAt: FieldValue.serverTimestamp(),
       }));
     });
-    res.json(await studentView(uid));
+    res.json(await studentView(uid, programId));
   }));
 
   /** Reads the tribe and the student's own enrollment inside a transaction. */
@@ -591,28 +646,32 @@ function createProgramRouter({
     return { tribe: tribeSnap.data(), enrollment: snap.data() };
   }
 
+  /** Both return the id the student's program screen is opened with. */
   function saveGoal(uid, tribeId, week, proof) {
     return db.runTransaction(async (tx) => {
       const { tribe, enrollment } = await own(tx, tribeId, uid);
       const goal = logic.submission(tribe, enrollment, week, proof, today());
       tx.set(enrollmentRef(tribeId, uid), touched({ ...enrollment, goals: { ...enrollment.goals, [week]: goal } }));
+      return tribe.programId || tribeId;
     });
   }
 
   router.post("/me/program/:tribeId/certificate", requireStudent, handle(async (req, res) => {
     const { uid } = req.student;
     const tribeId = String(req.params.tribeId);
-    await db.runTransaction(async (tx) => {
-      const { enrollment } = await own(tx, tribeId, uid);
+    const programId = await db.runTransaction(async (tx) => {
+      const { tribe, enrollment } = await own(tx, tribeId, uid);
       const patch = logic.claim(enrollment, req.body, today(), newCertificateId);
       tx.set(enrollmentRef(tribeId, uid), touched({ ...enrollment, ...patch }));
+      return tribe.programId || tribeId;
     });
-    res.json(await studentView(uid));
+    res.json(await studentView(uid, programId));
   }));
 
   router.post("/me/program/:tribeId/goals/:week", requireStudent, handle(async (req, res) => {
-    await saveGoal(req.student.uid, String(req.params.tribeId), Number(req.params.week), { link: req.body?.link });
-    res.json(await studentView(req.student.uid));
+    const { tribeId, week } = req.params;
+    const programId = await saveGoal(req.student.uid, String(tribeId), Number(week), { link: req.body?.link });
+    res.json(await studentView(req.student.uid, programId));
   }));
 
   router.post(
@@ -640,8 +699,8 @@ function createProgramRouter({
         console.error("goal file upload failed", err?.message);
         throw new ProgramError(502, "The file didn’t upload. Try again, or send a link instead.");
       }
-      await saveGoal(uid, tribeId, week, { filePath, fileName });
-      res.json(await studentView(uid));
+      const programId = await saveGoal(uid, tribeId, week, { filePath, fileName });
+      res.json(await studentView(uid, programId));
     }),
     (err, _req, res, next) => {
       if (err?.type !== "entity.too.large") return next(err);

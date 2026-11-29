@@ -4,7 +4,7 @@ import { avatarForRole } from '../lib/roleAvatars'
 import { Earned } from '../components/Recognition'
 
 export default function Me() {
-  const { profile, user, onSignOut, selectedCollege, retakeQuiz, roleProfile, go } = useSession()
+  const { profile, user, onSignOut, selectedCollege, go } = useSession()
   const { data } = useProgram()
   const avatar = profile?.selectedRole ? avatarForRole(profile.selectedRole) : null
 
@@ -19,14 +19,7 @@ export default function Me() {
       </div>
       <Earned data={data} />
       <ul className="rows">
-        {roleProfile?.roles?.length > 1 && (
-          <li><button type="button" className="linkish" onClick={() => go('/result')}>Change role</button></li>
-        )}
-        <li>
-          <button type="button" className="linkish" onClick={retakeQuiz}>
-            Retake quiz
-          </button>
-        </li>
+        <li><button type="button" className="linkish" onClick={() => go('/role')}>Change role</button></li>
         <li><button type="button" className="linkish" onClick={onSignOut}>Sign out</button></li>
       </ul>
     </div>

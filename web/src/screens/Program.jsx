@@ -1,34 +1,33 @@
-import { Fragment, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Fragment, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { applyToProgram, sendGoalFile, sendGoalLink } from '../lib/api'
-import { useProgram } from '../lib/program'
-import { useSession } from '../lib/session'
+import { ProgramProvider, useProgram } from '../lib/program'
 import { day, roleName } from '../lib/format'
 import { Earned, Finished } from '../components/Recognition'
 import { avatarForRole } from '../lib/roleAvatars'
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024
 
-function Title({ roleId, kind = 'tribe', children }) {
+function Title({ roleId, heading, children }) {
   const avatar = avatarForRole(roleId)
   return (
     <div className="profile-head">
       {avatar && <img src={avatar.src} alt={avatar.alt} width="72" height="72" />}
       <div>
-        <h1>{roleName(roleId)} {kind}</h1>
+        <h1>{heading}</h1>
         {children}
       </div>
     </div>
   )
 }
 
-/** Shown instead of the form while the student holds a place under another role. */
-function Elsewhere({ role }) {
+/** Shown instead of the form while another program holds the student. */
+function Elsewhere({ held }) {
   return (
     <div className="notice">
       <p>
-        You already have an application or place as a {roleName(role)} learner, and you can join one tribe at a time. To see it, switch your role back to{' '}
-        {roleName(role)} on <Link to="/me">Profile</Link>.
+        You can join one program at a time, and you’re already in{' '}
+        <Link to={`/programs/${held.programId}`}>{held.title || 'another program'}</Link>.
       </p>
     </div>
   )
@@ -49,24 +48,20 @@ function Learning({ items }) {
   )
 }
 
-function ApplyForm({ programId, roleId }) {
+function ApplyForm({ programId }) {
   const { show } = useProgram()
-  const { pack } = useSession()
-  const [path, setPath] = useState('')
   const [why, setWhy] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  // The paths are the careers listed for this role in the quiz settings.
-  const careers = Object.values(pack?.roleMap || {}).find((r) => r.id === roleId)?.careers || []
 
-  const missing = careers.length && !path ? 'Choose your path.' : why.trim().length < 10 ? 'Write a sentence about why.' : ''
+  const missing = why.trim().length < 10 ? 'Write a sentence about why.' : ''
 
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
     setError('')
     try {
-      show(await applyToProgram({ programId, path, why }))
+      show(await applyToProgram({ programId, why }))
     } catch (err) {
       setError(err.message)
       setBusy(false)
@@ -76,19 +71,6 @@ function ApplyForm({ programId, roleId }) {
   return (
     <form className="apply" onSubmit={submit}>
       <h2>Apply</h2>
-      {careers.length > 0 && (
-        <fieldset>
-          <legend>Choose your path</legend>
-          {careers.map((c) => (
-            <label key={c.title} className={`check-card${path === c.title ? ' on' : ''}`}>
-              <input type="radio" name="path" value={c.title} checked={path === c.title} onChange={() => setPath(c.title)} />
-              <span>
-                <strong>{c.title}</strong>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
       <label className="field">
         <span className="field-label">Why this role?</span>
         <textarea rows={4} maxLength={600} value={why} onChange={(e) => setWhy(e.target.value)} />
@@ -117,7 +99,14 @@ function OpenProgram({ program, roleId, elsewhere }) {
           <strong>Pass your final goal with your mentor:</strong> certificate, goodies and an invite to the campus group.
         </p>
       </div>
-      {elsewhere ? <Elsewhere role={elsewhere} /> : <ApplyForm programId={program.id} roleId={roleId} />}
+      {elsewhere ? (
+        <Elsewhere held={elsewhere} />
+      ) : (
+        <>
+          <p>You’re applying as a <strong>{roleName(roleId)}</strong> learner. <Link to="/role">Change role</Link></p>
+          <ApplyForm programId={program.id} />
+        </>
+      )}
     </>
   )
 }
@@ -302,7 +291,7 @@ function Enrolled({ tribe, program, application, today, earned }) {
 
   return (
     <>
-      <Title roleId={tribe.roleId}>
+      <Title roleId={tribe.roleId} heading={`${roleName(tribe.roleId)} tribe`}>
         {tribe.title && <p>{tribe.title}</p>}
         <p>
           {program.phase === 'upcoming' ? `You’re in. Starts ${day(tribe.startDate)}.` : application?.pathTitle}
@@ -327,31 +316,13 @@ function Enrolled({ tribe, program, application, today, earned }) {
   )
 }
 
-function NoProgram({ roleId, elsewhere }) {
-  return (
-    <>
-      <Title roleId={roleId} kind="mentorship">
-        <p>No programs available.</p>
-      </Title>
-      <p>Stay tuned for our upcoming mentorship program.</p>
-      {elsewhere && <Elsewhere role={elsewhere} />}
-    </>
-  )
-}
-
-export default function Program() {
+function ProgramView() {
   const { data, error, reload } = useProgram()
-  const { profile } = useSession()
-  const roleId = profile?.selectedRole?.id || ''
-
-  // Approvals and reviews happen elsewhere, so look again each time the student opens this screen.
-  useEffect(() => {
-    reload()
-  }, [reload])
 
   if (!data) {
     return (
       <div className="pad">
+        <Link to="/home">← My programs</Link>
         {error ? (
           <>
             <p className="form-error" role="alert">{error}</p>
@@ -364,19 +335,18 @@ export default function Program() {
     )
   }
 
-  const { state, intake, tribe, next, program, application, today, elsewhere } = data
+  const { state, roleId, intake, tribe, program, application, today, elsewhere } = data
   const earned = <Earned data={data} />
   const finishedHere = state === 'enrolled' && program.completion
   const heading = (line) => (
-    <Title roleId={roleId} kind="mentorship">
-      <p>{intake.title}</p>
+    <Title roleId={roleId} heading={intake.title}>
       <p>{line}</p>
     </Title>
   )
   return (
     <div className="pad program">
+      <Link to="/home">← My programs</Link>
       {error && <p className="form-error" role="alert">Couldn’t refresh. {error}</p>}
-      {state === 'none' && <NoProgram roleId={roleId} elsewhere={elsewhere} />}
       {state === 'open' && (
         <>
           {heading('Applications are open.')}
@@ -408,17 +378,25 @@ export default function Program() {
           <p>Stay tuned for our upcoming mentorship program.</p>
         </>
       )}
+      {state === 'closed' && (
+        <>
+          {heading('Applications are closed.')}
+          <p>Stay tuned for our upcoming mentorship program.</p>
+        </>
+      )}
       {state === 'enrolled' && (
         <Enrolled key={tribe.id} tribe={tribe} program={program} application={application} today={today} earned={earned} />
       )}
       {!finishedHere && earned}
-      {next && (
-        <section className="week">
-          <h2>The next program is open</h2>
-          <p>{next.title}</p>
-          <OpenProgram program={next} roleId={roleId} elsewhere={elsewhere} />
-        </section>
-      )}
     </div>
+  )
+}
+
+export default function Program() {
+  const { id } = useParams()
+  return (
+    <ProgramProvider key={id} id={id}>
+      <ProgramView />
+    </ProgramProvider>
   )
 }

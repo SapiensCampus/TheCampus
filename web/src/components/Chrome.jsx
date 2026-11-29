@@ -60,7 +60,7 @@ const svg = (children) => (
   </svg>
 )
 const TABS = [
-  { to: '/program', label: 'My Program', icon: svg(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" fill="currentColor" /></>) },
+  { to: '/home', label: 'Home', icon: svg(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" fill="currentColor" /></>) },
   { to: '/me', label: 'Profile', icon: svg(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1-5 15-5 16 0" /></>) },
 ]
 
@@ -69,7 +69,7 @@ export function AppShell() {
   return (
     <div className="shell">
       <nav className="tabbar two" aria-label="Main">
-        <a className="rail-brand" href="#/program">
+        <a className="rail-brand" href="#/home">
           <img src="/lufy-icon.webp" alt="" />
           <span>SapiensCampus</span>
         </a>

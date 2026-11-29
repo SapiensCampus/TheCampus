@@ -102,21 +102,23 @@ test("apply, approve up to the seat limit, then send a goal", async (t) => {
     return { status: res.status, ...(await res.json().catch(() => ({}))) };
   };
 
-  const home = (uid) => call("/me/program", { uid });
-  assert.strictEqual((await home("ana")).state, "none");
+  let programId = "";
+  const home = (uid) => call(`/me/program?id=${programId}`, { uid });
+  assert.deepStrictEqual((await call("/me/programs", { uid: "ana" })).programs, []);
   // A program is enough to apply: no tribe needed.
   const { program } = await call("/admin/programs", { admin: true, json: { title: "Spring", startDate: "2027-01-04" } });
+  programId = program.id;
+  assert.deepStrictEqual((await call("/me/programs", { uid: "ana" })).programs.map((p) => [p.title, p.state]), [["Spring", "open"]]);
   const open = await home("ana");
   assert.deepStrictEqual([open.state, open.intake.title, open.tribe], ["open", "Spring", null]);
   assert.strictEqual((await home("carl")).state, "open");
 
   const apply = (uid, extra) => call("/me/program/apply", { uid, json: { programId: program.id, path: "developer", why: "I want to build useful things.", ...extra } });
   assert.match((await apply("ana", { why: "hi" })).error, /why/);
-  assert.match((await apply("ana", { path: "pilot" })).error, /path/);
   assert.match((await apply("ana", { programId: "nope" })).error, /closed/);
   assert.strictEqual((await apply("ana", { status: "approved" })).state, "applied");
   assert.match((await apply("ana")).error, /already applied/);
-  assert.strictEqual((await apply("ben")).state, "applied");
+  assert.strictEqual((await apply("ben", { path: undefined })).state, "applied"); // no path needed
 
   // Approved before the tribe exists: the student waits.
   const waitingId = `${program.id}_builders`;
@@ -148,7 +150,7 @@ test("apply, approve up to the seat limit, then send a goal", async (t) => {
   assert.strictEqual((await decide("ana", "approved")).approvedCount, 1);
   assert.match((await decide("ben", "approved")).error, /seats are filled/);
   assert.strictEqual((await decide("ben", "declined")).approvedCount, 1);
-  assert.strictEqual((await call("/me/program", { uid: "ben" })).state, "declined");
+  assert.strictEqual((await home("ben")).state, "declined");
 
   // Saving the tribe again keeps the approval count.
   const saved = await call(`/admin/tribes/${made.id}`, { admin: true, method: "PUT", json: body({ approvedCount: 0 }) });
@@ -279,8 +281,8 @@ test("review goals, download a file, confirm the shortlist and add a late studen
     { ana: "mentored", ben: "selfpaced", cara: "selfpaced", dev: "declined" }
   );
   assert.deepStrictEqual([done.tribe.signupOpen, done.tribe.shortlistedAt], [false, "2027-01-16"]);
-  assert.strictEqual((await call("/me/program", { uid: "ana" })).program.phase, "mentor");
-  assert.strictEqual((await call("/me/program", { uid: "ben" })).program.phase, "selfpaced");
+  assert.strictEqual((await call(`/me/program?id=${made.programId}`, { uid: "ana" })).program.phase, "mentor");
+  assert.strictEqual((await call(`/me/program?id=${made.programId}`, { uid: "ben" })).program.phase, "selfpaced");
   assert.match((await call(`${base}/shortlist`, { method: "POST" })).error, /already confirmed/);
   assert.match((await call(`${base}/applications/dev`, { json: { decision: "approved" } })).error, /no new students/);
   assert.match((await call(base, { method: "PUT", json: setup })).error, /stays closed/);
@@ -383,7 +385,7 @@ test("mentors see and review only their own students", async (t) => {
   assert.deepStrictEqual([ana.mobile, ana.why, ana.goals[1].filePath], [undefined, undefined, undefined]);
   assert.strictEqual((await call("/me/mentor", { uid: "asha", unverified: true })).status, 403);
   assert.deepStrictEqual((await call("/me/mentor", { uid: "ana" })).tribes, []);
-  assert.deepStrictEqual((await call("/me/program", { uid: "ana" })).program.mentor, { name: "Asha", meet: "Saturdays 6 pm" });
+  assert.deepStrictEqual((await call(`/me/program?id=${made.programId}`, { uid: "ana" })).program.mentor, { name: "Asha", meet: "Saturdays 6 pm" });
 
   day = "2027-01-19";
   await send("ana", 3);
@@ -481,7 +483,7 @@ test("certificate, public verify, goodies and a gated campus link", async (t) =>
   assert.match((await claim("ana")).error, /final goal/);
   await finish(3);
   await finish(4);
-  const completion = (await call("/me/program", { uid: "ana" })).program.completion;
+  const completion = (await call(`/me/program?id=${made.programId}`, { uid: "ana" })).program.completion;
   assert.deepStrictEqual([completion.certificate, completion.admitted], [null, false]);
   assert.match((await claim("ben")).error, /final goal/);
 
@@ -505,42 +507,83 @@ test("certificate, public verify, goodies and a gated campus link", async (t) =>
   const roster = await set("ana", { admitted: true, goodiesSent: true });
   const ana = roster.applications.find((a) => a.uid === "ana");
   assert.deepStrictEqual([ana.completed, ana.mobile, ana.goodiesSentAt, ana.admittedAt], [true, "9000000000", "2027-01-26", "2027-01-26"]);
-  const admitted = await call("/me/program", { uid: "ana" });
+  const admitted = await call(`/me/program?id=${made.programId}`, { uid: "ana" });
   assert.deepStrictEqual(admitted.campus, { link: "https://chat.whatsapp.com/private" });
-  assert.strictEqual((await call("/me/program", { uid: "ben" })).campus, null);
+  assert.strictEqual((await call(`/me/program?id=${made.programId}`, { uid: "ben" })).campus, null);
 
   await set("ana", { certificate: "revoke" });
   assert.deepStrictEqual((await call(`/certificates/${certId}`, { anon: true })).certificate, { id: certId, valid: false });
-  assert.deepStrictEqual((await call("/me/program", { uid: "ana" })).certificates, []);
+  assert.deepStrictEqual((await call(`/me/program?id=${made.programId}`, { uid: "ana" })).certificates, []);
   await set("ana", { certificate: "restore" });
   await call(`${base}/applications/ana`, { json: { decision: "declined" } });
   assert.strictEqual((await call(`/certificates/${certId}`, { anon: true })).certificate.valid, false);
-  assert.strictEqual((await call("/me/program", { uid: "ana" })).campus, null);
+  assert.strictEqual((await call(`/me/program?id=${made.programId}`, { uid: "ana" })).campus, null);
 });
 
-test("the home screen follows the chosen role", () => {
+test("each program shows where the student stands, and who is blocking it", () => {
   const programs = [
     { id: "later", startDate: "2027-03-01", endDate: "2027-03-28" },
-    { id: "soon", startDate: "2027-01-04", endDate: "2027-01-31" },
+    { id: "soon", title: "Soon", startDate: "2027-01-04", endDate: "2027-01-31" },
     { id: "past", startDate: "2026-09-07", endDate: "2026-10-04" },
   ];
-  const see = (roleId, enrollments = [], today = "2026-12-20", tribes = []) =>
-    logic.studentState({ roleId, programs, tribes, enrollments, today });
-  assert.strictEqual(see("builders").program.id, "soon");
-  assert.strictEqual(see("builders", [], "2027-01-04").program.id, "soon");
-  assert.strictEqual(see("builders", [], "2027-01-05").program.id, "later");
-  assert.strictEqual(see("builders", [], "2027-03-02").state, "none");
-  assert.strictEqual(see("").state, "none");
-  // An application in one role is not shown under another, and says why applying is blocked there.
+  const mine = (enrollments, tribes = []) => logic.memberships(enrollments, tribes, programs);
+  const see = (programId, roleId, enrollments = [], today = "2026-12-20", tribes = []) =>
+    logic.studentState({ programId, roleId, programs, every: mine(enrollments, tribes), today });
+  const list = (enrollments = [], today = "2026-12-20", tribes = []) =>
+    logic.programList({ roleId: "builders", programs, every: mine(enrollments, tribes), today }).map((p) => [p.id, p.state]);
+  assert.deepStrictEqual(list(), [["later", "open"], ["soon", "open"]]);
+  assert.deepStrictEqual(list([], "2027-01-05"), [["later", "open"], ["soon", "closed"]]);
+  // An application shows whatever the role is now, and blocks the other programs.
   const applied = [{ tribeId: "soon_builders", programId: "soon", roleId: "builders", status: "applied" }];
-  assert.deepStrictEqual([see("builders", applied).state, see("builders", applied).elsewhere], ["applied", null]);
-  const other = see("hackers", applied);
-  assert.deepStrictEqual([other.state, other.program.id, other.elsewhere], ["open", "soon", "builders"]);
-  // A tribe made before programs still shows to its students.
+  assert.deepStrictEqual([see("soon", "hackers", applied).state, see("soon", "hackers", applied).roleId], ["applied", "builders"]);
+  assert.deepStrictEqual(see("later", "builders", applied).elsewhere, { roleId: "builders", programId: "soon", title: "Soon" });
+  // A tribe made before programs is still listed for its students.
   const old = [{ id: "t1", ...logic.normalizeTribe(body()) }];
-  assert.strictEqual(see("builders", [{ tribeId: "t1", status: "approved" }], "2027-01-10", old).state, "enrolled");
-  // Approved, but the tribe never opened: nothing lingers after the program ends.
+  const joined = [{ tribeId: "t1", roleId: "builders", status: "approved" }];
+  assert.strictEqual(see("t1", "builders", joined, "2027-01-10", old).state, "enrolled");
+  assert.ok(list(joined, "2027-01-10", old).some(([id, state]) => id === "t1" && state === "enrolled"));
+  // Approved, but the tribe never opened: it waits, then closes when the program ends.
   const stuck = [{ ...applied[0], status: "approved" }];
-  assert.strictEqual(see("builders", stuck, "2027-01-10").state, "waiting");
-  assert.strictEqual(see("builders", stuck, "2027-02-01").state, "open");
+  assert.strictEqual(see("soon", "builders", stuck, "2027-01-10").state, "waiting");
+  assert.strictEqual(see("soon", "builders", stuck, "2027-02-01").state, "closed");
+});
+
+test("a student can change role only while no program holds them", async (t) => {
+  const db = fakeDb();
+  db.collection("users").doc("ana").write({ collegeId: "c" });
+  db.collection("users").doc("new").write({});
+  const app = express();
+  app.use(express.json());
+  app.use(createProgramRouter({
+    db,
+    requireAdmin: (_req, _res, next) => next(),
+    requireStudent: (req, _res, next) => {
+      req.student = { uid: req.headers["x-uid"] };
+      next();
+    },
+    getLearner: async (uid) => ({ roleId: (await db.collection("users").doc(uid).get()).data().selectedRole?.id || "" }),
+    getCareers: async () => [],
+    getBucket: () => null,
+    today: () => "2026-12-20",
+  }));
+  const server = app.listen(0);
+  t.after(() => server.close());
+  const call = async (path, json, uid = "ana") => {
+    const res = await fetch(`http://localhost:${server.address().port}${path}`, {
+      method: json ? "POST" : "GET",
+      headers: { "x-uid": uid, "content-type": "application/json" },
+      body: json && JSON.stringify(json),
+    });
+    return { status: res.status, ...(await res.json()) };
+  };
+  const pick = (roleId, uid) => call("/me/role", { roleId }, uid);
+  assert.strictEqual((await pick("pilots")).status, 400);
+  assert.match((await pick("builders", "new")).error, /profile/);
+  assert.strictEqual((await pick("hackers")).selectedRole.key, "I");
+  assert.strictEqual((await pick("builders")).selectedRole.name, "Builders");
+  const { program } = await call("/admin/programs", { title: "Spring", startDate: "2027-01-04" });
+  await call("/me/program/apply", { programId: program.id, why: "I want to build useful things." });
+  assert.strictEqual((await pick("hackers")).status, 409);
+  assert.strictEqual((await pick("builders")).status, 200);
+  assert.strictEqual((await call("/me/programs")).lock.title, "Spring");
 });

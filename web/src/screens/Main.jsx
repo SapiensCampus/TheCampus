@@ -1,0 +1,61 @@
+import { Link } from 'react-router-dom'
+import { useProgram } from '../lib/program'
+import { useSession } from '../lib/session'
+import { avatarForRole } from '../lib/roleAvatars'
+import { day, roleName } from '../lib/format'
+import { Earned } from '../components/Recognition'
+
+const STATUS = {
+  open: 'Apply now',
+  applied: 'Application sent',
+  waiting: 'Approved',
+  enrolled: 'You’re in',
+  declined: 'Not selected',
+  closed: 'Applications closed',
+}
+
+/** The signed-in main page: the student's role and every program. */
+export default function Main() {
+  const { profile, user } = useSession()
+  const { data, error, reload } = useProgram()
+  const role = profile.selectedRole
+  const avatar = avatarForRole(role)
+
+  return (
+    <div className="pad program">
+      <div className="profile-head">
+        {avatar && <img src={avatar.src} alt={avatar.alt} width="72" height="72" />}
+        <div>
+          <h1 className="wrap-name">Hi {profile.displayName || user?.displayName || 'there'}</h1>
+          <p>Your role: <strong>{roleName(role.id)}</strong></p>
+          <Link to="/role">Change role</Link>
+        </div>
+      </div>
+
+      <h2>My programs</h2>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {!data ? (
+        error ? (
+          <button type="button" className="btn dark" onClick={reload}>Try again</button>
+        ) : (
+          <p className="muted" aria-busy="true">Loading your programs…</p>
+        )
+      ) : data.programs.length ? (
+        <ul className="learn">
+          {data.programs.map((p) => (
+            <li key={p.id}>
+              <Link to={`/programs/${p.id}`}>
+                <strong>{p.title || `${roleName(p.roleId)} tribe`}</strong>
+                <small>{day(p.startDate)} to {day(p.endDate)}</small>
+                <span className="tag">{p.state === 'enrolled' && data.today > p.endDate ? 'Ended' : STATUS[p.state]}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>No programs yet. Stay tuned for our upcoming mentorship program.</p>
+      )}
+      <Earned data={data} />
+    </div>
+  )
+}

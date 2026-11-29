@@ -210,42 +210,62 @@ function memberships(enrollments, tribes, programs) {
     .filter((m) => m.period);
 }
 
-/**
- * What the student's home screen is about. Only the chosen role is shown; `elsewhere` names another
- * role where the student is still active, which blocks applying. `tribes` and `programs` carry ids.
- */
-function studentState({ roleId, programs, tribes, enrollments, today }) {
-  const every = memberships(enrollments, tribes, programs);
-  const busy = every.find((m) => m.roleId !== roleId && isActive(m.enrollment, m.period, today));
-  const mine = every
-    .filter((m) => m.roleId === roleId)
-    .sort((a, b) => b.period.startDate.localeCompare(a.period.startDate));
-  // The soonest program still taking applications.
-  const open =
-    (ROLE_IDS.includes(roleId) &&
-      programs
-        .filter((p) => takesApplications(p, today) && !mine.some((m) => m.program?.id === p.id))
-        .sort((a, b) => a.startDate.localeCompare(b.startDate))[0]) ||
-    null;
-  const result = (state, m, next = null) => ({
-    state,
-    program: m?.program || null,
-    tribe: m?.tribe || null,
-    enrollment: m?.enrollment || null,
-    next,
-    elsewhere: busy?.roleId || null,
-  });
+/** A program, or a tribe made before programs existed, as the student's list knows it. */
+const keyOf = (m) => m.program?.id || m.tribe?.id;
+const titleOf = (m) => m.program?.title || m.tribe?.programTitle || "";
 
-  const active = mine.find((m) => isActive(m.enrollment, m.period, today));
-  if (active) {
-    if (active.enrollment.status === "applied") return result("applied", active);
-    return result(isAvailable(active.tribe) ? "enrolled" : "waiting", active);
-  }
-  const past = mine.find((m) => m.enrollment.status === "approved" && isAvailable(m.tribe));
-  if (past) return result("enrolled", past, open);
-  if (open) return result("open", { program: open });
-  const declined = mine.find((m) => m.enrollment.status === "declined" && !isOver(m.period, today));
-  return declined ? result("declined", declined) : result("none");
+/** The application or place that currently ties the student to one role and program, if any. */
+function activeHold(every, today) {
+  const m = every.find((x) => isActive(x.enrollment, x.period, today));
+  return m ? { roleId: m.roleId, programId: keyOf(m), title: titleOf(m) } : null;
+}
+
+/**
+ * Where the student stands in one program. `every` is all their memberships. An existing place shows
+ * whatever their role is now; `elsewhere` is another program that blocks applying to this one.
+ */
+function studentState({ programId, roleId, programs, every, today }) {
+  const here = every.filter((m) => keyOf(m) === programId);
+  const found =
+    here.find((m) => isActive(m.enrollment, m.period, today)) ||
+    here.find((m) => m.enrollment.status === "approved" && isAvailable(m.tribe)) ||
+    here.find((m) => m.roleId === roleId);
+  const program = found?.program || programs.find((p) => p.id === programId) || null;
+  const status = found?.enrollment.status;
+  const active = found && isActive(found.enrollment, found.period, today);
+  let state;
+  if (!found) state = program && takesApplications(program, today) ? "open" : "closed";
+  else if (status === "applied") state = active ? "applied" : "closed";
+  else if (status === "declined") state = "declined";
+  else if (isAvailable(found.tribe)) state = "enrolled";
+  else state = active ? "waiting" : "closed";
+  return {
+    state,
+    program,
+    tribe: found?.tribe || null,
+    enrollment: found?.enrollment || null,
+    roleId: found?.roleId || roleId,
+    elsewhere: state === "open" ? activeHold(every, today) : null,
+  };
+}
+
+/** Every program that has not ended, plus any the student has a history in. Newest first. */
+function programList({ roleId, programs, every, today }) {
+  const ids = new Set([...programs.filter((p) => !isOver(p, today)).map((p) => p.id), ...every.map(keyOf)]);
+  return [...ids]
+    .map((id) => {
+      const found = studentState({ programId: id, roleId, programs, every, today });
+      const period = found.program || found.tribe;
+      return {
+        id,
+        title: found.program?.title || found.tribe?.programTitle || "",
+        startDate: period.startDate,
+        endDate: endOf(period),
+        state: found.state,
+        roleId: found.roleId,
+      };
+    })
+    .sort((a, b) => b.startDate.localeCompare(a.startDate));
 }
 
 /** Weeks 1 and 2 close at the week 2 deadline. Weeks 3 and 4 are for mentored students. */
@@ -327,7 +347,7 @@ function normalizeApplication(input = {}, careers = []) {
   const why = text(input.why, 600);
   if (why.length < 10) fail("Say why you want this role, in a sentence or two.");
   const career = careers.find((c) => c.id === input.path);
-  if (careers.length && !career) fail("Choose your path.");
+  // The path is optional while the form does not ask for it.
   return { why, path: career?.id || "", pathTitle: career?.title || "" };
 }
 
@@ -482,6 +502,8 @@ module.exports = {
   currentWeek,
   isActive,
   studentState,
+  programList,
+  activeHold,
   programView,
   tribeSummary,
   programSummary,

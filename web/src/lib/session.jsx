@@ -10,6 +10,7 @@ import {
   peekQuestions,
   saveDiscovery,
   saveProfile,
+  saveRole,
 } from './api'
 import {
   QUIZ_LENGTH,
@@ -100,10 +101,11 @@ export const PATHS = {
   invite: '/start/invite',
   signin: '/start/signin',
   profile: '/start/profile',
+  role: '/role',
   intro: '/start/intro',
   quiz: '/quiz',
   result: '/result',
-  program: '/program',
+  home: '/home',
 }
 const ENTRY_PATHS = new Set(['/', PATHS.invite, PATHS.signin])
 
@@ -138,7 +140,6 @@ export function SessionProvider({ children }) {
   const [submitting, setSubmitting] = useState(false)
   const [busyAuth, setBusyAuth] = useState(false)
   const [selectedRoleId, setSelectedRoleId] = useState('')
-  const [roleConfirmed, setRoleConfirmed] = useState(false)
   const [confirmingRole, setConfirmingRole] = useState(false)
   const [authChecked, setAuthChecked] = useState(false)
   const pendingAuthEvent = useRef(null)
@@ -161,17 +162,13 @@ export function SessionProvider({ children }) {
       setPassoutYear(me.passoutYear ? String(me.passoutYear) : '')
       if (me.mobile) setMobile(me.mobile)
     }
-    if (me?.selectedRole?.id) {
-      setSelectedRoleId(me.selectedRole.id)
-      setRoleConfirmed(true)
-    }
   }
 
   /** Where a signed-in student belongs. */
   function homeFor(me) {
-    if (me?.selectedRole?.id) return PATHS.program
+    if (me?.selectedRole?.id) return PATHS.home
     if (me?.hasAnswers && me?.roles?.length) return PATHS.result
-    if (me?.collegeId && me?.mobile) return PATHS.intro
+    if (me?.collegeId && me?.mobile) return PATHS.role
     return PATHS.profile
   }
 
@@ -222,7 +219,6 @@ export function SessionProvider({ children }) {
       if (saved?.passoutYear) setPassoutYear(String(saved.passoutYear))
       if (saved?.mobile) setMobile(saved.mobile)
       if (saved?.selectedRoleId) setSelectedRoleId(saved.selectedRoleId)
-      if (saved?.roleConfirmed) setRoleConfirmed(Boolean(saved.roleConfirmed))
     }
 
     function applyCatalog(qData, cData) {
@@ -295,9 +291,9 @@ export function SessionProvider({ children }) {
   useEffect(() => {
     saveState({
       quiz, index, answers, boostIndex, inviteCode, inviteLabel,
-      collegeId, departmentId, passoutYear, mobile, selectedRoleId, roleConfirmed,
+      collegeId, departmentId, passoutYear, mobile, selectedRoleId,
     })
-  }, [quiz, index, answers, boostIndex, inviteCode, inviteLabel, collegeId, departmentId, passoutYear, mobile, selectedRoleId, roleConfirmed])
+  }, [quiz, index, answers, boostIndex, inviteCode, inviteLabel, collegeId, departmentId, passoutYear, mobile, selectedRoleId])
 
   useEffect(() => {
     if (!collegeId) {
@@ -362,14 +358,8 @@ export function SessionProvider({ children }) {
 
   // Single suggested role pre-fills (still needs Continue). A fresh blend is never preselected.
   useEffect(() => {
-    if (!roleProfile) return
-    if (profile?.selectedRole?.id) {
-      setSelectedRoleId(profile.selectedRole.id)
-      setRoleConfirmed(true)
-    } else if (roleProfile.roles.length === 1) {
-      setSelectedRoleId((prev) => prev || roleProfile.roles[0].id)
-    }
-  }, [roleProfile, profile?.selectedRole?.id])
+    if (roleProfile?.roles.length === 1) setSelectedRoleId((prev) => prev || roleProfile.roles[0].id)
+  }, [roleProfile])
 
   async function onCheckInvite(code) {
     setSubmitting(true)
@@ -471,7 +461,7 @@ export function SessionProvider({ children }) {
       setProfile(data.user)
       if (data.user?.inviteCode) setInviteCode(data.user.inviteCode)
       track('profile_completed', { college_id: collegeId, department_id: departmentId, passout_year: Number(passoutYear) })
-      go(PATHS.intro)
+      go(homeFor(data.user))
     } catch (err) {
       showProfileError(err.message || 'Couldn’t save your profile. Please try again.', err.code || 'profile_save_failed')
     } finally {
@@ -494,6 +484,7 @@ export function SessionProvider({ children }) {
       setAnswers({})
       setIndex(0)
       setBoostIndex(0)
+      setSelectedRoleId('')
       startQuizTrace()
       track('quiz_started', { question_count: next.length })
       setError('')
@@ -534,29 +525,28 @@ export function SessionProvider({ children }) {
       ? midBoosts[Math.min(boostIndex, Math.max(0, midBoosts.length - 1))] || null
       : null
 
+  /** Saves the role and opens the main page. Throws when the server refuses. */
+  async function chooseRole(roleId) {
+    const { selectedRole } = await saveRole({ roleId, animal: avatarForRole(roleId)?.animal || '' })
+    setProfile((p) => (p ? { ...p, selectedRole } : p))
+    track('role_selected', { selected_role: roleId, animal: selectedRole.animal })
+    go(PATHS.home)
+  }
+
+  /** From the quiz result: keep the discovery, then take the picked role. */
   async function confirmSelectedRole() {
     if (!chosenRole) return setError('Pick one starting role to continue.')
     if (!user) return setError('Please sign in again to save your discovery.')
-    const scoresForSave = scores || profile?.scores
-    if (!scoresForSave && !profile?.hasAnswers) return setError('Finish the quiz before choosing a role.')
     setConfirmingRole(true)
     setError('')
-    const avatar = avatarForRole(chosenRole)
-    const selectedRole = {
-      id: chosenRole.id, name: chosenRole.name, key: chosenRole.key, score: chosenRole.score, animal: avatar?.animal || '',
-    }
-    const rolesForSave = roleProfile.roles.map((r) => ({ id: r.id, name: r.name, key: r.key, score: r.score }))
     try {
-      const payload = { roles: rolesForSave, selectedRole }
-      if (Object.keys(answers).length) payload.answers = answers
-      if (scoresForSave) payload.scores = scoresForSave
-      await saveDiscovery(payload)
-      setRoleConfirmed(true)
-      setProfile((p) =>
-        p ? { ...p, hasAnswers: true, roles: rolesForSave, selectedRole, scores: scoresForSave || p.scores || null } : p
-      )
-      track('role_selected', { selected_role: selectedRole.id, suggested_count: rolesForSave.length, animal: selectedRole.animal })
-      go(PATHS.program)
+      // Without fresh scores this is a result already saved earlier.
+      if (scores) {
+        const roles = roleProfile.roles.map((r) => ({ id: r.id, name: r.name, key: r.key, score: r.score }))
+        await saveDiscovery({ roles, answers, scores })
+        setProfile((p) => (p ? { ...p, hasAnswers: true, roles, scores } : p))
+      }
+      await chooseRole(chosenRole.id)
     } catch (err) {
       track('role_select_failed', { error: String(err.message || '').slice(0, 80), code: String(err.code || '').slice(0, 40) })
       setError(err.message || 'Couldn’t save your role choice.')
@@ -572,25 +562,11 @@ export function SessionProvider({ children }) {
     pendingAuthEvent.current = null
     setProfile(null)
     setSelectedRoleId('')
-    setRoleConfirmed(false)
     setAnswers({})
     setQuiz([])
     setIndex(0)
     clearState()
     go(PATHS.landing)
-  }
-
-  function retakeQuiz() {
-    track('retake_quiz_click')
-    setAnswers({})
-    setQuiz([])
-    setIndex(0)
-    setBoostIndex(0)
-    setSelectedRoleId('')
-    setRoleConfirmed(false)
-    if (profile?.collegeId && profile?.mobile) go(PATHS.intro)
-    else if (user) go(PATHS.profile)
-    else go(inviteCode ? PATHS.signin : PATHS.landing)
   }
 
   const value = {
@@ -600,12 +576,12 @@ export function SessionProvider({ children }) {
     quiz, index, answers, current, answeredCount, boostIndex, liveTrivia, introBoost, resumable,
     roleProfile, chosenRole, selectedRoleId,
     // flags
-    submitting, busyAuth, confirmingRole, roleConfirmed,
+    submitting, busyAuth, confirmingRole,
     // setters for form fields
-    setError, setCollegeId, setDepartmentId, setPassoutYear, setMobile, setNickname, setSelectedRoleId, setRoleConfirmed,
+    setError, setCollegeId, setDepartmentId, setPassoutYear, setMobile, setNickname, setSelectedRoleId,
     // actions
     go, goLogin, homeFor, onCheckInvite, onGoogleAuth, onEmailAuth, onSaveProfile, startQuiz, answer, quizBack,
-    confirmSelectedRole, onSignOut, retakeQuiz,
+    chooseRole, confirmSelectedRole, onSignOut,
   }
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

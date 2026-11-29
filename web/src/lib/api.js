@@ -153,6 +153,14 @@ export function saveDiscovery(payload) {
   })
 }
 
+export function saveRole(payload) {
+  invalidateMeCache()
+  return authRequest('/api/me/role', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function joinWaitlist(payload) {
   return request('/api/waitlist', {
     method: 'POST',
@@ -163,7 +171,8 @@ export function joinWaitlist(payload) {
 const post = (path, body = {}) => authRequest(path, { method: 'POST', body: JSON.stringify(body) })
 
 // Mentorship program. Always fresh, never cached.
-export const fetchProgram = () => authRequest('/api/me/program')
+export const fetchPrograms = () => authRequest('/api/me/programs')
+export const fetchProgram = (id) => authRequest(`/api/me/program?id=${encodeURIComponent(id)}`)
 export const claimCertificate = (tribeId, body) =>
   post(`/api/me/program/${encodeURIComponent(tribeId)}/certificate`, body)
 export const verifyCertificate = (id) => request(`/api/certificates/${encodeURIComponent(id)}`)
