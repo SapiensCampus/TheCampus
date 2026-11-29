@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { PASSOUT_YEARS, useSession } from '../lib/session'
 import { LufySays } from '../components/Chrome'
+import { Combobox } from '../components/Combobox'
 
 /** Duolingo-style onboarding frame: back + progress on top, one thing in the middle, CTA at the bottom. */
 function Frame({ step, of, onBack, children, cta, ctaDisabled, onCta, ctaBusy, secondary, reason }) {
@@ -173,7 +174,7 @@ export function ProfileSteps() {
     name: s.nickname.trim().length > 0,
     college: Boolean(s.collegeId),
     department: Boolean(s.departmentId),
-    year: Boolean(s.passoutYear),
+    year: PASSOUT_YEARS.includes(Number(s.passoutYear)),
     mobile: s.mobile.replace(/\D/g, '').length >= 10 && (!needsInvite || inviteInput.trim()),
   }[key]
 
@@ -212,34 +213,14 @@ export function ProfileSteps() {
         )}
         {key === 'college' && (
           <>
-            <label className="field">
-              <span className="field-label">College</span>
-              <select required value={s.collegeId} onChange={(e) => s.setCollegeId(e.target.value)}>
-                <option value="">Select college</option>
-                {s.colleges.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Combobox label="College" placeholder="Type your college name" options={s.colleges} value={s.collegeId} onChange={s.setCollegeId} />
             {s.collegeId && s.collegeCount !== null && (
               <p className="college-count">{collegeCountCopy(s.collegeCount, s.selectedCollege?.name)}</p>
             )}
           </>
         )}
         {key === 'department' && (
-          <label className="field">
-            <span className="field-label">Department</span>
-            <select required value={s.departmentId} onChange={(e) => s.setDepartmentId(e.target.value)}>
-              <option value="">Select department</option>
-              {s.departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Combobox label="Department" placeholder="Type your department, e.g. CSE" options={s.departments} value={s.departmentId} onChange={s.setDepartmentId} />
         )}
         {key === 'year' && (
           <label className="field">

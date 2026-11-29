@@ -21,10 +21,12 @@ const SECRET = "https://chat.whatsapp.com/private";
 const doc = { get: async () => ({ exists: false, data: () => undefined }), set: async () => {} };
 const meta = { get: async () => ({ exists: true, data: () => ({ whatsappUrl: SECRET }) }), set: async () => {} };
 const question = { id: "q1", data: () => ({ area: "R", title: "t", active: true }) };
+const college = { id: "rmk", data: () => ({ name: "R.M.K. Engineering College", active: true }) };
+const DOCS = { questions: [question], colleges: [college] };
 function collection(name) {
   const self = {
     doc: () => (name === "quizMeta" ? meta : doc),
-    get: async () => ({ docs: name === "questions" ? [question] : [], empty: name !== "questions" }),
+    get: async () => ({ docs: DOCS[name] || [], empty: !DOCS[name] }),
     where: () => self,
     limit: () => self,
   };
@@ -58,6 +60,23 @@ test("admin routes need a verified, allowlisted email", async (t) => {
     headers: { authorization: "Bearer unverified" },
   });
   assert.strictEqual(mentor.status, 403);
+});
+
+test("admin cannot add the same college twice", async (t) => {
+  const server = http.createServer(api).listen(0);
+  t.after(() => server.close());
+  const add = async (name) => {
+    const res = await fetch(`http://localhost:${server.address().port}/api/admin/colleges`, {
+      method: "POST",
+      headers: { authorization: "Bearer verified", "content-type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    return res.status;
+  };
+
+  assert.strictEqual(await add("rmk engineering college"), 409);
+  assert.strictEqual(await add("  RMK Engineering College "), 409);
+  assert.strictEqual(await add("RMD Engineering College"), 201);
 });
 
 test("public endpoints never send the campus group link", async (t) => {

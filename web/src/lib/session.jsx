@@ -73,7 +73,7 @@ export const FALLBACK_BOOSTS = [
   { id: 'mid-5', title: 'Last stretch', body: 'One more round. Then your path, careers and peers.' },
 ]
 
-export const PASSOUT_YEARS = Array.from({ length: 12 }, (_, i) => 2028 + i)
+export const PASSOUT_YEARS = Array.from({ length: 6 }, (_, i) => 2027 + i)
 
 export function isValidMobile(value) {
   let mobile = String(value || '').replace(/\D/g, '')

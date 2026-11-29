@@ -239,6 +239,24 @@ function normalizeInviteCode(input = {}, existingCode) {
   };
 }
 
+/** "R.M.K. Engineering College" and "rmk engineering college" are the same entry. */
+function nameKey(name) {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+/** The 409 message when the id or the name is already taken, otherwise "". */
+async function duplicateError(collection, label, item) {
+  const { docs } = await collection.get();
+  const key = nameKey(item.name);
+  const same = docs.find((d) => d.id === item.id || nameKey(d.data().name) === key);
+  if (!same) return "";
+  const { name, active } = same.data();
+  return `${label} already exists: ${name}${active === false ? " (inactive, reactivate it instead)" : ""}`;
+}
+
 function normalizeCollege(input = {}, existingId) {
   const name = String(input.name || "").trim();
   if (!name) throw Object.assign(new Error("College name is required"), { status: 400 });
@@ -633,10 +651,10 @@ router.post("/me/profile", requireStudent, async (req, res) => {
         .status(400)
         .json({ ok: false, error: "Department required", code: "department_required" });
     }
-    if (!Number.isFinite(passoutYear) || passoutYear < 2028 || passoutYear > 2040) {
+    if (!Number.isFinite(passoutYear) || passoutYear < 2027 || passoutYear > 2032) {
       return res.status(400).json({
         ok: false,
-        error: "Valid passout year required (2028+)",
+        error: "Valid passout year required (2027 to 2032)",
         code: "passout_invalid",
       });
     }
@@ -1209,11 +1227,11 @@ router.get("/admin/colleges", requireAdmin, async (_req, res) => {
 router.post("/admin/colleges", requireAdmin, async (req, res) => {
   try {
     const college = normalizeCollege(req.body);
-    const ref = COLLEGES.doc(college.id);
-    const existing = await ref.get();
-    if (existing.exists) {
-      return res.status(409).json({ ok: false, error: "College id already exists" });
+    const duplicate = await duplicateError(COLLEGES, "College", college);
+    if (duplicate) {
+      return res.status(409).json({ ok: false, error: duplicate });
     }
+    const ref = COLLEGES.doc(college.id);
     await ref.set({ ...college, createdAt: FieldValue.serverTimestamp() });
     bustPublicCache("colleges");
     res.status(201).json({ ok: true, college });
@@ -1241,11 +1259,11 @@ router.put("/admin/colleges/:id", requireAdmin, async (req, res) => {
 router.post("/admin/departments", requireAdmin, async (req, res) => {
   try {
     const department = normalizeDepartment(req.body);
-    const ref = DEPARTMENTS.doc(department.id);
-    const existing = await ref.get();
-    if (existing.exists) {
-      return res.status(409).json({ ok: false, error: "Department id already exists" });
+    const duplicate = await duplicateError(DEPARTMENTS, "Department", department);
+    if (duplicate) {
+      return res.status(409).json({ ok: false, error: duplicate });
     }
+    const ref = DEPARTMENTS.doc(department.id);
     await ref.set({ ...department, createdAt: FieldValue.serverTimestamp() });
     bustPublicCache("colleges");
     res.status(201).json({ ok: true, department });
