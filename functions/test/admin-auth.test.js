@@ -21,7 +21,9 @@ const TOKENS = {
 const STORED = {
   "admins/helper@example.com": { role: "admin" },
   "inviteCodes/CAMPUS": { label: "Batch", maxLimit: 5, consumption: 2, active: false },
-  "inviteCodes/FRIEND": { label: "Invited by Ana", maxLimit: 5, consumption: 1, active: true, ownerUid: "s1" },
+  "inviteCodes/FRIEND": { label: "Invited by Ana", maxLimit: 5, consumption: 1, active: true, ownerUid: "s1", ownerName: "Ana" },
+  "users/s2": { email: "friend@example.com", inviteCode: "friend" },
+  "users/s3": { email: "batch@example.com", inviteCode: "CAMPUS" },
   "users/s1": { email: "Student@Example.com" },
   "users/boss": { email: "sapienscampus@gmail.com" },
 };
@@ -200,4 +202,19 @@ test("a plain admin may switch a student's own invite code off, but not a campus
   assert.deepStrictEqual([writes[0].active, writes[0].maxLimit, writes[0].label], [false, 7, "Invited by Ana"]);
   assert.strictEqual((await put("CAMPUS", { active: true, maxLimit: 5 })).status, 200);
   assert.strictEqual(writes[1].active, false);
+});
+
+test("admins see who invited each user: the student who owns the code, else the campus code", async (t) => {
+  const server = http.createServer(api).listen(0);
+  t.after(() => server.close());
+  const invitedBy = async (uid) =>
+    (
+      await (
+        await fetch(`http://localhost:${server.address().port}/api/admin/users/${uid}`, { headers: { authorization: "Bearer helper" } })
+      ).json()
+    ).user.invitedBy;
+
+  assert.strictEqual(await invitedBy("s2"), "Ana");
+  assert.strictEqual(await invitedBy("s3"), "Code CAMPUS (Batch)");
+  assert.strictEqual(await invitedBy("s1"), "");
 });

@@ -95,6 +95,10 @@ export function UserDetail({ uid, onClose }) {
                     <strong className="mono">{user.inviteCode || '—'}</strong>
                   </div>
                   <div className="user-detail-card">
+                    <span className="label">Invited by</span>
+                    <strong>{user.invitedBy || '—'}</strong>
+                  </div>
+                  <div className="user-detail-card">
                     <span className="label">Joined</span>
                     <strong>{formatWhen(user.createdAt)}</strong>
                   </div>
@@ -221,6 +225,7 @@ export default function UsersAdmin({ canManage }) {
                       <th>College</th>
                       <th>Role</th>
                       <th>Scores</th>
+                      <th>Invited by</th>
                       <th>Joined</th>
                       {canManage && <th>Access</th>}
                       <th />
@@ -260,6 +265,7 @@ export default function UsersAdmin({ canManage }) {
                         <td>
                           <ScoreChips scores={row.scores} />
                         </td>
+                        <td>{row.invitedBy || '—'}</td>
                         <td>{formatWhen(row.createdAt)}</td>
                         {canManage && (
                           // Keep clicks and keys here from opening the student.

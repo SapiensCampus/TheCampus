@@ -674,19 +674,38 @@ router.put("/admin/campus", requireAdmin, async (req, res) => {
 
 // ——— Admin: users ———
 
-/** Users with their college and department names filled in. */
+/** Who let each user in, by uid: the student who owns their invite code, or the campus code and its label. */
+async function invitersOf(snaps) {
+  const codes = new Map(snaps.map((snap) => [snap.id, String(snap.data()?.inviteCode || "").toUpperCase()]));
+  const invites = new Map(
+    await Promise.all(
+      [...new Set(codes.values())].filter(Boolean).map(async (code) => [code, (await INVITE_CODES.doc(code).get()).data()])
+    )
+  );
+  const inviter = (code) => {
+    const invite = invites.get(code);
+    if (!code) return "";
+    if (invite?.ownerUid) return invite.ownerName || invite.ownerEmail || "A student";
+    return `Code ${code}${invite?.label ? ` (${invite.label})` : ""}`;
+  };
+  return new Map([...codes].map(([uid, code]) => [uid, inviter(code)]));
+}
+
+/** Users with their college, department and inviter filled in. */
 async function adminUsers(snaps) {
   const rows = snaps.map((snap) => ({ id: snap.id, ...serializeUser(snap.data()) }));
   const names = async (collection, key) => {
     const ids = [...new Set(rows.map((row) => row[key]).filter(Boolean))];
     return new Map(await Promise.all(ids.map(async (id) => [id, (await collection.doc(id).get()).data()?.name || ""])));
   };
-  const [colleges, departments] = await Promise.all([
+  const [colleges, departments, inviters] = await Promise.all([
     names(COLLEGES, "collegeId"),
     names(DEPARTMENTS, "departmentId"),
+    invitersOf(snaps),
   ]);
   return rows.map((row) => ({
     ...row,
+    invitedBy: inviters.get(row.id) || "",
     collegeName: colleges.get(row.collegeId) || "",
     departmentName: departments.get(row.departmentId) || "",
   }));
@@ -752,6 +771,7 @@ router.use(
       };
     },
     getCampusLink: async () => (await quizSettings()).whatsappUrl,
+    getInviters: async (uids) => invitersOf(await Promise.all([...new Set(uids)].map((uid) => USERS.doc(uid).get()))),
     // A student's "path" is one of the careers listed for their role in the quiz settings.
     async getCareers(roleId) {
       const roles = Object.values((await quizSettings()).roleMap);

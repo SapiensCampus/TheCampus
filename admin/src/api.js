@@ -49,8 +49,6 @@ export const updateInvite = (code, body) =>
     method: 'PUT',
     body: JSON.stringify(body),
   })
-export const deactivateInvite = (code) =>
-  request(`/api/admin/invites/${encodeURIComponent(code)}`, { method: 'DELETE' })
 
 export const listColleges = () => request('/api/admin/colleges')
 export const createCollege = (body) =>

@@ -27,6 +27,7 @@ export function toCsv(rows) {
     Email: (r) => r.email,
     Mobile: (r) => r.mobile,
     College: (r) => r.collegeId,
+    'Invited by': (r) => r.invitedBy,
     Path: (r) => r.pathTitle,
     Status: (r) => r.status,
     Track: (r) => r.track,

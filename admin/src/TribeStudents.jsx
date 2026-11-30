@@ -92,6 +92,7 @@ export function ApplicationRow({ row: r, role, college, closed, busy, onDecide, 
         <p className="why">{r.why}</p>
         <p className="muted">
           {r.email}, applied {showDate(r.appliedOn)}
+          {r.invitedBy && `, invited by ${r.invitedBy}`}
         </p>
       </div>
       <div className="row">

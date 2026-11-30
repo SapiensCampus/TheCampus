@@ -16,6 +16,7 @@ const all = (snap) => snap.docs.map((d) => view(d.id, d.data()));
 /**
  * @param getLearner  uid -> { roleId, displayName, collegeId, mobile }
  * @param getCampusLink  () -> the campus WhatsApp invite, sent only to admitted students
+ * @param getInviters  uids -> Map of uid to who invited them, for admins
  * @param getCareers  roleId -> [{ id, title }]
  * @param getBucket   () -> Cloud Storage bucket for goal files
  */
@@ -27,6 +28,7 @@ function createProgramRouter({
   getCareers,
   getBucket,
   getCampusLink,
+  getInviters = async () => new Map(),
   today = logic.todayIST,
 }) {
   const router = express.Router();
@@ -191,7 +193,8 @@ function createProgramRouter({
       .map(({ uid, tribeId, roleId, name, email, collegeId, pathTitle, why, status, appliedOn }) => ({
         uid, tribeId, roleId: inside.get(tribeId)?.roleId || roleId, name, email, collegeId, pathTitle, why, status, appliedOn,
       }));
-    res.json({ ok: true, applications });
+    const inviters = await getInviters(applications.map((a) => a.uid));
+    res.json({ ok: true, applications: applications.map((a) => ({ ...a, invitedBy: inviters.get(a.uid) || "" })) });
   }));
 
   /** Whether the student holds an active application or place outside this tribe. */
@@ -218,11 +221,12 @@ function createProgramRouter({
     const rows = all(mine).sort((a, b) => String(a.appliedOn).localeCompare(String(b.appliedOn)));
     const day = today();
     // Admins message approved students, so only they need a phone number.
-    const mobiles = new Map(
-      await Promise.all(
+    const [mobiles, inviters] = await Promise.all([
+      Promise.all(
         rows.filter((r) => r.status === "approved").map(async (r) => [r.uid, (await getLearner(r.uid)).mobile || ""])
-      )
-    );
+      ).then((pairs) => new Map(pairs)),
+      getInviters(rows.map((r) => r.uid)),
+    ]);
     return {
       ok: true,
       today: day,
@@ -232,6 +236,7 @@ function createProgramRouter({
         ...row,
         mentorEmail: logic.mentorOf(tribe, row),
         mobile: mobiles.get(row.uid) || "",
+        invitedBy: inviters.get(row.uid) || "",
         qualifies: logic.qualifies(row),
         completed: logic.isComplete(row),
         goals: publicGoals(row.goals),

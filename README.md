@@ -86,10 +86,9 @@ Anyone can check a certificate at `/#/verify/:id`; that page is also the printab
 
 | Tab | What it does |
 |---|---|
-| Users | Signed-up students, scores and profiles. A superadmin switches Admin and Member access here |
+| Users | Signed-up students, scores, profiles and **Invited by** (the student whose code they used, or the campus code). Program applications and the CSV export show it too. A superadmin switches Admin and Member access here |
 | Questions | Create, edit, delete, import and export the question pack |
-| Invites | Campus invite codes, limits and usage |
-| User invites | Each student's own code for friends: owner, friends joined, limit. Any admin can change the limit or switch a code off |
+| Invites | Two views. **Campus codes**: limits and usage. **Student codes**: each student's own code for friends, with owner, friends joined and limit; any admin can change the limit or switch it off |
 | Programs | Programs, applications, tribes, reviews, shortlist and finish |
 | Colleges | College and department lists used at sign-up. Duplicate names are refused. A college a student typed ("Not listed") is saved hidden and marked for review; **Add to list** makes it public |
 | Settings | The campus WhatsApp group link |
