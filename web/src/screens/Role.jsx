@@ -45,7 +45,7 @@ export default function Role() {
       <div className="onboard-body">
         <LufySays>
           {current ? 'Switch your role here.' : 'Pick a role to start.'}
-          {!lock && <strong> Don’t worry, you can change your role anytime.</strong>}
+          {!lock && <strong> You can switch roles until you join a program. Once you’re in one, your role stays fixed until it ends.</strong>}
         </LufySays>
         {lock && (
           <div className="notice" role="status">

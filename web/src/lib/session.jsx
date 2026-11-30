@@ -53,8 +53,14 @@ function saveState(payload) {
   }
 }
 
+// Set by Discover's "take the quiz" button so sign-up ends at the quiz, not the role picker.
+const NEXT_KEY = 'sapiens-campus-next'
+const wantsQuiz = () => sessionStorage.getItem(NEXT_KEY) === 'quiz'
+const clearNext = () => sessionStorage.removeItem(NEXT_KEY)
+
 function clearState() {
   try {
+    clearNext()
     localStorage.removeItem(STORAGE_KEY)
     sessionStorage.removeItem(STORAGE_KEY)
   } catch {
@@ -158,8 +164,17 @@ export function SessionProvider({ children }) {
   function homeFor(me) {
     if (me?.selectedRole?.id) return PATHS.home
     if (me?.hasAnswers && me?.roles?.length) return PATHS.result
-    if (me?.collegeId && me?.mobile) return PATHS.role
+    if (me?.collegeId && me?.mobile) return wantsQuiz() ? PATHS.intro : PATHS.role
     return PATHS.profile
+  }
+
+  /** Discover's buttons: the quiz or the role picker, through sign-in and the profile first when needed. */
+  function goDiscover(quiz) {
+    if (quiz) sessionStorage.setItem(NEXT_KEY, 'quiz')
+    else clearNext()
+    if (!user) return goLogin()
+    if (!profile?.collegeId) return go(homeFor(profile))
+    go(quiz ? PATHS.intro : PATHS.role)
   }
 
   function goLogin() {
@@ -450,6 +465,7 @@ export function SessionProvider({ children }) {
   const resumable = quiz.length === QUIZ_LENGTH && answeredCount > 0 && answeredCount < quiz.length
 
   function startQuiz() {
+    clearNext()
     try {
       if (resumable) {
         setError('')
@@ -558,7 +574,7 @@ export function SessionProvider({ children }) {
     // setters for form fields
     setError, setCollegeId, setDepartmentId, setPassoutYear, setMobile, setNickname, setSelectedRoleId,
     // actions
-    go, goLogin, homeFor, onCheckInvite, onGoogleAuth, onEmailAuth, onSaveProfile, startQuiz, answer, quizBack,
+    go, goLogin, goDiscover, homeFor, onCheckInvite, onGoogleAuth, onEmailAuth, onSaveProfile, startQuiz, answer, quizBack,
     chooseRole, confirmSelectedRole, updateProfile, onSignOut,
   }
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

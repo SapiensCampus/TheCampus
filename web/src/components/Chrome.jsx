@@ -2,7 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useSession } from '../lib/session'
 
 export function Header({ login = true }) {
-  const { user, onSignOut, go, goLogin } = useSession()
+  const { user, profile, onSignOut, go, goLogin, homeFor } = useSession()
   return (
     <header className="site-header">
       <div className="nav-wrap">
@@ -20,9 +20,16 @@ export function Header({ login = true }) {
           </span>
         </a>
         {user ? (
-          <button type="button" className="linkish" onClick={onSignOut}>
-            Sign out
-          </button>
+          <div className="nav-actions">
+            <button type="button" className="linkish" onClick={onSignOut}>
+              Sign out
+            </button>
+            {profile && (
+              <button type="button" className="btn dark sm" onClick={() => go(homeFor(profile))}>
+                My campus →
+              </button>
+            )}
+          </div>
         ) : login ? (
           <button type="button" className="btn dark sm" onClick={goLogin}>
             Login
@@ -62,13 +69,14 @@ const svg = (children) => (
 const TABS = [
   { to: '/home', label: 'Home', icon: svg(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" fill="currentColor" /></>) },
   { to: '/me', label: 'Profile', icon: svg(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1-5 15-5 16 0" /></>) },
+  { to: '/about', label: 'About', icon: svg(<><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /></>) },
 ]
 
 /** Signed-in shell: bottom tabs on phones, left rail on wide screens. */
 export function AppShell() {
   return (
     <div className="shell">
-      <nav className="tabbar two" aria-label="Main">
+      <nav className="tabbar three" aria-label="Main">
         <a className="rail-brand" href="#/home">
           <img src="/lufy-icon.webp" alt="" />
           <span>SapiensCampus</span>

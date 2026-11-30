@@ -65,6 +65,7 @@ function Screens() {
     <div className="app">
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/about" element={<Landing />} />
         <Route path="/discover" element={<Discovery />} />
         <Route path="/start/invite" element={<Invite />} />
         <Route path="/start/signin" element={<SignIn />} />

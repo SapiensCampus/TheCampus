@@ -169,7 +169,7 @@
 }
 .learn small { color: var(--muted); }
 
-.tabbar.two { grid-template-columns: repeat(2, 1fr); }
+.tabbar.three { grid-template-columns: repeat(3, 1fr); }
 .mentor-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .mentor-list p { margin: 0; }
 .mentor-list summary { min-height: 44px; display: flex; align-items: center; gap: 6px; font-weight: 700; cursor: pointer; }

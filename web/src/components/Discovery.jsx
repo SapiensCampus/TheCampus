@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { avatarForRole } from '../lib/roleAvatars'
 import { ROLES } from '../lib/roles'
+import { useSession } from '../lib/session'
 import { Footer, Header } from './Chrome'
 
 /** Self-discovery page: why it matters, the six roles and how it works. */
@@ -19,6 +20,21 @@ const CIRCLES = [
   { fill: 'var(--mint)', cx: 400, cy: 272, x: 482, y: 244, lines: ['What the', 'world', 'needs'] },
   { fill: 'var(--lilac)', cx: 280, cy: 389, x: 280, y: 450, lines: ['What you can', 'be paid for'] },
 ]
+
+/** The next step after reading: the quiz, or straight to picking a role. */
+function Next() {
+  const { goDiscover } = useSession()
+  return (
+    <div className="hero-actions about-next">
+      <button type="button" className="btn dark lg" onClick={() => goDiscover(true)}>
+        Find your role: take the quiz →
+      </button>
+      <button type="button" className="btn lg" onClick={() => goDiscover(false)}>
+        I already know my role
+      </button>
+    </div>
+  )
+}
 
 function Ikigai() {
   return (
@@ -124,6 +140,7 @@ export default function Discovery() {
           <p className="about-fine">
             Paths to explore as of 2026, not job guarantees. Some, like forward deployed engineer or AI red teamer, usually need experience first.
           </p>
+          <Next />
         </div>
       </section>
 
@@ -135,6 +152,7 @@ export default function Discovery() {
               <li key={step}>{step}</li>
             ))}
           </ol>
+          <Next />
         </div>
       </section>
       <Footer />

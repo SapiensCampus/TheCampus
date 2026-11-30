@@ -534,6 +534,16 @@ h3 {
   border-top: var(--b);
 }
 
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.about-next {
+  margin-top: 28px;
+}
+
 .about-head {
   display: grid;
   gap: 24px;

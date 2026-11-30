@@ -33,7 +33,7 @@ export default function Result() {
     <div className="onboard reveal">
       <div className="onboard-body">
         <LufySays>
-          {two ? 'You’re a blend! Pick the one you want to try first. You can change it later.' : 'Here’s where your curiosity points.'}
+          {two ? 'You’re a blend! Pick the one you want to try first. You can switch until you join a program.' : 'Here’s where your curiosity points.'}
         </LufySays>
         <p className="eyebrow">Your discovery</p>
         <h1>{roleProfile.title}</h1>
