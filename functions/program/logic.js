@@ -259,12 +259,14 @@ function studentState({ programId, roleId, programs, every, today }) {
 }
 
 /** Every program that has not ended, plus any the student has a history in. Newest first. */
-function programList({ roleId, programs, every, today }) {
+function programList({ roleId, programs, tribes = [], every, today }) {
   const ids = new Set([...programs.filter((p) => !isOver(p, today)).map((p) => p.id), ...every.map(keyOf)]);
   return [...ids]
     .map((id) => {
       const found = studentState({ programId: id, roleId, programs, every, today });
       const period = found.program || found.tribe;
+      // Goal titles of the student's role tribe, only once the admin has opened it.
+      const tribe = found.tribe || tribes.find((t) => (t.programId || t.id) === id && t.roleId === found.roleId);
       return {
         id,
         title: found.program?.title || found.tribe?.programTitle || "",
@@ -272,6 +274,7 @@ function programList({ roleId, programs, every, today }) {
         endDate: endOf(period),
         state: found.state,
         roleId: found.roleId,
+        goals: isAvailable(tribe) ? tribe.weeks.map((w) => w.goal) : [],
       };
     })
     .sort((a, b) => b.startDate.localeCompare(a.startDate));

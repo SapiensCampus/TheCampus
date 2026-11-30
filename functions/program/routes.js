@@ -530,6 +530,7 @@ function createProgramRouter({
     return {
       roleId: learner.roleId,
       programs: list,
+      tribes: tribeList,
       every: logic.memberships(mine, tribeList, list),
       shared: {
         ok: true,

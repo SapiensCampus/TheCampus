@@ -135,8 +135,13 @@ test("apply, approve up to the seat limit, then send a goal", async (t) => {
   const draft = await add({ signupOpen: false });
   assert.deepStrictEqual([draft.tribe.id, draft.tribe.approvedCount], [waitingId, 1]);
   assert.strictEqual((await home("ana")).state, "waiting");
+  // Week goals show only once the role's tribe is open, and only their titles.
+  const goals = async (uid) => (await call("/me/programs", { uid })).programs[0].goals;
+  assert.deepStrictEqual(await goals("dee"), []);
   const made = draft.tribe;
   await call(`/admin/tribes/${made.id}`, { admin: true, method: "PUT", json: body() });
+  assert.deepStrictEqual(await goals("dee"), Array(4).fill("Ship a page"));
+  assert.deepStrictEqual(await goals("carl"), []); // no hackers tribe
   const inside = await home("ana");
   assert.deepStrictEqual([inside.state, inside.tribe.id, inside.program.phase], ["enrolled", made.id, "upcoming"]);
   assert.strictEqual(inside.tribe.mentors, undefined);

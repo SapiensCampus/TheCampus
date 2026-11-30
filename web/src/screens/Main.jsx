@@ -6,6 +6,7 @@ import { day, roleName } from '../lib/format'
 import { Earned } from '../components/Recognition'
 import { MentorshipFaq, useMentorship } from '../components/Mentorship'
 import InviteFriends from '../components/InviteFriends'
+import RoleBrief from '../components/RoleBrief'
 
 const STATUS = {
   open: 'Apply now',
@@ -18,7 +19,7 @@ const STATUS = {
 
 /** The signed-in main page: the student's role and every program. */
 export default function Main() {
-  const { profile, user } = useSession()
+  const { profile, user, pack } = useSession()
   const { data, error, reload } = useProgram()
   const mentorship = useMentorship()
   const role = profile.selectedRole
@@ -34,6 +35,12 @@ export default function Main() {
           <Link to="/role">Change role</Link>
         </div>
       </div>
+
+      <RoleBrief
+        roleId={role.id}
+        skills={Object.values(pack?.roleMap || {}).find((r) => r.id === role.id)?.skills}
+        data={data}
+      />
 
       <h2>My programs</h2>
       {error && <p className="form-error" role="alert">{error}</p>}

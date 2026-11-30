@@ -6,6 +6,9 @@ export const ROLES = [
     type: 'Realistic',
     text: 'Make things that work: apps, products and devices.',
     jobs: ['AI engineer', 'Forward deployed engineer (FDE)', 'Full-stack developer', 'Embedded / robotics engineer'],
+    likes: 'you like hands-on work',
+    train: 'You learn by making. Pick a small problem, build a version that works, then improve it from review.',
+    careers: 'Start as an intern or junior engineer on a product team, grow into owning whole features and systems.',
   },
   {
     id: 'hackers',
@@ -13,6 +16,9 @@ export const ROLES = [
     type: 'Investigative',
     text: 'Investigate, test and break things to make them stronger.',
     jobs: ['Security / SOC analyst', 'AI red teamer', 'Data scientist', 'AI evaluation engineer'],
+    likes: 'you like figuring out how things work',
+    train: 'You learn by investigating. Take a system or dataset, probe it, and report what you found with proof.',
+    careers: 'Start as a junior analyst in security or data, grow into a specialist teams trust with their hardest questions.',
   },
   {
     id: 'creators',
@@ -20,6 +26,9 @@ export const ROLES = [
     type: 'Artistic',
     text: 'Turn ideas into designs, stories and content.',
     jobs: ['Product (UI/UX) designer', 'Design engineer', 'Content creator', 'Motion / video designer'],
+    likes: 'you like making original work',
+    train: 'You learn by shipping drafts. Design or write something real, get critique, and rework it.',
+    careers: 'Start with a portfolio, internships or freelance work, grow into leading the design or content of a product.',
   },
   {
     id: 'connectors',
@@ -27,6 +36,9 @@ export const ROLES = [
     type: 'Social',
     text: 'Bring people together and help them grow.',
     jobs: ['Developer advocate (DevRel)', 'Community manager', 'Customer success manager', 'Public Speaker'],
+    likes: 'you like helping people',
+    train: 'You learn with real people. Talk, host, write for a community, and reflect on what helped them.',
+    careers: 'Start in community or customer roles, grow into leading how a company supports and reaches its users.',
   },
   {
     id: 'leaders',
@@ -34,6 +46,9 @@ export const ROLES = [
     type: 'Enterprising',
     text: 'Spot real problems and rally people to solve them.',
     jobs: ['Startup founder', 'Founder’s office', 'AI product manager', 'GTM (go-to-market) engineer'],
+    likes: 'you like taking initiative',
+    train: 'You learn by testing ideas. Find a real problem, talk to the people who have it, and pitch a solution.',
+    careers: 'Start in a founder’s office or product internship, grow into running a product, a team or your own startup.',
   },
   {
     id: 'planners',
@@ -41,5 +56,8 @@ export const ROLES = [
     type: 'Conventional',
     text: 'Bring order and clarity so work gets done.',
     jobs: ['DevOps / platform engineer', 'AI automation specialist', 'Business analyst', 'AI governance analyst'],
+    likes: 'you like order and clear systems',
+    train: 'You learn by organising real work. Map a process, fix or automate it, and document it so others can follow.',
+    careers: 'Start as a junior analyst or operations engineer, grow into designing how whole teams work.',
   },
 ]
