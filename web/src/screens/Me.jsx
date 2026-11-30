@@ -118,7 +118,7 @@ function EditDetails({ onSaved, onCancel }) {
         <input type="tel" required inputMode="tel" autoComplete="tel" value={form.mobile} onChange={(e) => set('mobile')(e.target.value)} />
         <span className="field-hint">The number you use on campus WhatsApp.</span>
       </label>
-      <Combobox label="College" placeholder="Type your college name" options={colleges} value={form.collegeId} onChange={set('collegeId')} />
+      <Combobox label="College" placeholder="Type your college name" options={colleges} value={form.collegeId} onChange={set('collegeId')} allowNew />
       <Combobox label="Department" placeholder="Type your department, e.g. CSE" options={departments} value={form.departmentId} onChange={set('departmentId')} />
       <label className="field">
         <span className="field-label">Passout year</span>

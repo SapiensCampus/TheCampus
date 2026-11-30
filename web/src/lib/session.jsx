@@ -116,7 +116,7 @@ export function SessionProvider({ children }) {
   pathRef.current = location.pathname
 
   const [pack, setPack] = useState(null)
-  const [colleges, setColleges] = useState([])
+  const [listedColleges, setColleges] = useState([])
   const [departments, setDepartments] = useState([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -301,7 +301,7 @@ export function SessionProvider({ children }) {
   }, [quiz, index, answers, boostIndex, inviteCode, inviteLabel, collegeId, departmentId, passoutYear, mobile, selectedRoleId])
 
   useEffect(() => {
-    if (!collegeId) {
+    if (!collegeId || collegeId.startsWith('new:')) {
       setCollegeCount(null)
       return undefined
     }
@@ -336,6 +336,11 @@ export function SessionProvider({ children }) {
     return roles.length ? profileOf(roles) : null
   }, [scores, pack, savedRoles])
 
+  // A college the student typed stays hidden from the public list until an admin adds it; keep it pickable for them.
+  const colleges = useMemo(() => {
+    const own = profile?.collegeId && profile.collegeName && { id: profile.collegeId, name: profile.collegeName }
+    return own && !listedColleges.some((c) => c.id === own.id) ? [...listedColleges, own] : listedColleges
+  }, [listedColleges, profile])
   const selectedCollege = useMemo(() => colleges.find((c) => c.id === collegeId) || null, [colleges, collegeId])
   const chosenRole = useMemo(
     () => (selectedRoleId && roleProfile?.roles?.find((r) => r.id === selectedRoleId)) || null,

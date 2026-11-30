@@ -213,7 +213,8 @@ export function ProfileSteps() {
         )}
         {key === 'college' && (
           <>
-            <Combobox label="College" placeholder="Type your college name" options={s.colleges} value={s.collegeId} onChange={s.setCollegeId} />
+            <Combobox label="College" placeholder="Type your college name" options={s.colleges} value={s.collegeId} onChange={s.setCollegeId} allowNew />
+            <p className="field-hint">Not in the list? Type its full name and pick “Not listed”.</p>
             {s.collegeId && s.collegeCount !== null && (
               <p className="college-count">{collegeCountCopy(s.collegeCount, s.selectedCollege?.name)}</p>
             )}

@@ -140,8 +140,8 @@ async function listDirectory(collection) {
   const { docs } = await collection.get();
   return docs
     .map((doc) => {
-      const { name, sortOrder, active, createdAt } = doc.data();
-      return { id: doc.id, name, sortOrder: sortOrder ?? 0, active: active !== false, createdAt: iso(createdAt) };
+      const { name, sortOrder, active, pending, createdAt } = doc.data();
+      return { id: doc.id, name, sortOrder: sortOrder ?? 0, active: active !== false, pending: Boolean(pending), createdAt: iso(createdAt) };
     })
     .sort((a, b) => a.sortOrder - b.sortOrder || String(a.name).localeCompare(String(b.name)));
 }
@@ -306,6 +306,7 @@ function serializeUser(data = {}) {
     displayName: data.displayName || "",
     inviteCode: data.inviteCode || "",
     collegeId: data.collegeId || "",
+    collegeName: data.collegeName || "",
     departmentId: data.departmentId || "",
     passoutYear: data.passoutYear || null,
     mobile: data.mobile || "",
@@ -325,9 +326,25 @@ router.get("/me", requireStudent, async (req, res) => {
   res.json({ ok: true, user: { ...user, uid: snap.id, email: user.email || req.student.email } });
 });
 
+/**
+ * A college the student typed ("new:<name>") instead of picking. Reuses a same-named entry, else adds it
+ * hidden and pending, so it never shows in the public list until an admin activates it.
+ */
+async function typedCollege(input, uid) {
+  const name = text(input).replace(/\s+/g, " ").slice(0, 80);
+  if (nameKey(name).length < 3) fail("Type your college's full name", "college_required");
+  const { docs } = await COLLEGES.get();
+  const same = docs.find((d) => nameKey(d.data().name) === nameKey(name));
+  if (same) return same.id;
+  const slug = slugify(name);
+  const ref = !slug || docs.some((d) => d.id === slug) ? COLLEGES.doc() : COLLEGES.doc(slug);
+  await ref.set({ id: ref.id, name, sortOrder: 0, active: false, pending: true, addedBy: uid, createdAt: now(), updatedAt: now() });
+  return ref.id;
+}
+
 router.post("/me/profile", requireStudent, async (req, res) => {
   const inviteCode = cleanCode(req.body?.inviteCode);
-  const collegeId = text(req.body?.collegeId);
+  let collegeId = text(req.body?.collegeId);
   const departmentId = text(req.body?.departmentId);
   const passoutYear = Number(req.body?.passoutYear);
   const displayName = text(req.body?.displayName || req.student.name).slice(0, 30);
@@ -341,8 +358,10 @@ router.post("/me/profile", requireStudent, async (req, res) => {
   }
   if (!mobile) fail("Enter a valid 10-digit mobile number (same number used in campus WhatsApp)", "mobile_invalid");
 
+  if (collegeId.startsWith("new:")) collegeId = await typedCollege(collegeId.slice(4), req.student.uid);
   const [college, department] = await Promise.all([COLLEGES.doc(collegeId).get(), DEPARTMENTS.doc(departmentId).get()]);
-  if (!college.exists || college.data().active === false) fail("Unknown college", "college_unknown");
+  // A pending college is one a student typed; it stays usable while an admin reviews it.
+  if (!college.exists || (college.data().active === false && !college.data().pending)) fail("Unknown college", "college_unknown");
   if (!department.exists || department.data().active === false) fail("Unknown department", "department_unknown");
 
   const saved = {
@@ -350,6 +369,7 @@ router.post("/me/profile", requireStudent, async (req, res) => {
     displayName,
     inviteCode,
     collegeId,
+    collegeName: college.data().name || "",
     departmentId,
     passoutYear: Math.floor(passoutYear),
     mobile,
@@ -579,7 +599,8 @@ for (const [collection, key, label] of [
     const entry = normalizeEntry(label, { ...req.body, id: req.params.id });
     const ref = collection.doc(entry.id);
     await existing(ref, label);
-    await ref.set(entry, { merge: true });
+    // Activating a student-typed college makes it a normal entry.
+    await ref.set(entry.active ? { ...entry, pending: false } : entry, { merge: true });
     publicCache.delete("colleges");
     res.json({ ok: true, [key]: entry });
   });

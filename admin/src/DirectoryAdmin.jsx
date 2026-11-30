@@ -42,10 +42,10 @@ function Directory({ title, noun, placeholder, items, busy, onAdd, onToggle }) {
                 {items.map((item) => (
                   <tr key={item.id}>
                     <td><strong>{item.name}</strong></td>
-                    <td>{item.active === false ? 'Inactive' : 'Active'}</td>
+                    <td>{item.pending ? 'Typed by a student, hidden' : item.active === false ? 'Inactive' : 'Active'}</td>
                     <td>
-                      <button type="button" className="btn sm ghost" disabled={busy} onClick={() => onToggle(item)}>
-                        {item.active === false ? 'Reactivate' : 'Deactivate'}
+                      <button type="button" className={`btn sm ${item.pending ? 'dark' : 'ghost'}`} disabled={busy} onClick={() => onToggle(item)}>
+                        {item.pending ? 'Add to list' : item.active === false ? 'Reactivate' : 'Deactivate'}
                       </button>
                     </td>
                   </tr>
@@ -79,13 +79,15 @@ export default function DirectoryAdmin() {
       {flash}
       <div className="stats">
         <Stat label="Colleges" value={data?.colleges.length || 0} note="in directory" />
+        <Stat label="To review" value={data?.colleges.filter((c) => c.pending).length || 0} note="typed by students" tone="mint" />
         <Stat label="Departments" value={data?.departments.length || 0} note="shared list" tone="mint" />
       </div>
       {LISTS.map(({ key, create, update, ...list }) => (
         <Directory
           key={key}
           {...list}
-          items={data?.[key] || []}
+          // Student-typed colleges wait at the top for review.
+          items={[...(data?.[key] || [])].sort((a, b) => b.pending - a.pending)}
           busy={busy}
           onAdd={(name) => change(() => create({ name }), `${list.title.slice(0, -1)} created`)}
           onToggle={(item) =>

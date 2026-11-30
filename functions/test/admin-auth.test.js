@@ -38,8 +38,8 @@ function collection(name) {
       if (name === "quizMeta") return meta;
       const data = STORED[`${name}/${id}`];
       const write = async (next = `delete ${name}/${id}`) => writes.push(next);
-      if (!data) return { ...doc, set: write, delete: () => write() };
-      return { get: async () => ({ exists: true, data: () => data }), set: write, delete: () => write() };
+      if (!data) return { ...doc, id, set: write, delete: () => write() };
+      return { id, get: async () => ({ exists: true, data: () => data }), set: write, delete: () => write() };
     },
     get: async () => ({ docs: DOCS[name] || [], empty: !DOCS[name] }),
     where: () => self,
@@ -162,4 +162,24 @@ test("public endpoints never send the campus group link", async (t) => {
     assert.strictEqual(res.status, 200, `${path}: ${text}`);
     assert.ok(!text.includes(SECRET) && !text.includes("whatsappUrl"), path);
   }
+});
+
+test("a typed college reuses a same-named entry, else is added hidden and pending", async (t) => {
+  const server = http.createServer(api).listen(0);
+  t.after(() => server.close());
+  const save = (collegeId) =>
+    fetch(`http://localhost:${server.address().port}/api/me/profile`, {
+      method: "POST",
+      headers: { authorization: "Bearer stranger", "content-type": "application/json" },
+      body: JSON.stringify({ inviteCode: "CAMPUS", collegeId, departmentId: "cse", passoutYear: 2028, mobile: "9876543210" }),
+    });
+
+  writes.length = 0;
+  await save("new:r.m.k. engineering college");
+  assert.strictEqual(writes.length, 0);
+  // The fake department is missing, so the save stops after the college is added.
+  await save("new:  New   Valley College ");
+  const added = writes.find((w) => w.name === "New Valley College");
+  assert.deepStrictEqual([added?.id, added?.active, added?.pending], ["new-valley-college", false, true]);
+  assert.strictEqual((await save("new:ab")).status, 400);
 });

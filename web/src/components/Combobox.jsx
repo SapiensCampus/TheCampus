@@ -1,14 +1,23 @@
 import { useEffect, useId, useState } from 'react'
 import { matchOptions } from '../lib/search'
 
-/** Type-to-search dropdown over [{ id, name }]. A native <datalist> shows no real dropdown on phones. */
-export function Combobox({ label, placeholder, options, value, onChange }) {
+/**
+ * Type-to-search dropdown over [{ id, name }]. A native <datalist> shows no real dropdown on phones.
+ * With `allowNew`, a last option keeps the typed text as a new entry: its value is `new:<text>`.
+ */
+export function Combobox({ label, placeholder, options, value, onChange, allowNew = false }) {
   const id = useId()
-  const selected = options.find((o) => o.id === value)
+  const typedValue = value?.startsWith('new:') ? value.slice(4) : ''
+  const selected = options.find((o) => o.id === value) || (typedValue && { id: value, name: typedValue })
   const [query, setQuery] = useState(null) // null: not typing, show the picked name
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  const list = matchOptions(options, query || '')
+  const typed = (query || '').trim()
+  const matches = matchOptions(options, query || '')
+  const list =
+    allowNew && typed.length >= 3 && !options.some((o) => o.name.toLowerCase() === typed.toLowerCase())
+      ? [...matches, { id: `new:${typed}`, name: `Not listed? Use “${typed}”` }]
+      : matches
   const expanded = open && list.length > 0
 
   useEffect(() => {

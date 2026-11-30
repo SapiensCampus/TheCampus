@@ -90,7 +90,7 @@ Anyone can check a certificate at `/#/verify/:id`; that page is also the printab
 | Questions | Create, edit, delete, import and export the question pack |
 | Invites | Invite codes, limits and usage |
 | Programs | Programs, applications, tribes, reviews, shortlist and finish |
-| Colleges | College and department lists used at sign-up. Duplicate names are refused |
+| Colleges | College and department lists used at sign-up. Duplicate names are refused. A college a student typed ("Not listed") is saved hidden and marked for review; **Add to list** makes it public |
 | Settings | The campus WhatsApp group link |
 
 Question pack rules: at most 90 questions, and an import must leave all six types with the same count. The quiz needs at least 5 active questions of each type. The API fills an empty question collection from `functions/data/questions.template.json` on the first quiz request. `admin/public/questions.template.json` is the copy admins download, so change both together.

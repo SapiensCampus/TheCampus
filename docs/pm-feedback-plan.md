@@ -58,7 +58,7 @@ Not doing: an auto-rotating carousel (hard to read, bad for accessibility — sw
 
 **Needs from the team:** final program name (PM suggested "MentorSapiens"), mentor wording, confirm 5–8 hrs/week and "free".
 
-## Phase 3 — "My college isn't listed" (#5)
+## Phase 3 — "My college isn't listed" (#5) — built 30 Nov 2026
 
 1. Combobox gets a last option **"My college isn't listed — type it"** (`web/src/components/Combobox.jsx`, `screens/Start.jsx`).
 2. API (`POST /me/profile`) accepts `collegeOther` (trimmed, length-capped) with `collegeId: "other"`; validated server-side.
