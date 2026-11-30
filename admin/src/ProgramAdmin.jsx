@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { faqToText, textToFaq } from './faq'
 import { addTribe, decideApplication, listColleges, listProgramApplications, listPrograms, saveProgram } from './api'
 import { addDays, programPhase, roleAvatar, roleName, showDate, weekReady } from './dates'
 import TribeEditor from './TribeEditor'
@@ -42,9 +43,16 @@ const stateOf = (t) => {
 }
 const PHASE_TONE = { 'Taking applications': ' mint', Running: ' yellove', Finished: '' }
 
-/** Title and dates. The end date follows four weeks after the start until you choose another. */
-function ProgramForm({ program, onSaved, onClose }) {
+/**
+ * Title, dates and the wording the public site shows. The end date follows four weeks after the start until you
+ * choose another. A new program starts with the previous program's wording.
+ */
+function ProgramForm({ program, previous, onSaved, onClose }) {
+  const words = program || previous
   const [title, setTitle] = useState(program?.title || '')
+  const [name, setName] = useState(words?.name || '')
+  const [tagline, setTagline] = useState(words?.tagline || '')
+  const [faq, setFaq] = useState(faqToText(words?.faq))
   const [startDate, setStart] = useState(program?.startDate || '')
   const [endDate, setEnd] = useState(program?.endDate || '')
   const [busy, setBusy] = useState(false)
@@ -63,7 +71,10 @@ function ProgramForm({ program, onSaved, onClose }) {
     setError('')
     setMessage('')
     try {
-      const res = await saveProgram(program?.id || '', { title, startDate, endDate })
+      const questions = textToFaq(faq)
+      const unanswered = questions.find((item) => !item.a)
+      if (unanswered) throw new Error(`Add an answer under “${unanswered.q}”, on the next line.`)
+      const res = await saveProgram(program?.id || '', { title, startDate, endDate, name, tagline, faq: questions })
       setMessage(program ? 'Saved. Its tribes now use these dates.' : '')
       await onSaved(res.program)
     } catch (err) {
@@ -90,6 +101,21 @@ function ProgramForm({ program, onSaved, onClose }) {
         </label>
       </div>
       <p className="muted">Students can apply up to the start date.</p>
+      <h3>On the public site</h3>
+      <p className="muted">The newest program’s wording shows on Discover, the quiz result and home. Leave a field empty to use the site’s default.</p>
+      <label className="field">
+        <span>Program name</span>
+        <input maxLength={40} value={name} onChange={(e) => { setName(e.target.value); setMessage('') }} placeholder="MentorSapiens" />
+      </label>
+      <label className="field">
+        <span>One-line pitch</span>
+        <input maxLength={160} value={tagline} onChange={(e) => { setTagline(e.target.value); setMessage('') }} placeholder="A free 4-week mentorship for your role…" />
+      </label>
+      <label className="field">
+        <span>FAQ (up to 10)</span>
+        <textarea rows={10} value={faq} onChange={(e) => { setFaq(e.target.value); setMessage('') }} placeholder={'Who mentors me?\nAlumni and working professionals from the community.\n\nHow much time does it take?\nAbout 5–8 hours a week.'} />
+        <small className="muted">Question on one line, answer below it, a blank line before the next question.</small>
+      </label>
       {error && <p className="flash err" role="alert">{error}</p>}
       {message && <p className="flash ok" role="status">{message}</p>}
       <div className="row">
@@ -365,7 +391,7 @@ function ProgramList({ data, canCreate, onProgram, onTribe, onSaved }) {
       {creating ? (
         <>
           <h2>New program</h2>
-          <ProgramForm onSaved={onSaved} onClose={() => setCreating(false)} />
+          <ProgramForm previous={data.programs[0]} onSaved={onSaved} onClose={() => setCreating(false)} />
         </>
       ) : canCreate && (
         <div>

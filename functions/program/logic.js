@@ -92,7 +92,16 @@ function normalizeProgram(input = {}) {
   if (!isDate(endDate) || endDate < lastDay(startDate)) {
     fail(`The program runs four weeks, so it can end on ${lastDay(startDate)} at the earliest.`);
   }
-  return { title, startDate, endDate };
+  return { title, startDate, endDate, ...normalizeWording(input) };
+}
+
+/** What the public site says about the mentorship. Empty fields fall back to the site's own wording. */
+function normalizeWording(input = {}) {
+  const faq = (Array.isArray(input.faq) ? input.faq : [])
+    .map((item) => ({ q: text(item?.q, 120), a: text(item?.a, 600) }))
+    .filter((item) => item.q && item.a);
+  if (faq.length > 10) fail("Keep the FAQ to 10 questions.");
+  return { name: text(input.name, 40), tagline: text(input.tagline, 160), faq };
 }
 
 /** The fields a tribe takes from its program. The week 2 deadline keeps its distance from the start. */
@@ -515,6 +524,7 @@ module.exports = {
   fileType,
   normalizeTribe,
   normalizeProgram,
+  normalizeWording,
   programFields,
   isOver,
   signupBlockers,

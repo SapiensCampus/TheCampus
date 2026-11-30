@@ -38,7 +38,7 @@ Not doing: an auto-rotating carousel (hard to read, bad for accessibility — sw
 
 **Done when:** a signed-out visitor can go Home → Discover → CTA → sign in → profile → quiz in one path; a signed-in student can open the landing page and come back.
 
-## Phase 2 — Explain the mentorship (#3 + #6) — built 30 Nov 2026, working answers in `web/src/components/Mentorship.jsx` await team confirmation
+## Phase 2 — Explain the mentorship (#3 + #6) — built 30 Nov 2026. Admins set the name, pitch and FAQ on each program; `web/src/components/Mentorship.jsx` holds the defaults
 
 **Goal:** before applying, a student knows what they're signing up for.
 

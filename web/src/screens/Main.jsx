@@ -4,7 +4,7 @@ import { useSession } from '../lib/session'
 import { avatarForRole } from '../lib/roleAvatars'
 import { day, roleName } from '../lib/format'
 import { Earned } from '../components/Recognition'
-import { MentorshipFaq, PROGRAM } from '../components/Mentorship'
+import { MentorshipFaq, useMentorship } from '../components/Mentorship'
 
 const STATUS = {
   open: 'Apply now',
@@ -19,6 +19,7 @@ const STATUS = {
 export default function Main() {
   const { profile, user } = useSession()
   const { data, error, reload } = useProgram()
+  const mentorship = useMentorship()
   const role = profile.selectedRole
   const avatar = avatarForRole(role)
 
@@ -54,10 +55,10 @@ export default function Main() {
           ))}
         </ul>
       ) : (
-        <p>No programs yet. Stay tuned for the next {PROGRAM}.</p>
+        <p>No programs yet. Stay tuned for the next {mentorship.name}.</p>
       )}
       <Earned data={data} />
-      <h2 className="faq-h">How {PROGRAM} works</h2>
+      <h2 className="faq-h">How {mentorship.name} works</h2>
       <MentorshipFaq />
     </div>
   )

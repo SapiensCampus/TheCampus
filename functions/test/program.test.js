@@ -3,7 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const express = require("express");
-const { normalizeTribe, signupBlockers } = require("../program/logic");
+const logic = require("../program/logic");
+const { normalizeTribe, signupBlockers } = logic;
 const { createProgramRouter } = require("../program/routes");
 const { fakeDb } = require("./fake-db");
 
@@ -139,4 +140,16 @@ test("programs hold one tribe per role, share dates and adopt older tribes", asy
   );
   assert.match((await add(later.id, { adopt: "old1" })).error, /can’t be moved/);
   assert.deepStrictEqual((await call("GET", "/admin/programs")).loose, []);
+});
+
+test("program wording keeps only complete FAQ entries and caps the count", () => {
+  const program = logic.normalizeProgram({
+    title: "Jan batch",
+    startDate: "2027-01-04",
+    name: "  MentorSapiens ",
+    faq: [{ q: "Cost?", a: "Free." }, { q: "Half", a: "" }, null],
+  });
+  assert.deepStrictEqual([program.name, program.tagline, program.faq], ["MentorSapiens", "", [{ q: "Cost?", a: "Free." }]]);
+  assert.deepStrictEqual(logic.normalizeWording(undefined), { name: "", tagline: "", faq: [] });
+  assert.throws(() => logic.normalizeWording({ faq: Array(11).fill({ q: "q", a: "a" }) }), /10 questions/);
 });

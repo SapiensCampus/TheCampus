@@ -70,7 +70,7 @@ A **program** has a title and dates (at least four weeks). Inside it, each role 
 
 | Step | Who | What happens |
 |---|---|---|
-| Create the program | Superadmin | Title, start date, end date |
+| Create the program | Superadmin | Title, start date, end date, and the public wording: name, one-line pitch and FAQ. The newest program's wording shows on Discover, the quiz result and home (`GET /api/mentorship`); empty fields use the site defaults in `web/src/components/Mentorship.jsx`. A new program starts with the previous one's wording |
 | Apply | Student | Up to and including the start date, with a short reason. One active application or place at a time. No tribe is needed yet |
 | Approve or decline | Admin | On the program page. Works before the role has a tribe |
 | Set up tribes | Admin | Add one per role, or copy an earlier one. Opening it to students needs all four weeks filled in and at least one seat |

@@ -102,6 +102,13 @@ function createProgramRouter({
     res.json({ ok: true, program: { id, ...program, tribes: [] } });
   }));
 
+  /** Public: the newest program's wording for the site. Empty when no program has any. */
+  router.get("/mentorship", handle(async (_req, res) => {
+    const [latest] = all(await programs.get()).sort(newestFirst);
+    res.set("Cache-Control", "public, max-age=60, s-maxage=300");
+    res.json({ ok: true, ...logic.normalizeWording(latest) });
+  }));
+
   /** A new title or new dates apply to every tribe in the program. */
   router.put("/admin/programs/:id", requireAdmin, handle(async (req, res) => {
     const id = String(req.params.id);

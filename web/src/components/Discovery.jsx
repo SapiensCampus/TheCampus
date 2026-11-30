@@ -3,7 +3,7 @@ import { avatarForRole } from '../lib/roleAvatars'
 import { ROLES } from '../lib/roles'
 import { useSession } from '../lib/session'
 import { Footer, Header } from './Chrome'
-import { Journey, MentorshipFaq, PROGRAM } from './Mentorship'
+import { Journey, MentorshipFaq, useMentorship } from './Mentorship'
 
 /** Self-discovery page: why it matters, the six roles and how it works. */
 
@@ -57,6 +57,7 @@ function Ikigai() {
 }
 
 export default function Discovery() {
+  const mentorship = useMentorship()
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [])
@@ -139,8 +140,8 @@ export default function Discovery() {
 
       <section className="about about-way" aria-labelledby="way-h">
         <div className="wrap">
-          <h2 id="way-h">How {PROGRAM} works</h2>
-          <p className="about-lead">A free 4-week mentorship for your role, alongside college.</p>
+          <h2 id="way-h">How {mentorship.name} works</h2>
+          <p className="about-lead">{mentorship.tagline}</p>
           <Journey />
           <h3 className="faq-h">Before you sign up</h3>
           <MentorshipFaq />
