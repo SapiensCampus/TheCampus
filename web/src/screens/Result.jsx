@@ -55,7 +55,7 @@ export default function Result() {
                     onChange={() => s.setSelectedRoleId(role.id)}
                   />
                   {avatar ? (
-                    <img src={avatar.src} alt={avatar.alt} width={160} height={160} />
+                    <img className="mascot" src={avatar.src} alt={avatar.alt} width={160} height={160} />
                   ) : (
                     <div className="role-avatar-fallback" aria-hidden="true">
                       {role.name.slice(0, 1)}

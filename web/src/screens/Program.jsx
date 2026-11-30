@@ -12,7 +12,7 @@ function Title({ roleId, heading, children }) {
   const avatar = avatarForRole(roleId)
   return (
     <div className="profile-head">
-      {avatar && <img src={avatar.src} alt={avatar.alt} width="72" height="72" />}
+      {avatar && <img className="mascot" src={avatar.src} alt={avatar.alt} width="72" height="72" />}
       <div>
         <h1>{heading}</h1>
         {children}

@@ -28,7 +28,7 @@ export default function Main() {
   return (
     <div className="pad program">
       <div className="profile-head">
-        {avatar && <img src={avatar.src} alt={avatar.alt} width="72" height="72" />}
+        {avatar && <img className="mascot" src={avatar.src} alt={avatar.alt} width="72" height="72" />}
         <div>
           <h1 className="wrap-name">Hi {profile.displayName || user?.displayName || 'there'}</h1>
           <p>Your role: <strong>{roleName(role.id)}</strong></p>

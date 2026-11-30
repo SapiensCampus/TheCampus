@@ -23,7 +23,7 @@ function Certificate({ c }) {
           completed the four-week <b>{roleName(c.roleId)}</b> mentorship{c.pathTitle ? <> on the <b>{c.pathTitle}</b> path</> : null}
           {c.programTitle ? <> in <b>{c.programTitle}</b></> : null}, which began on {longDate(c.startDate)}.
         </p>
-        {avatar && <img className="certificate-mascot" src={avatar.src} alt="" width="120" height="120" />}
+        {avatar && <img className="certificate-mascot mascot" src={avatar.src} alt="" width="120" height="120" />}
         <footer>
           <span>Issued {longDate(c.issuedOn)}</span>
           <span>Certificate ID {c.id}</span>

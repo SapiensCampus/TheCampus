@@ -31,7 +31,7 @@ export default function Me() {
   return (
     <div className="pad profile">
       <div className="id-card">
-        {avatar && <img src={avatar.src} alt={avatar.alt} width="96" height="96" />}
+        {avatar && <img className="mascot" src={avatar.src} alt={avatar.alt} width="96" height="96" />}
         <div>
           <h1 className="wrap-name">{profile.displayName || user.displayName || 'You'}</h1>
           {role && <p>{roleName(role.id)}</p>}
