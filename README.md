@@ -60,7 +60,7 @@ The six roles, one per RIASEC interest type:
 3. **Profile**, one question per screen: name, college, department, passout year (2027 to 2032) and a 10-digit Indian mobile number. A student without an invite code enters it on the last screen. An invite is used up once per student.
 4. **Role**: pick one of the six, or take the optional quiz first.
 5. **Quiz**: 30 cards, 5 per interest type, drawn at random. The result suggests the top role, plus a second one when its score is at least 3 and within 3 of the top.
-6. **Home** (`/#/home`): the student's role and every program. **Profile** (`/#/me`): edit details and open certificates.
+6. **Home** (`/#/home`): the student's role, every program, and an **Invite your friends** card. Each student gets their own code (5 friends by default) and a link `/#/start/invite?code=XXXXXX` that fills it in; friends who join with it are stored with `invitedBy`. **Profile** (`/#/me`): edit details and open certificates.
 
 Unfinished quiz progress is kept in the browser. A role can be changed at any time except while an application or tribe place is active.
 
@@ -88,7 +88,8 @@ Anyone can check a certificate at `/#/verify/:id`; that page is also the printab
 |---|---|
 | Users | Signed-up students, scores and profiles. A superadmin switches Admin and Member access here |
 | Questions | Create, edit, delete, import and export the question pack |
-| Invites | Invite codes, limits and usage |
+| Invites | Campus invite codes, limits and usage |
+| User invites | Each student's own code for friends: owner, friends joined, limit. Any admin can change the limit or switch a code off |
 | Programs | Programs, applications, tribes, reviews, shortlist and finish |
 | Colleges | College and department lists used at sign-up. Duplicate names are refused. A college a student typed ("Not listed") is saved hidden and marked for review; **Add to list** makes it public |
 | Settings | The campus WhatsApp group link |

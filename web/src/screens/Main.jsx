@@ -5,6 +5,7 @@ import { avatarForRole } from '../lib/roleAvatars'
 import { day, roleName } from '../lib/format'
 import { Earned } from '../components/Recognition'
 import { MentorshipFaq, useMentorship } from '../components/Mentorship'
+import InviteFriends from '../components/InviteFriends'
 
 const STATUS = {
   open: 'Apply now',
@@ -58,6 +59,7 @@ export default function Main() {
         <p>No programs yet. Stay tuned for the next {mentorship.name}.</p>
       )}
       <Earned data={data} />
+      <InviteFriends />
       <h2 className="faq-h">How {mentorship.name} works</h2>
       <MentorshipFaq />
     </div>

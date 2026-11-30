@@ -151,7 +151,7 @@ export default function Landing() {
               </li>
             ))}
           </ul>
-          <p className="more">…and many more.</p>
+          <p className="more">…and 1000+ more.</p>
         </div>
       </section>
 

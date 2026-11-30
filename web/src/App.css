@@ -580,6 +580,18 @@ h3 {
   line-height: 1.5;
 }
 
+.invite-card {
+  margin: 28px 0;
+  padding: 18px;
+  border: var(--b);
+  background: var(--paper);
+  box-shadow: var(--sh);
+}
+
+.invite-card h2 {
+  margin-top: 0;
+}
+
 .about-next {
   margin-top: 28px;
 }

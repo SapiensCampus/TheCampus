@@ -91,6 +91,11 @@ function normalizeInviteCode(input, code) {
   };
 }
 
+/** Each student's own invite code: how many friends it lets in until an admin changes it. */
+const STUDENT_INVITE_LIMIT = 5;
+const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I
+const randomCode = () => [...require("node:crypto").randomBytes(6)].map((b) => CODE_LETTERS[b % 32]).join("");
+
 /** Why this invite cannot take another student, or nothing when it can. */
 function checkInviteUsable(invite) {
   if (invite.active === false) fail("This invite code is inactive", "invite_inactive");
@@ -386,6 +391,7 @@ router.post("/me/profile", requireStudent, async (req, res) => {
       const invite = inviteSnap.data();
       checkInviteUsable(invite);
       tx.set(inviteRef, { consumption: (Number(invite.consumption) || 0) + 1, updatedAt: now() }, { merge: true });
+      if (invite.ownerUid) saved.invitedBy = invite.ownerUid;
     }
     tx.set(
       userRef,
@@ -396,6 +402,40 @@ router.post("/me/profile", requireStudent, async (req, res) => {
   });
 
   res.json({ ok: true, user: { ...serializeUser({ ...prior, ...saved }), uid: req.student.uid } });
+});
+
+/** The student's own invite code for friends, made on first ask. */
+router.get("/me/invite", requireStudent, async (req, res) => {
+  const userRef = USERS.doc(req.student.uid);
+  const invite = await db.runTransaction(async (tx) => {
+    const user = (await tx.get(userRef)).data();
+    if (!user?.collegeId) fail("Complete your profile first", "profile_incomplete");
+    if (user.myInviteCode) {
+      const snap = await tx.get(INVITE_CODES.doc(user.myInviteCode));
+      if (snap.exists) return snap.data();
+    }
+    let code = randomCode();
+    // 32^6 codes: a clash is rare, a second one rarer still.
+    if ((await tx.get(INVITE_CODES.doc(code))).exists) code = randomCode();
+    const name = user.displayName || req.student.name || "";
+    const data = {
+      code,
+      label: `Invited by ${name || user.email || req.student.uid}`,
+      maxLimit: STUDENT_INVITE_LIMIT,
+      consumption: 0,
+      active: true,
+      ownerUid: req.student.uid,
+      ownerName: name,
+      ownerEmail: user.email || req.student.email,
+      createdAt: now(),
+      updatedAt: now(),
+    };
+    tx.set(INVITE_CODES.doc(code), data);
+    tx.set(userRef, { myInviteCode: code }, { merge: true });
+    return data;
+  });
+  const { code, maxLimit, consumption, active } = invite;
+  res.json({ ok: true, code, maxLimit, joined: consumption || 0, active: active !== false });
 });
 
 router.post("/me/discovery", requireStudent, async (req, res) => {
@@ -518,6 +558,10 @@ router.get("/admin/invites", requireAdmin, async (_req, res) => {
         maxLimit: data.maxLimit || 0,
         consumption: data.consumption || 0,
         active: data.active !== false,
+        // Set on a student's own code (User invites tab); empty on campus codes.
+        ownerUid: data.ownerUid || "",
+        ownerName: data.ownerName || "",
+        ownerEmail: data.ownerEmail || "",
         createdAt: iso(data.createdAt),
         updatedAt: iso(data.updatedAt),
       };
@@ -538,8 +582,11 @@ router.put("/admin/invites/:code", requireAdmin, async (req, res) => {
   const code = cleanCode(req.params.code);
   const ref = INVITE_CODES.doc(code);
   const current = (await existing(ref, "Invite")).data();
-  // A plain admin may change the limit and nothing else.
-  const changes = req.admin.role === "superadmin" ? req.body : { maxLimit: req.body?.maxLimit };
+  // A plain admin may change the limit and nothing else, plus switch a student's own code on or off.
+  const changes =
+    req.admin.role === "superadmin"
+      ? req.body
+      : { maxLimit: req.body?.maxLimit, ...(current.ownerUid ? { active: req.body?.active } : {}) };
   const invite = normalizeInviteCode({ ...current, ...changes }, code);
   await ref.set(invite, { merge: true });
   res.json({ ok: true, invite });

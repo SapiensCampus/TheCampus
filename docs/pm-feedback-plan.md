@@ -66,14 +66,14 @@ Not doing: an auto-rotating carousel (hard to read, bad for accessibility — sw
 
 **Done when:** a student from an unlisted college can finish sign-up, and an admin can fold their entry into the real list.
 
-## Phase 4 — Landing page content (#4 + #2)
+## Phase 4 — Landing page content (#4 + #2) — alumni line now says "1000+ more"; event counts and alumni stories later
 
 1. **Events** (`web/src/screens/Landing.jsx`): each card = photo, name, date, **participants**, **one-line impact**. Just new fields on the existing `EVENTS` array.
 2. **Alumni stories**: card = photo, name, now-role, college, **a 2–3 line story** (where they started → what the campus changed → where they are). Horizontal scroll-snap carousel (CSS, no library), swipe on phones, arrow buttons on desktop. 8–12 alumni.
 
 **Needs from the team:** participant counts + impact lines for the 6 events; 8–12 alumni with photo, LinkedIn and a short story (with their consent).
 
-## Phase 5 — Invite your friends (#9)
+## Phase 5 — Invite your friends (#9) — built 30 Nov 2026: 5 friends per student, no reward, admin tab "User invites"
 
 1. Each signed-in student gets a **personal invite code** (created on first request, e.g. 5 uses, labelled with their uid).
 2. **Share link** `/#/start/invite?code=XXXX` — the invite screen pre-fills the code.

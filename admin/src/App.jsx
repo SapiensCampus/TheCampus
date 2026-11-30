@@ -4,6 +4,7 @@ import { auth, googleProvider } from './firebase'
 import { getMe } from './api'
 import DirectoryAdmin from './DirectoryAdmin'
 import InvitesAdmin from './InvitesAdmin'
+import UserInvitesAdmin from './UserInvitesAdmin'
 import ProgramAdmin from './ProgramAdmin'
 import QuestionsAdmin from './QuestionsAdmin'
 import SettingsAdmin from './SettingsAdmin'
@@ -27,6 +28,11 @@ const TABS = [
     id: 'invites', label: 'Invites', mono: 'Access', title: 'Invite codes', sticker: 'Gate ✳', mint: true,
     desc: 'Campus/batch invite codes with max limit and current consumption.',
     render: (isSuper) => <InvitesAdmin isSuper={isSuper} />,
+  },
+  {
+    id: 'user-invites', label: 'User invites', mono: 'Referrals', title: 'User invites', sticker: 'Friends ✳',
+    desc: 'Each student’s own invite code for friends: who owns it, how many joined, its limit and on/off switch.',
+    render: () => <UserInvitesAdmin />,
   },
   {
     id: 'programs', label: 'Programs', mono: 'Mentorship', title: 'Programs', sticker: '4 weeks ✳',

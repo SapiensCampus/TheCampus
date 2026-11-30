@@ -21,6 +21,7 @@ const TOKENS = {
 const STORED = {
   "admins/helper@example.com": { role: "admin" },
   "inviteCodes/CAMPUS": { label: "Batch", maxLimit: 5, consumption: 2, active: false },
+  "inviteCodes/FRIEND": { label: "Invited by Ana", maxLimit: 5, consumption: 1, active: true, ownerUid: "s1" },
   "users/s1": { email: "Student@Example.com" },
   "users/boss": { email: "sapienscampus@gmail.com" },
 };
@@ -182,4 +183,21 @@ test("a typed college reuses a same-named entry, else is added hidden and pendin
   const added = writes.find((w) => w.name === "New Valley College");
   assert.deepStrictEqual([added?.id, added?.active, added?.pending], ["new-valley-college", false, true]);
   assert.strictEqual((await save("new:ab")).status, 400);
+});
+
+test("a plain admin may switch a student's own invite code off, but not a campus code", async (t) => {
+  const server = http.createServer(api).listen(0);
+  t.after(() => server.close());
+  const put = (code, body) =>
+    fetch(`http://localhost:${server.address().port}/api/admin/invites/${code}`, {
+      method: "PUT",
+      headers: { authorization: "Bearer helper", "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  writes.length = 0;
+  assert.strictEqual((await put("FRIEND", { active: false, maxLimit: 7, label: "x" })).status, 200);
+  assert.deepStrictEqual([writes[0].active, writes[0].maxLimit, writes[0].label], [false, 7, "Invited by Ana"]);
+  assert.strictEqual((await put("CAMPUS", { active: true, maxLimit: 5 })).status, 200);
+  assert.strictEqual(writes[1].active, false);
 });

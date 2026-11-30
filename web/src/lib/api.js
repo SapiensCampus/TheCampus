@@ -77,6 +77,7 @@ export function checkInvite(code) {
 export const fetchCollegeStats = (id) => request(`/api/colleges/${encodeURIComponent(id)}/stats`)
 export const fetchMe = () => authRequest('/api/me')
 export const fetchMentorship = () => request('/api/mentorship')
+export const fetchMyInvite = () => authRequest('/api/me/invite')
 
 const post = (path, body = {}) => authRequest(path, { method: 'POST', body: JSON.stringify(body) })
 export const saveProfile = (body) => post('/api/me/profile', body)

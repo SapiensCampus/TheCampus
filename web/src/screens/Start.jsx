@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { PASSOUT_YEARS, useSession } from '../lib/session'
 import { LufySays } from '../components/Chrome'
 import { Combobox } from '../components/Combobox'
@@ -30,7 +30,8 @@ function Frame({ step, of, onBack, children, cta, ctaDisabled, onCta, ctaBusy, s
 
 export function Invite() {
   const { onCheckInvite, submitting, error, go } = useSession()
-  const [code, setCode] = useState('')
+  const [params] = useSearchParams()
+  const [code, setCode] = useState(() => (params.get('code') || '').toUpperCase()) // a friend's share link
   return (
     <form
       onSubmit={(e) => {

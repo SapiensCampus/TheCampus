@@ -8,7 +8,8 @@ export default function InvitesAdmin({ isSuper }) {
   const { busy, flash, run, setError } = useAction()
   const [data, , reload] = useData(listInvites, setError)
   const [form, setForm] = useState(BLANK)
-  const invites = data?.invites || []
+  // Students' own codes live in the User invites tab.
+  const invites = (data?.invites || []).filter((i) => !i.ownerUid)
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
   const change = (action, done) =>
