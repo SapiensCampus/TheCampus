@@ -59,6 +59,29 @@ export function Pager({ page, pageSize, total, hasNext, hasPrev, onPrev, onNext,
   )
 }
 
+/**
+ * Pages over a list already loaded in full. The page clamps when the list shrinks; call `reset` on a new filter.
+ * ponytail: the API still sends the whole list; page on the server once a list reaches thousands.
+ */
+export function usePage(items, pageSize = 25) {
+  const [page, setPage] = useState(1)
+  const pages = Math.max(1, Math.ceil(items.length / pageSize))
+  const current = Math.min(page, pages)
+  return {
+    rows: items.slice((current - 1) * pageSize, current * pageSize),
+    pager: {
+      page: current,
+      pageSize,
+      total: items.length,
+      hasPrev: current > 1,
+      hasNext: current < pages,
+      onPrev: () => setPage(current - 1),
+      onNext: () => setPage(current + 1),
+    },
+    reset: () => setPage(1),
+  }
+}
+
 /** Busy flag and messages for one screen. `run` does a change and resolves to true when it worked. */
 export function useAction() {
   const [busy, setBusy] = useState(false)

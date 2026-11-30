@@ -6,6 +6,7 @@ import TribeEditor from './TribeEditor'
 import { UserDetail } from './UsersAdmin'
 import { ApplicationRow, Empty, Problem } from './TribeStudents'
 import { useStudents } from './useStudents'
+import { Pager, usePage } from './ui'
 
 const ROLES = ['builders', 'hackers', 'creators', 'connectors', 'leaders', 'planners']
 
@@ -178,6 +179,7 @@ function ProgramApplications({ program, students, filter, onFilter, colleges, on
   // Until a choice is made, show who is waiting, or everyone when nobody is.
   const status = filter.status ?? (inRole.some((r) => r.status === 'applied') ? 'applied' : '')
   const shown = inRole.filter((r) => !status || r.status === status)
+  const page = usePage(shown)
 
   async function decide(row, decision) {
     const name = row.name || row.email
@@ -200,14 +202,14 @@ function ProgramApplications({ program, students, filter, onFilter, colleges, on
         <div className="filters">
           <div className="mode-tabs" role="group" aria-label="Status">
             {FILTERS.map(([id, label]) => (
-              <button key={label} type="button" className={`btn sm${status === id ? ' dark' : ''}`} aria-pressed={status === id} onClick={() => onFilter({ ...filter, status: id })}>
+              <button key={label} type="button" className={`btn sm${status === id ? ' dark' : ''}`} aria-pressed={status === id} onClick={() => { onFilter({ ...filter, status: id }); page.reset() }}>
                 {label} {inRole.filter((r) => !id || r.status === id).length}
               </button>
             ))}
           </div>
           <label className="role-filter">
             <span>Role</span>
-            <select value={filter.role} onChange={(e) => onFilter({ role: e.target.value })}>
+            <select value={filter.role} onChange={(e) => { onFilter({ role: e.target.value }); page.reset() }}>
               <option value="">All roles</option>
               {ROLES.map((id) => <option key={id} value={id}>{roleName(id)}</option>)}
             </select>
@@ -223,7 +225,7 @@ function ProgramApplications({ program, students, filter, onFilter, colleges, on
       )}
       {shown.length > 0 && (
         <ul className="app-list">
-          {shown.map((r) => (
+          {page.rows.map((r) => (
             <ApplicationRow
               key={`${r.tribeId}-${r.uid}`}
               row={r}
@@ -237,6 +239,7 @@ function ProgramApplications({ program, students, filter, onFilter, colleges, on
           ))}
         </ul>
       )}
+      {shown.length > 0 && <Pager {...page.pager} busy={busy} />}
       {profile && <UserDetail key={profile} uid={profile} onClose={() => setProfile('')} />}
     </section>
   )

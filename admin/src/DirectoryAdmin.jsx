@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { createCollege, createDepartment, listColleges, updateCollege, updateDepartment } from './api'
-import { Stat, Window, useAction, useData } from './ui'
+import { Pager, Stat, Window, useAction, useData, usePage } from './ui'
 
 /** One list of names: add an entry, or switch it off and on. */
 function Directory({ title, noun, placeholder, items, busy, onAdd, onToggle }) {
   const [name, setName] = useState('')
+  const { rows, pager } = usePage(items)
 
   async function submit(e) {
     e.preventDefault()
@@ -39,7 +40,7 @@ function Directory({ title, noun, placeholder, items, busy, onAdd, onToggle }) {
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
+                {rows.map((item) => (
                   <tr key={item.id}>
                     <td><strong>{item.name}</strong></td>
                     <td>{item.pending ? 'Typed by a student, hidden' : item.active === false ? 'Inactive' : 'Active'}</td>
@@ -54,6 +55,7 @@ function Directory({ title, noun, placeholder, items, busy, onAdd, onToggle }) {
             </table>
           </div>
         )}
+        {items.length > 0 && <Pager {...pager} busy={busy} />}
       </Window>
     </>
   )

@@ -10,6 +10,7 @@ import {
 } from './api'
 import { roleAvatar, roleName, showDate } from './dates'
 import { useStudents } from './useStudents'
+import { Pager, usePage } from './ui'
 
 const STATUS = { applied: 'Applied', approved: 'Approved', declined: 'Declined' }
 const GOAL = { pending: 'waiting for review', approved: 'approved', changes: 'needs changes' }
@@ -44,6 +45,7 @@ export function Applications({ tribe, onTribe }) {
   const students = useStudents(tribe.id)
   const { data, busy, run, setData } = students
   const rows = data?.applications || []
+  const page = usePage(rows)
   const count = (status) => rows.filter((r) => r.status === status).length
 
   async function decide(row, decision) {
@@ -67,11 +69,12 @@ export function Applications({ tribe, onTribe }) {
       {data && !rows.length && <Empty title="No applications yet">They appear here when students of this role apply to the program.</Empty>}
       {rows.length > 0 && (
         <ul className="app-list">
-          {rows.map((r) => (
+          {page.rows.map((r) => (
             <ApplicationRow key={r.uid} row={r} college={r.collegeId} closed={Boolean(data.tribe.shortlistedAt)} busy={busy} onDecide={decide} />
           ))}
         </ul>
       )}
+      {rows.length > 0 && <Pager {...page.pager} busy={busy} />}
     </div>
   )
 }

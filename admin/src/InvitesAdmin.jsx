@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createInvite, listInvites, updateInvite } from './api'
-import { Stat, Window, useAction, useData } from './ui'
+import { Pager, Stat, Window, useAction, useData, usePage } from './ui'
 
 const BLANK = { code: '', label: '', maxLimit: 50 }
 const used = (i) => i.consumption || 0
@@ -26,6 +26,7 @@ export default function InvitesAdmin({ isSuper }) {
   const shown = view === 'campus'
     ? campus
     : students.filter((i) => !q || [i.ownerName, i.ownerEmail, i.code].some((v) => String(v).toLowerCase().includes(q)))
+  const { rows, pager, reset } = usePage(shown)
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
   const change = (action, done) =>
@@ -56,7 +57,7 @@ export default function InvitesAdmin({ isSuper }) {
 
       <div className="mode-tabs" role="group" aria-label="Invite codes">
         {[['campus', `Campus codes ${campus.length}`], ['students', `Student codes ${students.length}`]].map(([id, label]) => (
-          <button key={id} type="button" className={`btn sm${view === id ? ' dark' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>
+          <button key={id} type="button" className={`btn sm${view === id ? ' dark' : ''}`} aria-pressed={view === id} onClick={() => { setView(id); reset() }}>
             {label}
           </button>
         ))}
@@ -93,7 +94,7 @@ export default function InvitesAdmin({ isSuper }) {
         {view === 'students' && (
           <label className="stack" style={{ marginBottom: 12 }}>
             <span>Find a student or code</span>
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, email or code" />
+            <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); reset() }} placeholder="Name, email or code" />
           </label>
         )}
         {!shown.length ? (
@@ -118,7 +119,7 @@ export default function InvitesAdmin({ isSuper }) {
                 </tr>
               </thead>
               <tbody>
-                {shown.map((invite) => (
+                {rows.map((invite) => (
                   <tr key={invite.code}>
                     {view === 'campus' ? (
                       <>
@@ -168,6 +169,7 @@ export default function InvitesAdmin({ isSuper }) {
             </table>
           </div>
         )}
+        {shown.length > 0 && <Pager {...pager} busy={busy} />}
       </Window>
     </>
   )
