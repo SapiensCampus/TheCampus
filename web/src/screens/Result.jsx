@@ -3,6 +3,7 @@ import { useSession } from '../lib/session'
 import { avatarForRole } from '../lib/roleAvatars'
 import { trackOnce } from '../lib/analytics'
 import { LufySays } from '../components/Chrome'
+import { MentorshipFaq, PROGRAM } from '../components/Mentorship'
 
 /** Role reveal. Pick one starting role (never preselected for a blend), then go to the path. */
 export default function Result() {
@@ -73,6 +74,9 @@ export default function Result() {
             {loved.length > 0 && <p className="muted">Because you said “I’d love it” to: {loved.join('; ')}.</p>}
           </>
         )}
+        <h2 className="faq-h">What’s next: {PROGRAM}</h2>
+        <p className="muted">A free 4-week mentorship for your role. Two weeks at your own pace, then two with a mentor.</p>
+        <MentorshipFaq />
         {error && (
           <div className="form-error" role="alert">
             <strong>Couldn’t save</strong>

@@ -3,16 +3,9 @@ import { avatarForRole } from '../lib/roleAvatars'
 import { ROLES } from '../lib/roles'
 import { useSession } from '../lib/session'
 import { Footer, Header } from './Chrome'
+import { Journey, MentorshipFaq, PROGRAM } from './Mentorship'
 
 /** Self-discovery page: why it matters, the six roles and how it works. */
-
-const STEPS = [
-  'Pick a role, or take the quiz',
-  'See your interest mix',
-  'Meet your role mascot',
-  'Join a 4-week mentorship',
-  'Work towards your ikigai',
-]
 
 const CIRCLES = [
   { fill: 'var(--peach)', cx: 280, cy: 155, x: 280, y: 70, lines: ['What you', 'love'] },
@@ -146,12 +139,11 @@ export default function Discovery() {
 
       <section className="about about-way" aria-labelledby="way-h">
         <div className="wrap">
-          <h2 id="way-h">How it works</h2>
-          <ol className="about-steps">
-            {STEPS.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
+          <h2 id="way-h">How {PROGRAM} works</h2>
+          <p className="about-lead">A free 4-week mentorship for your role, alongside college.</p>
+          <Journey />
+          <h3 className="faq-h">Before you sign up</h3>
+          <MentorshipFaq />
           <Next />
         </div>
       </section>

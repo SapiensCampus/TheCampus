@@ -540,6 +540,46 @@ h3 {
   gap: 16px;
 }
 
+.journey li > div {
+  display: grid;
+  gap: 4px;
+}
+
+.journey span {
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.faq-h {
+  margin: 32px 0 12px;
+}
+
+.faq {
+  display: grid;
+  gap: 8px;
+  max-width: 760px;
+}
+
+.faq details {
+  border: var(--b);
+  background: var(--paper);
+}
+
+.faq summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.faq details p {
+  margin: 0;
+  padding: 0 14px 14px;
+  line-height: 1.5;
+}
+
 .about-next {
   margin-top: 28px;
 }

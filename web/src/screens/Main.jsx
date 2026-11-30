@@ -4,6 +4,7 @@ import { useSession } from '../lib/session'
 import { avatarForRole } from '../lib/roleAvatars'
 import { day, roleName } from '../lib/format'
 import { Earned } from '../components/Recognition'
+import { MentorshipFaq, PROGRAM } from '../components/Mentorship'
 
 const STATUS = {
   open: 'Apply now',
@@ -53,9 +54,11 @@ export default function Main() {
           ))}
         </ul>
       ) : (
-        <p>No programs yet. Stay tuned for our upcoming mentorship program.</p>
+        <p>No programs yet. Stay tuned for the next {PROGRAM}.</p>
       )}
       <Earned data={data} />
+      <h2 className="faq-h">How {PROGRAM} works</h2>
+      <MentorshipFaq />
     </div>
   )
 }
