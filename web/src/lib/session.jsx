@@ -104,7 +104,8 @@ const PATHS = {
   result: '/result',
   home: '/home',
 }
-const ENTRY_PATHS = new Set(['/', PATHS.invite, PATHS.signin])
+// Opening these while signed in moves on to the student's page. The landing page (/) is for everyone.
+const ENTRY_PATHS = new Set([PATHS.invite, PATHS.signin])
 
 const SessionContext = createContext(null)
 export const useSession = () => useContext(SessionContext)

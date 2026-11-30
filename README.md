@@ -55,7 +55,7 @@ The six roles, one per RIASEC interest type:
 
 ### Student journey
 
-1. **Home** (`/#/`): community figures, motto, events and alumni. "Discover yourself" opens `/#/discover`, which explains ikigai and the six roles. Its buttons lead to sign-in; "take the quiz" makes sign-up end at the quiz instead of the role picker. Signed-in students are sent from `/#/` to their page, and can reopen the home page at `/#/about` (About tab, or "My campus →" to go back).
+1. **Home** (`/#/`): community figures, motto, events and alumni. "Discover yourself" opens `/#/discover`, which explains ikigai and the six roles. Its buttons lead to sign-in; "take the quiz" makes sign-up end at the quiz instead of the role picker. The landing page shows for everyone, signed in or not; signed-in students get "Go to my campus →" in the hero and "My campus →" in the header, and the About tab brings them back (`/#/about` redirects to `/#/`). Right after sign-in, students still go straight to their own page.
 2. **Sign in** with Google or email and password, from the **Login** button. A link to `/#/start/invite` checks an invite code before sign-in.
 3. **Profile**, one question per screen: name, college, department, passout year (2027 to 2032) and a 10-digit Indian mobile number. A student without an invite code enters it on the last screen. An invite is used up once per student.
 4. **Role**: pick one of the six, or take the optional quiz first.

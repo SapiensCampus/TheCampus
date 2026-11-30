@@ -43,7 +43,8 @@ const ALUMNI = [
 ]
 
 export default function Landing() {
-  const { go } = useSession()
+  const { go, user, profile, homeFor } = useSession()
+  const signedIn = Boolean(user && profile)
   return (
     <>
       <Header />
@@ -70,9 +71,15 @@ export default function Landing() {
               ))}
             </dl>
             <div className="hero-actions">
-              <button type="button" className="btn dark lg" onClick={() => go('/discover')}>
-                Discover yourself ✳
-              </button>
+              {signedIn ? (
+                <button type="button" className="btn dark lg" onClick={() => go(homeFor(profile))}>
+                  Go to my campus →
+                </button>
+              ) : (
+                <button type="button" className="btn dark lg" onClick={() => go('/discover')}>
+                  Discover yourself ✳
+                </button>
+              )}
               <a className="btn lg" href="https://www.linkedin.com/company/sapiens-campus" target="_blank" rel="noreferrer">
                 Follow us
               </a>

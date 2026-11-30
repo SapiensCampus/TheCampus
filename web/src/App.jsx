@@ -35,12 +35,6 @@ function Require({ role = false }) {
   return <Outlet />
 }
 
-function Home() {
-  const { user, profile, homeFor } = useSession()
-  if (user && profile) return <Navigate to={homeFor(profile)} replace />
-  return <Landing />
-}
-
 export default function App() {
   return (
     <SessionProvider>
@@ -64,8 +58,8 @@ function Screens() {
   return (
     <div className="app">
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/about" element={<Landing />} />
+        <Route path="/" element={<Landing />} />
+        <Route path="/about" element={<Navigate to="/" replace />} />
         <Route path="/discover" element={<Discovery />} />
         <Route path="/start/invite" element={<Invite />} />
         <Route path="/start/signin" element={<SignIn />} />
