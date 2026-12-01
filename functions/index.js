@@ -19,7 +19,18 @@ const auth = getAuth();
 const app = express();
 const router = express.Router();
 
-app.use(cors({ origin: true }));
+app.use(cors({
+  origin: (origin, callback) => {
+    const allowed = [
+      "https://sapienscampus-97b6a.web.app",
+      "https://sapienscampus-admin.web.app",
+      "http://localhost:5173",
+      "http://localhost:5174",
+    ];
+    if (!origin || allowed.includes(origin)) return callback(null, true);
+    return callback(new Error("Not allowed by CORS"));
+  },
+}));
 app.use(express.json({ limit: "1mb" }));
 
 const QUESTIONS = db.collection("questions");
@@ -69,6 +80,17 @@ async function sendPublic(res, key, seconds, staleSeconds, load) {
   res.json(hit.body);
 }
 
+/** Simple in-memory rate limiter for public (unauthenticated) endpoints. */
+const publicRateLimit = new Map();
+function rateLimitPublic(key, max = 20, windowMs = 60 * 1000) {
+  const now = Date.now();
+  const record = publicRateLimit.get(key) || [];
+  const recent = record.filter((t) => now - t < windowMs);
+  if (recent.length >= max) fail("Too many requests — try again later", "rate_limited", 429);
+  recent.push(now);
+  publicRateLimit.set(key, recent);
+}
+
 /** Normalize to 10-digit Indian mobile; returns null if invalid. */
 function normalizeMobile(value) {
   let mobile = String(value || "").replace(/\D/g, "");
@@ -78,7 +100,7 @@ function normalizeMobile(value) {
 }
 
 function normalizeInviteCode(input, code) {
-  if (code.length < 3) fail("Invite code must be at least 3 characters");
+  if (code.length < 6) fail("Invite code must be at least 6 characters");
   const maxLimit = Number(input.maxLimit);
   if (!Number.isFinite(maxLimit) || maxLimit < 1) fail("maxLimit must be a positive number");
   return {
@@ -252,6 +274,7 @@ router.get("/questions", (_req, res) =>
 );
 
 router.post("/invites/check", async (req, res) => {
+  rateLimitPublic(`invites:check:${req.ip}`);
   const code = cleanCode(req.body?.code);
   if (!code) fail("Invite code required");
   const snap = await INVITE_CODES.doc(code).get();
@@ -281,6 +304,7 @@ router.get("/colleges/:id/stats", (req, res) => {
 });
 
 router.post("/waitlist", async (req, res) => {
+  rateLimitPublic(`waitlist:${req.ip}`);
   const email = text(req.body?.email).toLowerCase();
   // Honeypot field: bots fill it in.
   if (text(req.body?.company)) return res.json({ ok: true, status: "joined" });
@@ -335,15 +359,17 @@ router.get("/me", requireStudent, async (req, res) => {
  * A college the student typed ("new:<name>") instead of picking. Reuses a same-named entry, else adds it
  * hidden and pending, so it never shows in the public list until an admin activates it.
  */
-async function typedCollege(input, uid) {
+async function typedCollege(input, uid, tx) {
   const name = text(input).replace(/\s+/g, " ").slice(0, 80);
   if (nameKey(name).length < 3) fail("Type your college's full name", "college_required");
-  const { docs } = await COLLEGES.get();
+  const query = tx ? tx.get(COLLEGES) : COLLEGES.get();
+  const { docs } = await query;
   const same = docs.find((d) => nameKey(d.data().name) === nameKey(name));
   if (same) return same.id;
   const slug = slugify(name);
   const ref = !slug || docs.some((d) => d.id === slug) ? COLLEGES.doc() : COLLEGES.doc(slug);
-  await ref.set({ id: ref.id, name, sortOrder: 0, active: false, pending: true, addedBy: uid, createdAt: now(), updatedAt: now() });
+  const setData = { id: ref.id, name, sortOrder: 0, active: false, pending: true, addedBy: uid, createdAt: now(), updatedAt: now() };
+  if (tx) tx.set(ref, setData); else await ref.set(setData);
   return ref.id;
 }
 
@@ -363,18 +389,12 @@ router.post("/me/profile", requireStudent, async (req, res) => {
   }
   if (!mobile) fail("Enter a valid 10-digit mobile number (same number used in campus WhatsApp)", "mobile_invalid");
 
-  if (collegeId.startsWith("new:")) collegeId = await typedCollege(collegeId.slice(4), req.student.uid);
-  const [college, department] = await Promise.all([COLLEGES.doc(collegeId).get(), DEPARTMENTS.doc(departmentId).get()]);
-  // A pending college is one a student typed; it stays usable while an admin reviews it.
-  if (!college.exists || (college.data().active === false && !college.data().pending)) fail("Unknown college", "college_unknown");
-  if (!department.exists || department.data().active === false) fail("Unknown department", "department_unknown");
-
   const saved = {
     email: req.student.email,
     displayName,
     inviteCode,
     collegeId,
-    collegeName: college.data().name || "",
+    collegeName: "",
     departmentId,
     passoutYear: Math.floor(passoutYear),
     mobile,
@@ -385,14 +405,36 @@ router.post("/me/profile", requireStudent, async (req, res) => {
     const userSnap = await tx.get(userRef);
     const inviteSnap = await tx.get(inviteRef);
     const user = userSnap.data();
+
+    // Resolve a typed ("new:") college inside the transaction so it is only written
+    // when every other validation has already passed — no junk records on failure.
+    if (collegeId.startsWith("new:")) {
+      collegeId = await typedCollege(collegeId.slice(4), req.student.uid, tx);
+      saved.collegeId = collegeId;
+    }
+
+    const collegeSnap = await tx.get(COLLEGES.doc(collegeId));
+    const departmentSnap = await tx.get(DEPARTMENTS.doc(departmentId));
+    // A pending college is one a student typed; it stays usable while an admin reviews it.
+    if (!collegeSnap.exists || (collegeSnap.data().active === false && !collegeSnap.data().pending)) {
+      fail("Unknown college", "college_unknown");
+    }
+    saved.collegeName = collegeSnap.data().name || "";
+    if (!departmentSnap.exists || departmentSnap.data().active === false) {
+      fail("Unknown department", "department_unknown");
+    }
+
     // An invite is used once per student; later profile edits keep it.
     if (String(user?.inviteCode || "").toUpperCase() !== inviteCode) {
+      // First-time profile save only: bind and consume the invite code.
+      if (user?.inviteCode) fail("Invite code is already bound to this profile", "invite_bound", 409);
       if (!inviteSnap.exists) fail("Invalid invite code — unlock again with a valid code", "invite_invalid", 404);
       const invite = inviteSnap.data();
       checkInviteUsable(invite);
       tx.set(inviteRef, { consumption: (Number(invite.consumption) || 0) + 1, updatedAt: now() }, { merge: true });
       if (invite.ownerUid) saved.invitedBy = invite.ownerUid;
     }
+
     tx.set(
       userRef,
       { ...saved, updatedAt: now(), ...(userSnap.exists ? {} : { createdAt: now() }) },
@@ -786,7 +828,6 @@ router.use(
 );
 
 app.use("/api", router);
-app.use(router);
 
 // Express 5 sends anything a route or middleware throws here.
 app.use((err, _req, res, _next) => {
@@ -803,7 +844,6 @@ app.use((err, _req, res, _next) => {
 exports.api = onRequest(
   {
     region: "asia-south1",
-    cors: true,
     invoker: "public",
   },
   app
