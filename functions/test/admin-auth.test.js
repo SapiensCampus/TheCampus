@@ -16,16 +16,21 @@ const TOKENS = {
   verified: { uid: "a", email: "sapienscampus@gmail.com", email_verified: true },
   stranger: { uid: "b", email: "stranger@example.com", email_verified: true },
   helper: { uid: "c", email: "helper@example.com", email_verified: true },
+  bound: { uid: "bound-user", email: "bound@example.com", email_verified: true },
 };
 // Stored documents by "collection/id".
 const STORED = {
   "admins/helper@example.com": { role: "admin" },
   "inviteCodes/CAMPUS": { label: "Batch", maxLimit: 5, consumption: 2, active: false },
   "inviteCodes/FRIEND": { label: "Invited by Ana", maxLimit: 5, consumption: 1, active: true, ownerUid: "s1", ownerName: "Ana" },
+  "inviteCodes/AAA": { label: "Old", maxLimit: 10, consumption: 0, active: true },
   "users/s2": { email: "friend@example.com", inviteCode: "friend" },
   "users/s3": { email: "batch@example.com", inviteCode: "CAMPUS" },
   "users/s1": { email: "Student@Example.com" },
   "users/boss": { email: "sapienscampus@gmail.com" },
+  "users/bound-user": { email: "bound@example.com", inviteCode: "AAA" },
+  "colleges/rmk": { name: "RMK Engineering College", active: true },
+  "departments/cse": { name: "CSE", active: true },
 };
 const writes = [];
 // The campus settings hold a private group link; every other document is missing.
@@ -53,7 +58,15 @@ function collection(name) {
 stub("firebase-admin/auth", { getAuth: () => ({ verifyIdToken: async (t) => TOKENS[t] }) });
 stub("firebase-admin/firestore", {
   ...require("firebase-admin/firestore"),
-  getFirestore: () => ({ collection }),
+  getFirestore: () => ({
+    collection,
+    runTransaction: async (fn) =>
+      fn({
+        get: (target) => target.get(),
+        set: (ref, data) => ref.set(data),
+        update: (ref, data) => ref.set(data),
+      }),
+  }),
 });
 
 const { api } = require("../index");
@@ -217,4 +230,19 @@ test("admins see who invited each user: the student who owns the code, else the 
   assert.strictEqual(await invitedBy("s2"), "Ana");
   assert.strictEqual(await invitedBy("s3"), "Code CAMPUS (Batch)");
   assert.strictEqual(await invitedBy("s1"), "");
+});
+
+test("a completed user cannot re-bind to a different invite code (TC-02)", async (t) => {
+  const server = http.createServer(api).listen(0);
+  t.after(() => server.close());
+  const res = await fetch(`http://localhost:${server.address().port}/api/me/profile`, {
+    method: "POST",
+    headers: { authorization: "Bearer bound", "content-type": "application/json" },
+    body: JSON.stringify({ inviteCode: "BBB", collegeId: "rmk", departmentId: "cse", passoutYear: 2028, mobile: "9876543210" }),
+  });
+  assert.strictEqual(res.status, 409);
+  const body = await res.json();
+  assert.strictEqual(body.code, "invite_bound");
+  // BBB was never consumed: it doesn't even exist in the store, so no write occurred.
+  assert.strictEqual(writes.filter((w) => w.code === "BBB").length, 0);
 });
