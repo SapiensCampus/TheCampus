@@ -48,20 +48,28 @@ function Learning({ items }) {
   )
 }
 
-function ApplyForm({ programId }) {
+function ApplyForm({ programId, questions = [] }) {
   const { show } = useProgram()
   const [why, setWhy] = useState('')
+  const [answers, setAnswers] = useState({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const missing = why.trim().length < 10 ? 'Write a sentence about why.' : ''
+  const empty = (q) => !(answers[q.id] || '').length
+  const missing = why.trim().length < 10
+    ? 'Write a sentence about why.'
+    : questions.some((q) => q.required && empty(q)) ? 'Answer the required questions.' : ''
+  const toggle = (q, o) => {
+    const now = answers[q.id] || []
+    setAnswers({ ...answers, [q.id]: now.includes(o) ? now.filter((x) => x !== o) : [...now, o] })
+  }
 
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
     setError('')
     try {
-      show(await applyToProgram({ programId, why }))
+      show(await applyToProgram({ programId, why, answers }))
     } catch (err) {
       setError(err.message)
       setBusy(false)
@@ -75,6 +83,19 @@ function ApplyForm({ programId }) {
         <span className="field-label">Why this role?</span>
         <textarea rows={4} maxLength={600} value={why} onChange={(e) => setWhy(e.target.value)} />
       </label>
+      {questions.map((q) => (
+        <div key={q.id} className="field">
+          <span className="field-label">{q.label}{q.required ? ' *' : ''}</span>
+          {q.type === 'short' && <input maxLength={300} value={answers[q.id] || ''} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} />}
+          {q.type === 'long' && <textarea rows={4} maxLength={2000} value={answers[q.id] || ''} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} />}
+          {q.type === 'one' && q.options.map((o) => (
+            <label key={o}><input type="radio" name={q.id} checked={answers[q.id] === o} onChange={() => setAnswers({ ...answers, [q.id]: o })} /> {o}</label>
+          ))}
+          {q.type === 'many' && q.options.map((o) => (
+            <label key={o}><input type="checkbox" checked={(answers[q.id] || []).includes(o)} onChange={() => toggle(q, o)} /> {o}</label>
+          ))}
+        </div>
+      ))}
       {error && <p className="form-error" role="alert">{error}</p>}
       {missing && <p className="muted">{missing}</p>}
       <button type="submit" className="btn dark lg block" disabled={busy || Boolean(missing)}>
@@ -104,7 +125,7 @@ function OpenProgram({ program, roleId, elsewhere }) {
       ) : (
         <>
           <p>You’re applying as a <strong>{roleName(roleId)}</strong> learner. <Link to="/role">Change role</Link></p>
-          <ApplyForm programId={program.id} />
+          <ApplyForm programId={program.id} questions={program.questions} />
         </>
       )}
     </>

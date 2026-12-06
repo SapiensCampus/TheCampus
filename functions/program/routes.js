@@ -190,8 +190,8 @@ function createProgramRouter({
     const applications = all(enrollmentSnap)
       .filter((e) => e.programId === id || inside.has(e.tribeId))
       .sort((a, b) => String(a.appliedOn).localeCompare(String(b.appliedOn)))
-      .map(({ uid, tribeId, roleId, name, email, collegeId, pathTitle, why, status, appliedOn }) => ({
-        uid, tribeId, roleId: inside.get(tribeId)?.roleId || roleId, name, email, collegeId, pathTitle, why, status, appliedOn,
+      .map(({ uid, tribeId, roleId, name, email, collegeId, pathTitle, why, answers, status, appliedOn }) => ({
+        uid, tribeId, roleId: inside.get(tribeId)?.roleId || roleId, name, email, collegeId, pathTitle, why, answers: answers || {}, status, appliedOn,
       }));
     const inviters = await getInviters(applications.map((a) => a.uid));
     res.json({ ok: true, applications: applications.map((a) => ({ ...a, invitedBy: inviters.get(a.uid) || "" })) });
@@ -640,6 +640,7 @@ function createProgramRouter({
         email: email || "",
         collegeId: learner.collegeId || "",
         ...logic.normalizeApplication(req.body, careers),
+        answers: logic.normalizeAnswers(program.questions, req.body?.answers),
         status: "applied",
         track: null,
         mentorEmail: null,

@@ -153,3 +153,14 @@ test("program wording keeps only complete FAQ entries and caps the count", () =>
   assert.deepStrictEqual(logic.normalizeWording(undefined), { name: "", tagline: "", faq: [] });
   assert.throws(() => logic.normalizeWording({ faq: Array(11).fill({ q: "q", a: "a" }) }), /10 questions/);
 });
+
+test("application form questions validate answers", () => {
+  const logic = require("../program/logic");
+  const qs = logic.normalizeQuestions([
+    { label: "Name a project", type: "short", required: true },
+    { label: "Tools", type: "many", options: ["a", "b"] },
+  ]);
+  assert.throws(() => logic.normalizeQuestions([{ label: "x", type: "one", options: ["a"] }]));
+  assert.throws(() => logic.normalizeAnswers(qs, {}));
+  assert.deepEqual(logic.normalizeAnswers(qs, { [qs[0].id]: "Hi", [qs[1].id]: ["a", "zzz"] }), { [qs[0].id]: "Hi", [qs[1].id]: ["a"] });
+});

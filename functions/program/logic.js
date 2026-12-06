@@ -5,6 +5,8 @@
  * Inside a program, one "tribe" per role holds the weeks, seats and mentors.
  */
 
+const { randomBytes } = require("crypto");
+
 const ROLE_IDS = ["builders", "hackers", "creators", "connectors", "leaders", "planners"];
 const WEEKS = 4;
 const MAX_ITEMS = 12;
@@ -92,7 +94,43 @@ function normalizeProgram(input = {}) {
   if (!isDate(endDate) || endDate < lastDay(startDate)) {
     fail(`The program runs four weeks, so it can end on ${lastDay(startDate)} at the earliest.`);
   }
-  return { title, startDate, endDate, ...normalizeWording(input) };
+  return { title, startDate, endDate, ...normalizeWording(input), questions: normalizeQuestions(input.questions) };
+}
+
+const QUESTION_TYPES = ["short", "long", "one", "many"];
+
+/** The admin's extra application questions, like a Google Form. Ids are kept so answers stay tied to a question. */
+function normalizeQuestions(input) {
+  const list = Array.isArray(input) ? input : [];
+  if (list.length > 20) fail("Keep the form to 20 questions.");
+  return list.map((q, i) => {
+    const label = text(q?.label, 200);
+    if (!label) fail(`Question ${i + 1} needs its text.`);
+    const type = QUESTION_TYPES.includes(q?.type) ? q.type : "short";
+    const choice = type === "one" || type === "many";
+    const options = choice ? [...new Set((Array.isArray(q?.options) ? q.options : []).map((o) => text(o, 100)).filter(Boolean))] : [];
+    if (choice && options.length < 2) fail(`“${label}” needs at least two choices.`);
+    return { id: text(q?.id, 20) || randomBytes(5).toString("hex"), label, type, options, required: q?.required === true };
+  });
+}
+
+/** Checks a student's answers against the program's questions and keeps only what was asked. */
+function normalizeAnswers(questions = [], input = {}) {
+  const answers = {};
+  for (const q of questions) {
+    const raw = input?.[q.id];
+    let value;
+    if (q.type === "many") {
+      value = (Array.isArray(raw) ? raw : []).filter((o) => q.options.includes(o));
+    } else if (q.type === "one") {
+      value = q.options.includes(raw) ? raw : "";
+    } else {
+      value = text(raw, q.type === "long" ? 2000 : 300);
+    }
+    if (q.required && !value.length) fail(`Answer “${q.label}” before applying.`);
+    if (value.length) answers[q.id] = value;
+  }
+  return answers;
 }
 
 /** What the public site says about the mentorship. Empty fields fall back to the site's own wording. */
@@ -353,6 +391,7 @@ const programSummary = (program) => ({
   title: program.title,
   startDate: program.startDate,
   endDate: program.endDate,
+  questions: program.questions || [],
 });
 
 function normalizeApplication(input = {}, careers = []) {
@@ -528,6 +567,8 @@ module.exports = {
   normalizeTribe,
   normalizeProgram,
   normalizeWording,
+  normalizeAnswers,
+  normalizeQuestions,
   programFields,
   isOver,
   signupBlockers,

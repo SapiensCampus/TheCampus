@@ -80,7 +80,7 @@ export function Applications({ tribe, onTribe }) {
 }
 
 /** One application with its approve and decline buttons. `closed` means no new approvals. */
-export function ApplicationRow({ row: r, role, college, closed, busy, onDecide, onView }) {
+export function ApplicationRow({ row: r, role, college, closed, busy, onDecide, onView, questions = [] }) {
   return (
     <li className="app-row">
       {role && <img src={roleAvatar(role)} alt="" width="40" height="40" />}
@@ -93,6 +93,9 @@ export function ApplicationRow({ row: r, role, college, closed, busy, onDecide, 
           {[role && roleName(role), r.pathTitle, college].filter(Boolean).join(', ')}
         </p>
         <p className="why">{r.why}</p>
+        {questions.map((q) => r.answers?.[q.id] && (
+          <p key={q.id} className="muted"><strong>{q.label}</strong> {[].concat(r.answers[q.id]).join(', ')}</p>
+        ))}
         <p className="muted">
           {r.email}, applied {showDate(r.appliedOn)}
           {r.invitedBy && `, invited by ${r.invitedBy}`}

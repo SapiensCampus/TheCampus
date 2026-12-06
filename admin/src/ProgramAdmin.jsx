@@ -10,6 +10,55 @@ import { Pager, usePage } from './ui'
 
 const ROLES = ['builders', 'hackers', 'creators', 'connectors', 'leaders', 'planners']
 
+const TYPES = [['short', 'Short answer'], ['long', 'Long answer'], ['one', 'Choose one'], ['many', 'Choose multiple']]
+
+/** The extra questions students answer when they apply, like a Google Form. */
+function QuestionsEditor({ questions, onChange }) {
+  const set = (i, patch) => onChange(questions.map((q, j) => (j === i ? { ...q, ...patch } : q)))
+  const move = (i, d) => {
+    const next = [...questions]
+    ;[next[i], next[i + d]] = [next[i + d], next[i]]
+    onChange(next)
+  }
+  return (
+    <div className="stack">
+      {questions.map((q, i) => (
+        <fieldset key={q.id || i} className="stack">
+          <label className="field">
+            <span>Question {i + 1}</span>
+            <input maxLength={200} value={q.label} onChange={(e) => set(i, { label: e.target.value })} />
+          </label>
+          <div className="row">
+            <select aria-label="Answer type" value={q.type} onChange={(e) => set(i, { type: e.target.value })}>
+              {TYPES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+            <label><input type="checkbox" checked={q.required} onChange={(e) => set(i, { required: e.target.checked })} /> Required</label>
+            <button type="button" className="btn sm" disabled={!i} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
+            <button type="button" className="btn sm" disabled={i === questions.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
+            <button type="button" className="btn sm" onClick={() => onChange(questions.filter((_, j) => j !== i))}>Remove</button>
+          </div>
+          {(q.type === 'one' || q.type === 'many') && (
+            <label className="field">
+              <span>Choices, one per line</span>
+              <textarea rows={4} value={q.optionsText ?? q.options.join('\n')} onChange={(e) => set(i, { optionsText: e.target.value })} />
+            </label>
+          )}
+        </fieldset>
+      ))}
+      <button type="button" className="btn sm" disabled={questions.length >= 20} onClick={() => onChange([...questions, { label: '', type: 'short', options: [], required: false }])}>
+        Add question
+      </button>
+    </div>
+  )
+}
+
+/** Turns the editor's rows into what the server stores. */
+const cleanQuestions = (list) =>
+  list.map(({ optionsText, ...q }) => ({
+    ...q,
+    options: optionsText === undefined ? q.options : optionsText.split('\n').map((o) => o.trim()).filter(Boolean),
+  }))
+
 const emptyWeek = () => ({ goal: '', passCriteria: '', items: [] })
 const blankTribe = (program, roleId, approved = 0) => ({
   id: '',
@@ -54,6 +103,7 @@ function ProgramForm({ program, previous, onSaved, onClose }) {
   const [name, setName] = useState(words?.name || '')
   const [tagline, setTagline] = useState(words?.tagline || '')
   const [faq, setFaq] = useState(faqToText(words?.faq))
+  const [questions, setQuestions] = useState(program?.questions || previous?.questions || [])
   const [startDate, setStart] = useState(program?.startDate || '')
   const [endDate, setEnd] = useState(program?.endDate || '')
   const [busy, setBusy] = useState(false)
@@ -72,10 +122,10 @@ function ProgramForm({ program, previous, onSaved, onClose }) {
     setError('')
     setMessage('')
     try {
-      const questions = textToFaq(faq)
-      const unanswered = questions.find((item) => !item.a)
+      const faqItems = textToFaq(faq)
+      const unanswered = faqItems.find((item) => !item.a)
       if (unanswered) throw new Error(`Add an answer under “${unanswered.q}”, on the next line.`)
-      const res = await saveProgram(program?.id || '', { title, startDate, endDate, name, tagline, faq: questions })
+      const res = await saveProgram(program?.id || '', { title, startDate, endDate, name, tagline, faq: faqItems, questions: cleanQuestions(questions) })
       setMessage(program ? 'Saved. Its tribes now use these dates.' : '')
       await onSaved(res.program)
     } catch (err) {
@@ -117,6 +167,9 @@ function ProgramForm({ program, previous, onSaved, onClose }) {
         <textarea rows={10} value={faq} onChange={(e) => { setFaq(e.target.value); setMessage('') }} placeholder={'Who mentors me?\nAlumni and working professionals from the community.\n\nHow much time does it take?\nAbout 5–8 hours a week.'} />
         <small className="muted">Question on one line, answer below it, a blank line before the next question.</small>
       </label>
+      <h3>Application form</h3>
+      <p className="muted">Extra questions students answer when they apply. They always also say why they want the role.</p>
+      <QuestionsEditor questions={questions} onChange={(q) => { setQuestions(q); setMessage('') }} />
       {error && <p className="flash err" role="alert">{error}</p>}
       {message && <p className="flash ok" role="status">{message}</p>}
       <div className="row">
@@ -235,6 +288,7 @@ function ProgramApplications({ program, students, filter, onFilter, colleges, on
               busy={busy}
               onDecide={decide}
               onView={setProfile}
+              questions={program.questions}
             />
           ))}
         </ul>
