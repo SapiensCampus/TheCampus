@@ -1,0 +1,433 @@
+/* ——— Home: What we do — a bento of real things ——— */
+.wwd {
+  --f: "Figtree", "DM Sans", system-ui, sans-serif;
+  --hand: "DynaPuff", system-ui, sans-serif;
+  --ink-soft: #141414b8;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  padding: 104px 0 112px;
+  border-top: var(--b);
+  background: #fffdf7;
+  font-family: var(--f);
+  color: #141414;
+}
+
+/* Head */
+.wwd-head {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 48px;
+}
+
+.wwd h2 {
+  font-family: var(--f);
+  font-size: clamp(42px, 7vw, 76px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.wwd h2 em {
+  position: relative;
+  display: inline-block;
+  font: 600 1.18em/0.8 var(--hand);
+  letter-spacing: 0;
+  font-style: normal;
+  padding: 0 0.08em;
+  z-index: 0;
+}
+
+/* marker swipe behind the handwritten words */
+.wwd h2 em::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -0.04em;
+  right: -0.06em;
+  bottom: 0.02em;
+  height: 0.42em;
+  background: var(--y);
+  border-radius: 0.2em 0.5em 0.3em 0.6em;
+  transform: rotate(-2deg);
+}
+
+.wwd-lead {
+  max-width: 44ch;
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+/* Bento */
+.wwd-bento {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+}
+
+.wwd-tile {
+  --tone: #ffe58a;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 320px;
+  padding: 28px;
+  border-radius: 28px;
+  background: var(--tone);
+}
+
+.wwd-tile.mentorship { --tone: #cff5b8; }
+.wwd-tile.buildathons { --tone: #ffd3c6; }
+.wwd-tile.products { --tone: #c4e9ff; }
+
+.wwd-copy {
+  position: relative;
+  z-index: 3;
+  max-width: 31ch;
+}
+
+.wwd-tile h3 {
+  font-family: var(--f);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  margin-bottom: 10px;
+}
+
+.wwd-tile p {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.wwd-pill {
+  position: absolute;
+  z-index: 3;
+  top: 24px;
+  right: 24px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: #ffffffb3;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Meetups: a fan of polaroids */
+.wwd-polaroids {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 300px;
+}
+
+.wwd-polaroid {
+  --w: 196px;
+  --r: 0deg;
+  position: absolute;
+  bottom: 18px;
+  left: calc(50% - var(--w) / 2);
+  width: var(--w);
+  margin: 0;
+  padding: 9px 9px 40px;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px #0000001f, 0 22px 34px -16px #00000066;
+  transform: translateX(var(--x, 0)) rotate(var(--r));
+  transition: transform 640ms var(--ease);
+}
+
+.wwd-polaroid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.wwd-polaroid span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  text-align: center;
+  font: 600 22px/1 var(--hand);
+  color: #141414;
+}
+
+.wwd-polaroid.p1 { --x: -62%; --r: -9deg; bottom: 6px; }
+.wwd-polaroid.p2 { --x: 0%; --r: 3deg; bottom: 34px; z-index: 2; }
+.wwd-polaroid.p3 { --x: 62%; --r: 10deg; bottom: 0; }
+
+.wwd-tile .wwd-hand {
+  position: absolute;
+  z-index: 3;
+  left: 30px;
+  top: 160px;
+  font: 600 25px/1.05 var(--hand);
+  color: #141414;
+  transform: rotate(-4deg);
+}
+
+/* Mentorship: the six role mascots as stickers */
+.wwd-roles {
+  list-style: none;
+  margin: 28px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.wwd-roles li {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px #fff, 0 16px 22px -12px #0000005c;
+  transform: rotate(calc((var(--i) - 2.5) * 3deg));
+  transition: transform 520ms var(--ease);
+  transition-delay: calc(var(--i) * 45ms);
+}
+
+.wwd-roles img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 7px;
+  object-fit: contain;
+}
+
+/* Buildathons: three sticky notes */
+.wwd-notes {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: -16px;
+  height: 138px;
+}
+
+.wwd-note {
+  position: absolute;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  font: 600 31px/1 var(--hand);
+  box-shadow: 0 1px 1px #0000001a, 0 16px 20px -12px #00000059;
+  transition: transform 560ms var(--ease);
+}
+
+.wwd-note.n1 { left: 0; background: var(--y); transform: rotate(-9deg); }
+.wwd-note.n2 { left: calc(50% - 54px); bottom: 22px; background: #fff; transform: rotate(4deg); z-index: 1; }
+.wwd-note.n3 { right: 0; background: #d2ffb6; transform: rotate(-3deg); }
+
+/* Product dev: a phone home screen, room for more apps */
+.wwd-phone {
+  position: absolute;
+  left: 50%;
+  bottom: -44px;
+  width: 214px;
+  height: 196px;
+  margin-left: -107px;
+  padding: 10px;
+  border-radius: 34px;
+  background: #141414;
+  box-shadow: 0 26px 40px -18px #0000007a;
+  transition: transform 560ms var(--ease);
+}
+
+.wwd-screen {
+  height: 100%;
+  padding: 18px 14px;
+  border-radius: 25px;
+  background: #fffdf7;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: start;
+  gap: 12px 8px;
+}
+
+.wwd-app {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.wwd-app i {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  font: 800 17px/1 var(--f);
+  font-style: normal;
+  letter-spacing: -0.04em;
+  box-shadow: inset 0 -2px 0 #0000001f;
+}
+
+.wwd-app.cs i { background: #141414; color: var(--y); }
+.wwd-app.es i { background: var(--y); color: #141414; }
+
+.wwd-app.soon::before {
+  content: "";
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  border: 2px dashed #14141433;
+}
+
+/* Hover: each tile's object reacts */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .meetups:hover .p1 { transform: translate(calc(var(--x) - 14px), -10px) rotate(-14deg); }
+  .meetups:hover .p2 { transform: translate(0, -20px) rotate(0deg); }
+  .meetups:hover .p3 { transform: translate(calc(var(--x) + 14px), -8px) rotate(15deg); }
+
+  .mentorship:hover .wwd-roles li { transform: translateY(-10px) rotate(0deg); }
+
+  .buildathons:hover .n1 { transform: translate(-6px, -14px) rotate(-14deg); }
+  .buildathons:hover .n2 { transform: translateY(-20px) rotate(0deg); }
+  .buildathons:hover .n3 { transform: translate(6px, -12px) rotate(4deg); }
+
+  .products:hover .wwd-phone { transform: translateY(-16px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wwd-polaroid,
+  .wwd-roles li,
+  .wwd-note,
+  .wwd-phone {
+    transition: none;
+  }
+}
+
+/* Phones */
+@media (max-width: 639px) {
+  .wwd {
+    padding: 72px 0 80px;
+  }
+
+  .wwd-tile.meetups {
+    min-height: 500px;
+  }
+
+  .wwd-polaroid {
+    --w: 148px;
+  }
+
+  .wwd-tile .wwd-hand {
+    top: 168px;
+    font-size: 22px;
+  }
+
+  .wwd-tile.mentorship {
+    min-height: 0;
+  }
+}
+
+/* Tablet: meetups and mentorship full width, the two small tiles side by side */
+@media (min-width: 640px) {
+  .wwd-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wwd-tile.meetups,
+  .wwd-tile.mentorship {
+    grid-column: 1 / -1;
+  }
+
+  .wwd-tile.meetups {
+    min-height: 540px;
+  }
+
+  .wwd-tile.mentorship {
+    min-height: 300px;
+  }
+
+  .wwd-roles {
+    position: absolute;
+    right: 28px;
+    bottom: 28px;
+    margin: 0;
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .wwd-roles li {
+    width: 92px;
+    height: 92px;
+  }
+
+  .wwd-roles li + li {
+    margin-left: -14px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 899px) {
+  .wwd-roles li {
+    width: 78px;
+    height: 78px;
+  }
+}
+
+/* Desktop bento */
+@media (min-width: 960px) {
+  .wwd {
+    padding: 88px 0 104px;
+  }
+
+  .wwd-head {
+    grid-template-columns: 1.3fr 1fr;
+    align-items: end;
+    gap: 40px;
+    margin-bottom: 40px;
+  }
+
+  .wwd-lead {
+    justify-self: end;
+    margin-bottom: 8px;
+  }
+
+  .wwd-bento {
+    grid-template-columns: 1.3fr 1fr 1fr;
+    grid-template-rows: 300px 300px;
+  }
+
+  .wwd-tile.meetups {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    min-height: 0;
+  }
+
+  .wwd-tile.mentorship {
+    grid-column: 2 / 4;
+    grid-row: 1;
+    min-height: 0;
+  }
+
+  .wwd-tile.buildathons { grid-column: 2; grid-row: 2; }
+  .wwd-tile.products { grid-column: 3; grid-row: 2; }
+
+  .wwd-polaroids {
+    height: 360px;
+  }
+
+  .wwd-polaroid {
+    --w: 248px;
+  }
+}
+
+/* accents in DynaPuff (was Caveat) */
+.wwd h2 em { font: 700 0.92em/0.95 var(--hand); letter-spacing: -0.01em; }
+.wwd-polaroid span { font: 700 16px/1 var(--hand); }
+.wwd-tile .wwd-hand { font: 700 19px/1.15 var(--hand); }
+.wwd-note { font: 700 24px/1 var(--hand); }
