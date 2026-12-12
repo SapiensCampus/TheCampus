@@ -1,186 +1,512 @@
+import { useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import { useSession } from '../lib/session'
-import { Footer, Header } from '../components/Chrome'
-import january from '../../Explore/assets/meetups/january-meetup.jpg'
-import february from '../../Explore/assets/meetups/february-meetup.jpg'
-import march from '../../Explore/assets/meetups/march-meetup.jpg'
-import april from '../../Explore/assets/meetups/april-meetup.jpg'
-import may from '../../Explore/assets/meetups/may-meetup.jpg'
-import june from '../../Explore/assets/meetups/june-meetup.jpg'
-import justin from '../assets/alumni/justin.jpg'
-import keerthana from '../assets/alumni/keerthana.jpg'
-import mahaveer from '../assets/alumni/mahaveer.jpg'
-import koushik from '../assets/alumni/koushik.jpg'
+import WhatWeDo from '../components/WhatWeDo'
+import LufyRunner from './landing/LufyRunner'
+import TypeGarden from './landing/TypeGarden'
+import RoleWord from './landing/RoleWord'
+import NavBar from './landing/NavBar'
+import { Arrow, ArrowUpRight, Instagram, Linkedin, Sparkle } from './landing/icons'
+import {
+  BRANDS, JOB_FAIRS, MEETUPS, PRODUCTS, SOCIALS, STORIES, TEAM, deck,
+} from './landing/data'
+import './landing/landing.css'
 
-// Figures: followers from the community team; events and colleges as shown on codesapiens.in.
-const STATS = [
-  ['3500+', 'Followers'],
-  ['50+', 'Colleges'],
-  ['20+', 'Events'],
+const NAV = [
+  ['What we do', 'what-we-do'],
+  ['Events', 'done'],
+  ['Products', 'products'],
+  ['Team', 'team'],
 ]
 
-const MOTTO = [
-  ['Explore', 'Network beyond your campus and explore knowledge you won’t find in a classroom.'],
-  ['Evelve', 'Discover who you are, and evelve into a better version of yourself.'],
-  ['Engineer', 'Build real projects and showcase what you create to the community.'],
-]
+const TICKER = ['Join the campus', 'Explore', 'Evelve', 'Engineer', 'Meet every month', 'Build with friends']
 
-// Newest first. Source: codesapiens.in/events.html
-const EVENTS = [
-  { img: june, when: 'June 2026', name: 'Alumni Meetup', text: 'Alumni and students together at M2P.' },
-  { img: may, when: 'May 2026', name: 'Summer Fest 2026', text: 'With Namma Flutter, Nexora and Google Student Ambassadors.' },
-  { img: april, when: 'April 2026', name: 'TamilPreneur collab', text: 'Gathered in person at ONE M2P.' },
-  { img: march, when: 'March 2026', name: 'March Meetup', text: 'A SheBuilds collaboration at Mako IT Labs.' },
-  { img: february, when: 'February 2026', name: 'February Meetup', text: 'Free and open source, at YUNIQ.' },
-  { img: january, when: 'January 2026', name: 'January Meetup', text: 'The first gathering of the year, at YUNIQ.' },
-]
+// The app uses a hash router, so in-page links scroll by hand instead of changing the hash.
+function jumpTo(e, id) {
+  e.preventDefault()
+  const el = document.getElementById(id)
+  if (!el) return
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  el.focus({ preventScroll: true })
+}
 
-// Photo, college and current work from each LinkedIn profile, November 2026.
-const ALUMNI = [
-  { name: 'Justin Benito', photo: justin, college: 'SSN College of Engineering', now: 'Builds design-first products at Lime Green Studios', url: 'https://www.linkedin.com/in/justinbenito/' },
-  { name: 'Keerthana M G', photo: keerthana, college: 'Rajalakshmi Engineering College', now: 'Backend Engineer at HappyFox', url: 'https://www.linkedin.com/in/keerthana-m-g-12ba59256/' },
-  { name: 'Mahaveer A', photo: mahaveer, college: 'Panimalar Engineering College', now: 'Software Engineer at CaratLane', url: 'https://www.linkedin.com/in/mahaveer1013/' },
-  { name: 'Koushik Ram', photo: koushik, college: 'Panimalar Engineering College', now: 'Product security at Logitech', url: 'https://www.linkedin.com/in/koushik-ram-118495239/' },
-]
+function SectionLink({ to, className, children }) {
+  return (
+    <a href={`#/?s=${to}`} className={className} onClick={(e) => jumpTo(e, to)}>
+      {children}
+    </a>
+  )
+}
+
+function Carousel({ label, children, className = '' }) {
+  const track = useRef(null)
+  const move = (dir) => {
+    const el = track.current
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: 'smooth' })
+  }
+  return (
+    <div className={`ln-carousel ${className}`}>
+      <div className="ln-carousel-ctrl">
+        <button type="button" className="ln-round" onClick={() => move(-1)} aria-label={`Previous ${label}`}>
+          <Arrow dir="left" />
+        </button>
+        <button type="button" className="ln-round" onClick={() => move(1)} aria-label={`Next ${label}`}>
+          <Arrow />
+        </button>
+      </div>
+      <ul className="ln-track" ref={track} aria-label={label}>
+        {children}
+      </ul>
+    </div>
+  )
+}
+
+// Team cards hang from one string that scrolls sideways.
+function TeamLine({ members }) {
+  const line = useRef(null)
+  const row = useRef(null)
+
+  // the cards swing on a spring when the string moves: sideways scroll mostly, page scroll a little
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const el = line.current
+    let a = 0, v = 0, raf = 0, lastX = el.scrollLeft, lastY = window.scrollY, last = 0
+    const step = (t) => {
+      const dt = last ? Math.min((t - last) / 1000, 1 / 30) : 1 / 60
+      last = t
+      v += (-90 * a - 7 * v) * dt
+      a += v * dt
+      a = Math.max(-6, Math.min(6, a))
+      row.current?.style.setProperty('--swing', a.toFixed(3))
+      if (Math.abs(a) > 0.02 || Math.abs(v) > 0.02) raf = requestAnimationFrame(step)
+      else { a = 0; v = 0; raf = 0; last = 0; row.current?.style.setProperty('--swing', '0') }
+    }
+    const kick = (impulse) => {
+      v += impulse
+      if (!raf) raf = requestAnimationFrame(step)
+    }
+    const onLine = () => { const dx = el.scrollLeft - lastX; lastX = el.scrollLeft; kick(-dx * 0.5) }
+    const onPage = () => {
+      const dy = window.scrollY - lastY
+      lastY = window.scrollY
+      const r = el.getBoundingClientRect()
+      if (r.bottom > 0 && r.top < window.innerHeight) kick(-dy * 0.15)
+    }
+    el.addEventListener('scroll', onLine, { passive: true })
+    window.addEventListener('scroll', onPage, { passive: true })
+    return () => { el.removeEventListener('scroll', onLine); window.removeEventListener('scroll', onPage); cancelAnimationFrame(raf) }
+  }, [])
+  const move = (dir) => {
+    const el = line.current
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.75, behavior: 'smooth' })
+  }
+  return (
+    <div className="tm">
+      <div className="ln-carousel-ctrl tm-ctrl">
+        <button type="button" className="ln-round" onClick={() => move(-1)} aria-label="Previous team members">
+          <Arrow dir="left" />
+        </button>
+        <button type="button" className="ln-round" onClick={() => move(1)} aria-label="Next team members">
+          <Arrow />
+        </button>
+      </div>
+      <div className="tm-line" ref={line}>
+        <div className="tm-track">
+          <svg className="tm-string" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,8 L100,8" />
+          </svg>
+          <ul className="tm-row" aria-label="Team" ref={row}>
+            {members.map((m, i) => {
+              return (
+                <li
+                  key={m.name}
+                  className={`tm-col t-${m.tone}`}
+                  style={{
+                    '--anchor': '8px',
+                    '--drop': '36px',
+                    '--tilt': `${[-1.2, 0.8, -0.5, 1, -0.8, 0.5, -1, 0.7][i % 8]}deg`,
+                    '--m': [1, 0.85, 1.1, 0.9, 1.05, 0.8, 1, 0.92][i % 8],
+                    '--i': i,
+                  }}
+                >
+                  <div className="tm-hang">
+                    <span className="tm-thread" aria-hidden="true" />
+                    <span className="tm-clip" aria-hidden="true" />
+                    <article className="tm-card">
+                      <p className="tm-meta">
+                        <span>Sapiens · team</span>
+                        <span>#{String(i + 1).padStart(2, '0')}</span>
+                      </p>
+                      <div className="tm-photo">
+                        <img src={m.photo} alt="" loading="lazy" style={m.pos ? { objectPosition: m.pos } : undefined} />
+                      </div>
+                      <h3>{m.name}</h3>
+                      <p className="tm-role">{m.role}</p>
+                    </article>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function Landing() {
-  const { go, user, profile, homeFor } = useSession()
+  const { go, goLogin, user, profile, homeFor } = useSession()
   const signedIn = Boolean(user && profile)
+  const join = () => (signedIn ? go(homeFor(profile)) : go('/discover'))
+  const joinLabel = signedIn ? 'Go to my campus' : 'Join the campus'
+
   return (
-    <>
-      <Header />
-      <section className="hero-band">
-        <div className="wrap hero">
-          <div>
-            <p className="eyebrow">
-              <span className="star" aria-hidden="true">✳</span>
-              Student-run · Non-profit · Since 2023
-            </p>
-            <h1>
-              Tamil Nadu’s largest <span className="hl">inter-college</span> campus.
+    <div className="ln">
+      <SectionLink to="main" className="ln-skip">Skip to content</SectionLink>
+
+      <NavBar SectionLink={SectionLink} signedIn={signedIn} join={join} joinLabel={joinLabel} goLogin={goLogin} />
+
+      <main id="main" tabIndex={-1}>
+        {/* ——— 1. Hero: headline in the middle, stickers all round it ——— */}
+        <section className="sd-hero" aria-labelledby="hero-h">
+          <div className="sd-copy">
+            <h1 id="hero-h">
+              <span className="hw" style={{ '--d': 0 }}>Find</span>{' '}
+              <span className="hw" style={{ '--d': 1 }}>your</span>{' '}
+              <span className="hw" style={{ '--d': 2 }}><RoleWord /></span>
+              <br />
+              <span className="hw" style={{ '--d': 3 }}>beyond</span>{' '}
+              <span className="hw" style={{ '--d': 4 }}>college.</span>
             </h1>
-            <p className="hero-desc">
-              SapiensCampus brings students from across colleges together to meet, share and build. By the students,{' '}
-              <em>for the students.</em>
+            <p className="sd-sub hp-late">
+              Tamil Nadu’s student-run, inter-college community. Meetups, mentors and buildathons with
+              students from every campus.
             </p>
-            <dl className="stats">
-              {STATS.map(([figure, label]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{figure}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="hero-actions">
-              {signedIn ? (
-                <button type="button" className="btn dark lg" onClick={() => go(homeFor(profile))}>
-                  Go to my campus →
-                </button>
-              ) : (
-                <button type="button" className="btn dark lg" onClick={() => go('/discover')}>
-                  Discover yourself ✳
-                </button>
+            <div className="nb-cta hp-late">
+              <button type="button" className="nb-btn yellow" onClick={join}>
+                {joinLabel} <Arrow />
+              </button>
+              <SectionLink to="what-we-do" className="nb-btn">
+                See what we do
+              </SectionLink>
+            </div>
+          </div>
+        </section>
+
+        {/* meetup prints resting on the ribbon */}
+        <ul className="hp-row" aria-label="Recent meetups">
+          {MEETUPS.slice(0, 6).map((m, i) => (
+            <li
+              key={m.when}
+              className="hp-card"
+              style={{ '--i': i, '--t': `${[-9, -5, -1.5, 1.5, 5, 9][i]}deg`, '--y': `${[10, 4, 0, 0, 4, 10][i]}px` }}
+            >
+              <img src={m.img} alt={`${m.name}, ${m.when}`} loading="eager" />
+              {(i === 0 || i === 5) && (
+                <span className={`hp-tag hp-tag--${i ? 'r' : 'l'}`} aria-hidden="true">{m.name}</span>
               )}
-              <a className="btn lg" href="https://www.linkedin.com/company/sapiens-campus" target="_blank" rel="noreferrer">
-                Follow us
+            </li>
+          ))}
+        </ul>
+
+        <div className="ln-ticker" aria-hidden="true">
+          <div className="ln-ticker-run">
+            {[0, 1].map((k) => (
+              <span key={k}>
+                {TICKER.map((t) => (
+                  <span key={t}>
+                    {t}
+                    <Sparkle className="ln-ticker-star" />
+                  </span>
+                ))}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* ——— 2. Stories ——— */}
+        <section className="ln-sec ln-stories" aria-labelledby="stories-h">
+          <div className="ln-wrap">
+            <div className="ln-sec-head">
+              <h2 id="stories-h">
+                Sapiens, all over <span className="ln-hand-em ln-tagword">Tamil Nadu.</span>
+              </h2>
+              <p className="ln-sr">They came to a meetup once. Here’s where they are now.</p>
+              <div className="ln-seal" aria-hidden="true">
+                <svg viewBox="0 0 200 200">
+                  <defs>
+                    <path id="ln-ring" d="M100,100 m-74,0 a74,74 0 1,1 148,0 a74,74 0 1,1 -148,0" />
+                  </defs>
+                  <text>
+                    <textPath href="#ln-ring" textLength="462" lengthAdjust="spacing">ONE MEETUP ✦ MANY PATHS ✦ ALL SAPIENS ✦</textPath>
+                  </text>
+                </svg>
+                <img src="/lufy-icon.webp" alt="" />
+              </div>
+            </div>
+            <Carousel label="stories">
+              {STORIES.map((s) => (
+                <li key={s.name} className={`ln-story t-${s.tone}`}>
+                  <img src={s.photo} alt="" width="88" height="88" loading="lazy" />
+                  <h3>{s.name}</h3>
+                  <dl>
+                    <div>
+                      <dt>Started at</dt>
+                      <dd>{s.from}</dd>
+                    </div>
+                    <div>
+                      <dt>Now</dt>
+                      <dd>{s.now}</dd>
+                    </div>
+                  </dl>
+                  <a href={s.url} target="_blank" rel="noreferrer" className="ln-story-link">
+                    {s.name.split(' ')[0]} on LinkedIn <ArrowUpRight />
+                  </a>
+                </li>
+              ))}
+              <li className="ln-story ln-story-next">
+                <p className="ln-hand">your story here</p>
+                <h3>Next could be you.</h3>
+                <p>Come to one meetup and see where it takes you.</p>
+                <button type="button" className="nb-btn yellow sm" onClick={join}>
+                  {joinLabel}
+                </button>
+              </li>
+            </Carousel>
+          </div>
+        </section>
+
+        {/* ——— 3. What we do ——— */}
+        <div id="what-we-do" tabIndex={-1}>
+          <WhatWeDo />
+        </div>
+
+        {/* ——— 4. What we've done ——— */}
+        <section id="done" tabIndex={-1} className="ln-sec ln-done" aria-labelledby="done-h">
+          <div className="ln-wrap">
+            <div className="ln-sec-head">
+              <h2 id="done-h">
+                What we’ve done <span className="ln-hand-em ln-tagword ln-tagword--y">so far.</span>
+              </h2>
+              <p className="ln-stat">
+                <b>20+</b>
+                <span>events since 2023, from monthly meetups to job fairs</span>
+              </p>
+            </div>
+            <div className="ev-grid">
+              {/* the latest meetup, big */}
+              <article className="ev-feature">
+                <div className="ev-photo">
+                  <img src={MEETUPS[0].img} alt={`${MEETUPS[0].name}, ${MEETUPS[0].when}`} loading="lazy" />
+                  <span className="ev-chip ev-chip--date">{MEETUPS[0].when}</span>
+                  <span className="ev-chip ev-chip--new">Latest</span>
+                </div>
+                <div className="ev-feature-text">
+                  <h3>{MEETUPS[0].name}</h3>
+                  <p>{MEETUPS[0].where}</p>
+                </div>
+              </article>
+
+              <div className="ev-side">
+                <div className="ev-list">
+                  <h3>Before that</h3>
+                  <ul>
+                    {MEETUPS.slice(1, 4).map((m) => (
+                      <li key={m.name}>
+                        <img src={m.img} alt="" width="64" height="64" loading="lazy" />
+                        <div>
+                          <p className="ln-when">{m.when}</p>
+                          <p className="ln-mname">{m.name}</p>
+                          <p className="ln-where">{m.where}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="ev-fairs">
+                  <h3>Job fairs and drives</h3>
+                  <ul>
+                    {JOB_FAIRS.map((f, i) => (
+                      <li key={f.name} style={{ '--i': i }}>{f.name}</li>
+                    ))}
+                  </ul>
+                  {/* TODO: dates and outcomes per fair, from JOB_FAIRS notes */}
+                  <p className="ev-note">Dates and outcomes coming soon.</p>
+                  <Link to="/activities" className="ln-btn yellow">
+                    See every activity <Arrow />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ——— 5. Products ——— */}
+        <section id="products" tabIndex={-1} className="ln-sec ln-products" aria-labelledby="products-h">
+          <div className="ln-wrap">
+            <div className="ln-sec-head">
+              <h2 id="products-h">
+                Built by sapiens, <span className="ln-hand-em">for sapiens.</span>
+              </h2>
+              <p className="ln-lead">Our product marketplace starts with two apps. More are on the way.</p>
+            </div>
+            <ul className="ln-prod-grid">
+              {PRODUCTS.map((p) => (
+                <li key={p.id} className={`ln-prod ${p.id}`}>
+                  <div className="ln-prod-art" aria-hidden="true">
+                    {p.id === 'eventsapiens' ? (
+                      <img className="ln-laptop" src="/products/eventsapiens-laptop.webp" alt="" loading="lazy" />
+                    ) : (
+                      <img className="ln-phone" src="/products/collegesapien-phone.webp?v=2" alt="" loading="lazy" />
+                    )}
+                  </div>
+                  <h3>{p.name}</h3>
+                  {p.text ? <p>{p.text}</p> : <p className="ln-todo">Details coming soon</p>}
+                  {p.url && (
+                    <a className="ln-btn light sm" href={p.url} target="_blank" rel="noreferrer">
+                      Open {p.url.replace('https://', '')} <ArrowUpRight />
+                    </a>
+                  )}
+                </li>
+              ))}
+              <li className="ln-prod ln-prod-next">
+                <p className="ln-hand">slot open</p>
+                <h3>Your app, next.</h3>
+                <p>Got an idea? Build it with the community and launch it here.</p>
+                <SectionLink to="what-we-do" className="ln-btn light sm">
+                  See product dev
+                </SectionLink>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        {/* ——— 6. Brands ——— */}
+        <section className="ln-sec ln-brands" aria-labelledby="brands-h">
+          <div className="ln-wrap">
+            <div className="ln-sec-head">
+              <h2 id="brands-h">Brands we’ve worked with.</h2>
+              <a className="ln-btn" href={deck} download="Sapiens-Campus-Sponsorship-Deck-2026.pdf">
+                Get the sponsorship deck
               </a>
             </div>
-          </div>
-
-          <div className="campus-visual">
-            <figure className="campus-window">
-              <img src={june} alt="Students and alumni together at the June 2026 Alumni Meetup" />
-              <figcaption className="window-status">Alumni Meetup · June 2026 · M2P</figcaption>
-            </figure>
-            <div className="sticker" aria-hidden="true">
-              Come as
-              <br />
-              you are.
-              <small>✳ ✳ ✳</small>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="manifesto" aria-labelledby="motto-h">
-        <div className="wrap motto">
-          <h2 id="motto-h">Our motto</h2>
-          <ol>
-            {MOTTO.map(([word, text], i) => (
-              <li key={word}>
-                <span aria-hidden="true">0{i + 1}</span>
-                <strong>{word}</strong>
-                <p>{text}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section className="about" aria-labelledby="events-h">
-        <div className="wrap">
-          <h2 id="events-h">
-            Our <span className="hl">events</span>
-          </h2>
-          <p className="about-lead">
-            Every month we meet across campuses to learn, share project demos and network.
-          </p>
-          <ul className="cards events">
-            {EVENTS.map((e) => (
-              <li key={e.name}>
-                <img src={e.img} alt="" loading="lazy" />
-                <div>
-                  <p className="mono">{e.when}</p>
-                  <h3>{e.name}</h3>
-                  <p>{e.text}</p>
+            <div className="ln-brand-groups">
+              {Object.entries(BRANDS).map(([group, list]) => (
+                <div key={group} className="ln-brand-group">
+                  <h3>{group}</h3>
+                  <ul>
+                    {list.map((b) => {
+                      const inner = b.logo ? <img src={b.logo} alt={b.name} loading="lazy" /> : <span>{b.name}</span>
+                      return (
+                        <li key={b.name}>
+                          {b.url ? (
+                            <a href={b.url} target="_blank" rel="noreferrer" aria-label={b.logo ? b.name : undefined}>
+                              {inner}
+                            </a>
+                          ) : (
+                            <div>{inner}</div>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="about about-why" aria-labelledby="alumni-h">
-        <div className="wrap">
-          <h2 id="alumni-h">
-            Our <span className="hl ink">alumni</span>
-          </h2>
-          <p className="about-lead">Sapiens who started here and kept going.</p>
-          <ul className="cards alumni">
-            {ALUMNI.map((a) => (
-              <li key={a.name}>
-                <img src={a.photo} alt="" width="96" height="96" loading="lazy" />
-                <h3>{a.name}</h3>
-                <p><strong>{a.now}</strong></p>
-                <p>{a.college}</p>
-                <a className="linkish" href={a.url} target="_blank" rel="noreferrer" aria-label={`${a.name} on LinkedIn`}>
-                  LinkedIn ↗
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p className="more">…and 1000+ more.</p>
-        </div>
-      </section>
-
-      <section className="about" aria-labelledby="self-h">
-        <div className="wrap">
-          <div className="about-panel self">
-            <div>
-              <h2 id="self-h">
-                Start with <span className="hl">self-discovery</span>
-              </h2>
-              <p className="about-lead">
-                Find out what interests you, meet your role among our six, and join a 4-week mentorship.
-              </p>
-              <button type="button" className="btn dark lg" onClick={() => go('/discover')}>
-                Explore self-discovery →
-              </button>
+              ))}
             </div>
-            <img src="/lufy-standing.webp" alt="" loading="lazy" />
           </div>
+        </section>
+
+        {/* ——— 7. Team ——— */}
+        <section id="team" tabIndex={-1} className="ln-sec ln-team" aria-labelledby="team-h">
+          <div className="ln-wrap">
+            <div className="ln-sec-head">
+              <h2 id="team-h">
+                The team <span className="ln-hand-em ln-tagword ln-tagword--pink">behind it.</span>
+              </h2>
+              <p className="ln-lead">Students running it for students, alongside their own classes.</p>
+            </div>
+            <TeamLine members={TEAM} />
+          </div>
+        </section>
+      </main>
+
+      {/* ——— 8. Footer ——— */}
+      <footer className="ln-foot">
+        <div className="ln-wrap">
+          <div className="ln-foot-top">
+            <div className="ln-foot-join">
+              <h2>
+                Come say <span className="ln-hand-em">hi.</span>
+              </h2>
+              <p>Follow along, then come to the next meetup.</p>
+              <div className="ln-foot-cta">
+                <button type="button" className="ln-btn yellow" onClick={join}>
+                  {joinLabel} <Arrow />
+                </button>
+                {/* TODO: show "Join the chat" once SOCIALS.chat has a link. */}
+                {SOCIALS.chat && (
+                  <a className="ln-btn ghost" href={SOCIALS.chat} target="_blank" rel="noreferrer">
+                    Join the chat
+                  </a>
+                )}
+              </div>
+              <ul className="ln-socials">
+                <li>
+                  <a href={SOCIALS.instagram} target="_blank" rel="noreferrer" aria-label="SapiensCampus on Instagram">
+                    <Instagram />
+                  </a>
+                </li>
+                <li>
+                  <a href={SOCIALS.linkedin} target="_blank" rel="noreferrer" aria-label="SapiensCampus on LinkedIn">
+                    <Linkedin />
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <LufyRunner />
+          </div>
+
+          <div className="ln-foot-links">
+            <div>
+              <h3>Explore</h3>
+              <ul>
+                {NAV.map(([label, href]) => (
+                  <li key={href}>
+                    <SectionLink to={href}>{label}</SectionLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3>Community</h3>
+              <ul>
+                <li><a href={SOCIALS.instagram} target="_blank" rel="noreferrer">Instagram</a></li>
+                <li><a href={SOCIALS.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>
+                <li><a href="https://eventsapiens.tech" target="_blank" rel="noreferrer">EventSapiens</a></li>
+              </ul>
+            </div>
+            <div>
+              <h3>More</h3>
+              <ul>
+                <li><Link to="/activities">All activities</Link></li>
+                <li><a href={deck} download="Sapiens-Campus-Sponsorship-Deck-2026.pdf">Sponsorship deck</a></li>
+                {!signedIn && (
+                  <li>
+                    <button type="button" onClick={goLogin}>Log in</button>
+                  </li>
+                )}
+              </ul>
+            </div>
+          </div>
+
+          <p className="ln-legal">© 2026 SapiensCampus · Student-run, non-profit, since 2023</p>
         </div>
-      </section>
-      <Footer />
-    </>
+
+        {/* bottom of the page: type and a garden grows out of the letters */}
+        <TypeGarden />
+      </footer>
+    </div>
   )
 }

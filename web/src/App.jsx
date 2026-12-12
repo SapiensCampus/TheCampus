@@ -3,6 +3,7 @@ import { SessionProvider, useSession } from './lib/session'
 import { ProgramProvider } from './lib/program'
 import { AppShell, Header } from './components/Chrome'
 import Landing from './screens/Landing'
+import Activities from './screens/Activities'
 import Discovery from './components/Discovery'
 import { Intro, Invite, ProfileSteps, SignIn } from './screens/Start'
 import Quiz from './screens/Quiz'
@@ -59,6 +60,7 @@ function Screens() {
     <div className="app">
       <Routes>
         <Route path="/" element={<Landing />} />
+        <Route path="/activities" element={<Activities />} />
         <Route path="/about" element={<Navigate to="/" replace />} />
         <Route path="/discover" element={<Discovery />} />
         <Route path="/start/invite" element={<Invite />} />
