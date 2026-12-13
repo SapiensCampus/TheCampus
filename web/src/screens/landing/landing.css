@@ -3274,3 +3274,14 @@
   .ln-prod.eventsapiens:hover .ln-laptop { rotate: 0deg; }
 }
 .ln-laptop { top: 52px; }
+
+/* hero v15: more air above the headline and above the photos; on short screens the type and photos shrink to make room */
+@media (min-width: 1024px) {
+  .ln { --hp: clamp(150px, 21vh, 250px); }
+  .ln .sd-hero {
+    padding-top: calc(78px + clamp(84px, 14vh, 170px));
+    padding-bottom: calc(var(--hp) + clamp(72px, 11vh, 130px));
+  }
+  .ln .sd-copy h1 { font-size: clamp(56px, min(6.4vw, 8.2vh), 104px); }
+  .ln .sd-sub { font-size: clamp(17px, 2.3vh, 20px); }
+}
