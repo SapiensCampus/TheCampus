@@ -508,6 +508,13 @@
   color: var(--ink-soft);
 }
 
+.ln-desc {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
 .ln-fairs {
   background: var(--t-peach);
   border-color: transparent;
@@ -723,6 +730,33 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   white-space: nowrap;
+}
+
+/* Phones: two equal columns, with a lone last tile centred. */
+@media (max-width: 639px) {
+  .ln-brand-group ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .ln-brand-group li > a,
+  .ln-brand-group li > div {
+    min-width: 0;
+    padding: 0 14px;
+  }
+
+  .ln-brand-group img {
+    width: 100%;
+    max-width: 150px;
+    height: 56px;
+  }
+
+  .ln-brand-group li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 7px);
+  }
 }
 
 /* ——— Team ——— */

@@ -35,8 +35,9 @@ export default function Activities() {
                 <img src={m.img} alt="" loading="lazy" />
                 <p className="ln-when">{m.when}</p>
                 <h3>{m.name}</h3>
-                <p className="ln-where">{m.where}</p>
-              </li>
+                  <p className="ln-where">{m.where}</p>
+              {m.desc && <p className="ln-desc">{m.desc}</p>}
+            </li>
             ))}
           </ul>
 
