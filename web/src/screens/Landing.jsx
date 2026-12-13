@@ -198,7 +198,7 @@ export default function Landing() {
         <ul className="hp-row" aria-label="Recent meetups">
           {MEETUPS.slice(0, 6).map((m, i) => (
             <li
-              key={m.when}
+              key={m.name}
               className="hp-card"
               style={{ '--i': i, '--t': `${[-9, -5, -1.5, 1.5, 5, 9][i]}deg`, '--y': `${[10, 4, 0, 0, 4, 10][i]}px` }}
             >

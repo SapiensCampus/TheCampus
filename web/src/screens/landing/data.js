@@ -121,7 +121,6 @@ export const PRODUCTS = [
 export const BRANDS = {
   Sponsors: [
     { name: 'ActionPackd', logo: actionpackd, url: 'https://actionpackd.com' },
-    { name: 'CaratLane', logo: caratlane, url: 'https://caratlane.com' },
     { name: 'technovanam', logo: technovanam, url: 'https://technovanam.in' },
     { name: 'Dakh Edu Solutions', logo: dakh, url: 'https://dakhedusolutions.in' },
   ],
@@ -140,6 +139,7 @@ export const BRANDS = {
     { name: 'YUNIQ', logo: yuniq },
     { name: 'Namma Flutter', logo: nammaflutter },
     { name: 'TamilPreneur', logo: tamilpreneur },
+    { name: 'Mako IT Labs' },
   ],
 }
 
@@ -149,7 +149,7 @@ export const TEAM = [
   { name: 'Harsha Vardhini R', role: 'Community Lead', photo: harsha, tone: 'mint' },
   { name: 'J. Mukeshwar Raudra', role: 'Co-Lead', photo: mukeshwar, tone: 'sky' },
   { name: 'Giriprasad K', role: 'Co-Lead', photo: giriprasad, tone: 'peach' },
-  { name: 'Jayasri S', role: 'Documentation Lead', photo: jayasri, tone: 'y', },
+  { name: 'Jayasri S', role: 'Documentation Lead', photo: jayasri, tone: 'y' },
   { name: 'Prince Kevin Karthik I', role: 'Event Management', photo: prince, tone: 'mint' },
   { name: 'Priyanga Radhakrishnan', role: 'Design Team', photo: priyanga, tone: 'sky' },
   { name: 'Priya Darshni S', role: 'Event Management', photo: priya, tone: 'peach' },
