@@ -117,7 +117,6 @@ function drawMosaic(g, face, mark, top = 0, height = SPLIT, ringY = 2, markAt = 
     if (markAt === 'peek') {
       // peeking over the paper: the band's clip cuts him off below the nose
       g.translate(W / 2, top + height)
-      g.rotate(-0.08)
       g.drawImage(mark, -mw / 2, -mh * 0.64, mw, mh)
     } else {
       g.drawImage(mark, W / 2 - mw / 2, top + height * markAt - mh / 2, mw, mh)
@@ -128,7 +127,7 @@ function drawMosaic(g, face, mark, top = 0, height = SPLIT, ringY = 2, markAt = 
 
 function drawFront(g, face, lufy, mark) {
   g.save()
-  drawMosaic(g, face, mark, 0, SPLIT, 2, 'peek', 470)
+  drawMosaic(g, face, mark, 0, SPLIT, 2, 'peek', 620)
 
   // paper panel
   g.fillStyle = PAPER
