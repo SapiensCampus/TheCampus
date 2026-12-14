@@ -3,6 +3,9 @@ import { useLocation, useSearchParams } from 'react-router-dom'
 import { PASSOUT_YEARS, useSession } from '../lib/session'
 import { LufySays } from '../components/Chrome'
 import { Combobox } from '../components/Combobox'
+import { Arrow } from './landing/icons'
+import './landing/landing.css'
+import './start-profile.css'
 
 /** Duolingo-style onboarding frame: back + progress on top, one thing in the middle, CTA at the bottom. */
 function Frame({ step, of, onBack, children, cta, ctaDisabled, onCta, ctaBusy, secondary, reason }) {
@@ -186,88 +189,153 @@ export function ProfileSteps() {
   }
 
   const prompt = {
-    name: 'What should we call you? A first name or nickname is fine.',
-    college: 'Where do you study? Pick your college.',
-    department: 'Which department are you in?',
-    year: 'When do you finish college?',
-    mobile: 'Last one. Your mobile number, for the campus WhatsApp group.',
+    name: ['What should we call you?', 'A first name or nickname is fine.'],
+    college: ['Where do you study?', 'Pick your college.'],
+    department: ['Which department are you in?', ''],
+    year: ['When do you finish college?', ''],
+    mobile: ['Last one. Your mobile number.', 'For the campus WhatsApp group.'],
   }[key]
 
+  const deptName = s.departments.find((d) => d.id === s.departmentId)?.name
+  const answers = {
+    name: s.nickname.trim(),
+    college: s.selectedCollege?.name || (s.collegeId && !s.selectedCollege ? 'Not listed' : ''),
+    department: deptName || '',
+    year: s.passoutYear ? String(s.passoutYear) : '',
+    mobile: s.mobile ? s.mobile : '',
+  }
+  const LABELS = { name: 'Name', college: 'College', department: 'Department', year: 'Passout year', mobile: 'Mobile' }
+  const last = step === PROFILE_STEPS.length - 1
+  const reason = { name: 'Add a name to continue.', college: 'Pick your college to continue.', department: 'Pick your department to continue.', year: 'Pick your passout year to continue.', mobile: 'Enter your 10-digit mobile number to continue.' }[key]
+  const back = () => (step ? setStep(step - 1) : s.go('/start/signin'))
+
   return (
-    <form onSubmit={next}>
-      <Frame
-        step={3 + step / PROFILE_STEPS.length}
-        of={5}
-        onBack={() => (step ? setStep(step - 1) : s.go('/start/signin'))}
-        cta={step === PROFILE_STEPS.length - 1 ? 'Save and continue' : 'Continue'}
-        ctaDisabled={!ready}
-        reason={{ name: 'Add a name to continue.', college: 'Pick your college to continue.', department: 'Pick your department to continue.', year: 'Pick your passout year to continue.', mobile: 'Enter your 10-digit mobile number to continue.' }[key]}
-        ctaBusy={s.submitting}
-      >
-        <LufySays>{prompt}</LufySays>
-        {key === 'name' && (
-          <label className="field">
-            <span className="field-label">First name or nickname</span>
-            <input required maxLength={30} autoComplete="given-name" value={s.nickname} onChange={(e) => s.setNickname(e.target.value)} />
-            <span className="field-hint">Your name as your mentor will see it.</span>
-          </label>
-        )}
-        {key === 'college' && (
-          <>
-            <Combobox label="College" placeholder="Type your college name" options={s.colleges} value={s.collegeId} onChange={s.setCollegeId} allowNew />
-            <p className="field-hint">Not in the list? Type its full name and pick “Not listed”.</p>
-            {s.collegeId && s.collegeCount !== null && (
-              <p className="college-count">{collegeCountCopy(s.collegeCount, s.selectedCollege?.name)}</p>
-            )}
-          </>
-        )}
-        {key === 'department' && (
-          <Combobox label="Department" placeholder="Type your department, e.g. CSE" options={s.departments} value={s.departmentId} onChange={s.setDepartmentId} />
-        )}
-        {key === 'year' && (
-          <label className="field">
-            <span className="field-label">Passout year</span>
-            <select required value={s.passoutYear} onChange={(e) => s.setPassoutYear(e.target.value)}>
-              <option value="">Select year</option>
-              {PASSOUT_YEARS.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {key === 'mobile' && (
-          <>
-            <label className="field">
-              <span className="field-label">Mobile number</span>
-              <input
-                type="tel"
-                required
-                inputMode="numeric"
-                autoComplete="tel"
-                value={s.mobile}
-                onChange={(e) => s.setMobile(e.target.value)}
-                placeholder="10-digit mobile"
-                pattern="[6-9][0-9]{9}"
-              />
-            </label>
-            {needsInvite && (
+    <form className="ln pf" onSubmit={next}>
+      <header className="pf-top">
+        <div className="ln-wrap pf-top-in">
+          <button type="button" className="pf-back" onClick={back} aria-label="Back">
+            <Arrow dir="left" />
+          </button>
+          <span className="pf-logo">
+            <img src="/lufy-icon.webp" alt="" width="30" height="30" />
+            SapiensCampus
+          </span>
+          <div className="pf-bar" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={3 + step / PROFILE_STEPS.length} aria-label="Setup progress">
+            <b style={{ width: `${((3 + step / PROFILE_STEPS.length) / 5) * 100}%` }} />
+          </div>
+        </div>
+      </header>
+
+      <div className="ln-wrap pf-grid">
+        <aside className="pf-side">
+          <h1>
+            Your campus <span className="ln-hand-em ln-tagword ln-tagword--y">profile.</span>
+          </h1>
+          <p className="pf-side-lead">Five quick questions, one at a time.</p>
+          <ol className="pf-steps">
+            {PROFILE_STEPS.map((k, i) => {
+              const state = i < step ? 'done' : i === step ? 'now' : 'next'
+              return (
+                <li key={k} className={`pf-step is-${state}`}>
+                  <button type="button" disabled={i > step} onClick={() => setStep(i)} aria-current={i === step ? 'step' : undefined}>
+                    <span className="pf-dot" aria-hidden="true">{i < step ? '✓' : i + 1}</span>
+                    <span className="pf-step-text">
+                      <span className="pf-step-label">{LABELS[k]}</span>
+                      {i < step && answers[k] && <span className="pf-step-answer">{answers[k]}</span>}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+          <img className="pf-lufy" src="/lufy-standing.webp" alt="" />
+        </aside>
+
+        <section className="pf-card" aria-labelledby="pf-q">
+          <p className="pf-count">Question {step + 1} of {PROFILE_STEPS.length}</p>
+          <h2 id="pf-q">{prompt[0]}</h2>
+          {prompt[1] && <p className="pf-sub">{prompt[1]}</p>}
+
+          <div className="pf-fields">
+            {key === 'name' && (
               <label className="field">
-                <span className="field-label">Invite code</span>
-                <input required value={inviteInput} onChange={(e) => setInviteInput(e.target.value.toUpperCase())} placeholder="CAMPUS26" autoComplete="off" />
-                <span className="field-hint">You get this from your campus group.</span>
+                <span className="field-label">First name or nickname</span>
+                <input required maxLength={30} autoComplete="given-name" value={s.nickname} onChange={(e) => s.setNickname(e.target.value)} autoFocus />
+                <span className="field-hint">Your name as your mentor will see it.</span>
               </label>
             )}
-          </>
-        )}
-        {s.error && (
-          <div className="form-error" role="alert">
-            <strong>Couldn’t continue</strong>
-            <p>{s.error}</p>
+            {key === 'college' && (
+              <>
+                <Combobox label="College" placeholder="Type your college name" options={s.colleges} value={s.collegeId} onChange={s.setCollegeId} allowNew />
+                <p className="field-hint">Not in the list? Type its full name and pick “Not listed”.</p>
+                {s.collegeId && s.collegeCount !== null && (
+                  <p className="college-count">{collegeCountCopy(s.collegeCount, s.selectedCollege?.name)}</p>
+                )}
+              </>
+            )}
+            {key === 'department' && (
+              <Combobox label="Department" placeholder="Type your department, e.g. CSE" options={s.departments} value={s.departmentId} onChange={s.setDepartmentId} />
+            )}
+            {key === 'year' && (
+              <fieldset className="pf-years">
+                <legend className="field-label">Passout year</legend>
+                <div>
+                  {PASSOUT_YEARS.map((y) => (
+                    <label key={y} className={Number(s.passoutYear) === y ? 'on' : ''}>
+                      <input type="radio" name="passout" value={y} checked={Number(s.passoutYear) === y} onChange={() => s.setPassoutYear(String(y))} />
+                      {y}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {key === 'mobile' && (
+              <>
+                <label className="field">
+                  <span className="field-label">Mobile number</span>
+                  <input
+                    type="tel"
+                    required
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    value={s.mobile}
+                    onChange={(e) => s.setMobile(e.target.value)}
+                    placeholder="10-digit mobile"
+                    pattern="[6-9][0-9]{9}"
+                    autoFocus
+                  />
+                </label>
+                {needsInvite && (
+                  <label className="field">
+                    <span className="field-label">Invite code</span>
+                    <input required value={inviteInput} onChange={(e) => setInviteInput(e.target.value.toUpperCase())} placeholder="CAMPUS26" autoComplete="off" />
+                    <span className="field-hint">You get this from your campus group.</span>
+                  </label>
+                )}
+              </>
+            )}
           </div>
-        )}
-      </Frame>
+
+          {s.error && (
+            <div className="pf-error" role="alert">
+              <strong>Couldn’t continue</strong>
+              <p>{s.error}</p>
+            </div>
+          )}
+
+          <div className="pf-foot">
+            {!ready && <p className="pf-reason" role="status">{reason}</p>}
+            <div className="pf-actions">
+              <button type="button" className="ln-btn light" onClick={back}>
+                <Arrow dir="left" /> Back
+              </button>
+              <button type="submit" className="ln-btn yellow" disabled={!ready || s.submitting}>
+                {s.submitting ? 'Working…' : last ? 'Save and continue' : 'Continue'} <Arrow />
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
     </form>
   )
 }

@@ -1,0 +1,193 @@
+/* /start/profile in the landing page's system. Desktop: steps on the left, the question card on the right. */
+
+.pf { min-height: 100svh; background: var(--bg); color: var(--ink); font-family: var(--f); }
+.pf h1, .pf h2 { font-family: var(--f); color: inherit; }
+
+/* top bar: back, logo, progress */
+.pf-top { padding: 18px 0; }
+.pf-top-in { display: flex; align-items: center; gap: 18px; }
+.pf-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: var(--bw) solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+  transition: translate 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+.pf-back:hover { box-shadow: 5px 5px 0 var(--ink); translate: -1px -1px; }
+.pf-back:active { box-shadow: 0 0 0 var(--ink); translate: 3px 3px; }
+.pf-back svg { width: 20px; height: 20px; }
+.pf-logo { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+.pf-bar {
+  flex: 1;
+  height: 18px;
+  overflow: hidden;
+  border: var(--bw) solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+}
+.pf-bar b { display: block; height: 100%; border-right: var(--bw) solid var(--ink); background: var(--yb); transition: width 500ms var(--ease); }
+
+/* layout */
+.pf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(32px, 6vw, 88px);
+  padding: 48px 0 80px;
+}
+
+/* left: title, steps, Lufy */
+.pf-side { position: sticky; top: 32px; display: flex; flex-direction: column; }
+.pf-side h1 { margin: 0; font-size: clamp(40px, 4.2vw, 60px); font-weight: 800; line-height: 1.02; letter-spacing: -0.045em; }
+.pf-side-lead { margin-top: 16px; font-size: 18px; color: var(--ink-soft); }
+.pf-steps { display: grid; gap: 10px; margin: 32px 0 0; padding: 0; list-style: none; }
+.pf-step button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 200ms var(--ease), border-color 200ms var(--ease);
+}
+.pf-step button:disabled { cursor: default; color: #14141480; }
+.pf-step.is-done button:hover { background: #fff; border-color: var(--ink); }
+.pf-step.is-now button { border-color: var(--ink); background: #fff; box-shadow: 4px 4px 0 var(--ink); }
+.pf-dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font: 700 15px var(--hand);
+}
+.pf-step.is-now .pf-dot { border-color: var(--ink); background: var(--yb); }
+.pf-step.is-done .pf-dot { border-color: var(--ink); background: var(--t-mint); }
+.pf-step-text { display: grid; min-width: 0; }
+.pf-step-label { font-size: 16px; font-weight: 800; }
+.pf-step-answer { overflow: hidden; font-size: 14px; color: var(--ink-soft); white-space: nowrap; text-overflow: ellipsis; }
+.pf-lufy { width: 120px; height: auto; margin-top: 28px; rotate: -4deg; }
+
+/* right: the question card */
+.pf-card {
+  padding: clamp(28px, 4vw, 52px);
+  border: var(--bw) solid var(--ink);
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.pf-count { font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.pf-card h2 { margin: 10px 0 0; font-size: clamp(30px, 3.4vw, 48px); font-weight: 800; line-height: 1.06; letter-spacing: -0.04em; }
+.pf-sub { margin-top: 10px; font-size: 18px; color: var(--ink-soft); }
+.pf-fields { display: grid; gap: 20px; margin-top: 36px; }
+
+/* fields */
+.pf .field { display: grid; gap: 8px; margin: 0; }
+.pf .field-label {
+  font-family: var(--f);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.pf .field-hint { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.pf input:not([type='radio']),
+.pf select {
+  width: 100%;
+  min-height: 60px;
+  padding: 0 18px;
+  border: var(--bw) solid var(--ink);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 600 20px var(--f);
+  box-shadow: none;
+  outline: none;
+  transition: box-shadow 160ms var(--ease), background 160ms var(--ease);
+}
+.pf input:not([type='radio']):focus,
+.pf select:focus { background: #fff; box-shadow: 5px 5px 0 var(--yb), 5px 5px 0 3px var(--ink); }
+.pf input::placeholder { color: #14141466; font-weight: 500; }
+.pf .combo-list {
+  border: var(--bw) solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.pf .college-count {
+  width: fit-content;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--t-mint);
+  font-weight: 700;
+}
+
+/* passout year as chips */
+.pf-years { margin: 0; padding: 0; border: 0; }
+.pf-years legend { margin-bottom: 10px; }
+.pf-years > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pf-years label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  border: var(--bw) solid var(--ink);
+  border-radius: 14px;
+  background: var(--bg);
+  font: 700 22px var(--hand);
+  cursor: pointer;
+  transition: translate 160ms var(--ease), box-shadow 160ms var(--ease), background 160ms var(--ease);
+}
+.pf-years label:hover { translate: -1px -1px; box-shadow: 4px 4px 0 var(--ink); }
+.pf-years label.on { background: var(--yb); box-shadow: 4px 4px 0 var(--ink); }
+.pf-years input { position: absolute; opacity: 0; pointer-events: none; }
+.pf-years label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+.pf-error {
+  margin-top: 24px;
+  padding: 14px 18px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: #ffc4c4;
+}
+.pf-error p { margin-top: 4px; }
+
+/* actions */
+.pf-foot { margin-top: 40px; padding-top: 24px; border-top: 2px dashed #14141433; }
+.pf-reason { margin-bottom: 14px; font-size: 15px; color: var(--ink-soft); }
+.pf-actions { display: flex; justify-content: space-between; gap: 14px; }
+.pf .ln-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none; }
+
+@media (max-width: 899px) {
+  .pf-grid { grid-template-columns: 1fr; gap: 24px; padding-top: 20px; }
+  .pf-side { position: static; }
+  .pf-side h1 { font-size: 36px; }
+  .pf-side-lead, .pf-steps, .pf-lufy { display: none; }
+}
+@media (max-width: 639px) {
+  .pf-logo { display: none; }
+  .pf-card { padding: 24px 20px; box-shadow: 5px 5px 0 var(--ink); }
+  .pf-years > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-actions .ln-btn { flex: 1; justify-content: center; }
+  .pf-actions .ln-btn.light { flex: 0 0 auto; }
+}
+.pf-grid { padding-top: 32px; }
+.pf-lufy { width: 96px; margin-top: 20px; }
+@media (max-height: 1000px) and (min-width: 900px) { .pf-lufy { display: none; } }
