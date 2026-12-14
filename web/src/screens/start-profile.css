@@ -595,3 +595,22 @@
   .pf-pass-strip { background: var(--yb); }
 }
 @media (min-width: 900px) { .pf-hook { top: -86px; } .pf-lanyard { height: clamp(126px, 20vh, 196px); } }
+
+/* 3D badge: the canvas fills the panel; the logo row and step dots sit on top */
+.pf-3d-wrap { position: absolute; inset: 0; z-index: 1; }
+.pf-3d-wrap .pf-3d { width: 100%; height: 100%; touch-action: none; }
+.pf-3d-wrap .pf-hang { height: 100%; padding-top: 0; }
+.pf-panel-top, .pf-panel .pf-steps { pointer-events: auto; }
+.pf-panel .pf-steps { margin-top: auto; }
+.pf-3d-hint {
+  position: absolute;
+  right: clamp(28px, 3.4vw, 52px);
+  bottom: 96px;
+  padding: 6px 12px;
+  border: 2px dashed #fffdf759;
+  border-radius: 999px;
+  color: #fffdf7b3;
+  font: 700 14px var(--hand);
+  rotate: 4deg;
+  pointer-events: none;
+}

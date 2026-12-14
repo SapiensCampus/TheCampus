@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { PASSOUT_YEARS, useSession } from '../lib/session'
 import { LufySays } from '../components/Chrome'
@@ -6,6 +6,31 @@ import { Combobox } from '../components/Combobox'
 import { Arrow } from './landing/icons'
 import './landing/landing.css'
 import './start-profile.css'
+
+const Badge3D = lazy(() => import('./start/Badge3D'))
+
+// if WebGL or the 3D code fails, show the flat badge instead
+class Fallback extends Component {
+  constructor(props) {
+    super(props)
+    this.state = { failed: false }
+  }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children
+  }
+}
+
+function canWebGL() {
+  try {
+    const c = document.createElement('canvas')
+    return Boolean(c.getContext('webgl2') || c.getContext('webgl'))
+  } catch {
+    return false
+  }
+}
 
 /** Duolingo-style onboarding frame: back + progress on top, one thing in the middle, CTA at the bottom. */
 function Frame({ step, of, onBack, children, cta, ctaDisabled, onCta, ctaBusy, secondary, reason }) {
@@ -232,6 +257,77 @@ export function ProfileSteps() {
     ['mobile', 'Mobile', phone],
   ]
 
+  const [use3D, setUse3D] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 900px)')
+    const set = () => setUse3D(mq.matches && canWebGL())
+    set()
+    mq.addEventListener('change', set)
+    return () => mq.removeEventListener('change', set)
+  }, [])
+  const face3d = { ...answers, ready: last && ready }
+  const badgeLabel = `Your student badge: ${[answers.name, answers.college, answers.department, answers.year && `batch of ${answers.year}`].filter(Boolean).join(', ') || 'not filled in yet'}.`
+
+  const flat = (
+    <div className="pf-hang">
+      <span className="pf-lanyard" aria-hidden="true">
+        <span>{'SAPIENS ✦ '.repeat(8)}</span>
+      </span>
+      <div className="pf-tilt">
+        <div className="pf-cards" ref={pass}>
+          <svg className="pf-hook" viewBox="0 0 48 112" aria-hidden="true">
+            <defs>
+              <linearGradient id="pf-metal" x1="0" x2="1">
+                <stop offset="0" stopColor="#8d9298" />
+                <stop offset="0.45" stopColor="#eef0f2" />
+                <stop offset="1" stopColor="#6c7177" />
+              </linearGradient>
+            </defs>
+            {/* D-ring the strap loops through */}
+            <path d="M8 4 H40 V14 A16 16 0 0 1 8 14 Z" fill="none" stroke="url(#pf-metal)" strokeWidth="5" strokeLinejoin="round" />
+            {/* swivel */}
+            <rect x="19" y="28" width="10" height="7" rx="2" fill="url(#pf-metal)" stroke="#141414" strokeWidth="1.5" />
+            <rect x="16" y="35" width="16" height="12" rx="4" fill="url(#pf-metal)" stroke="#141414" strokeWidth="1.5" />
+            {/* lobster clasp */}
+            <path d="M15 47 H33 L36 72 C38 92 30 102 24 102 C14 102 9 92 11 80 L13 72 Z" fill="url(#pf-metal)" stroke="#141414" strokeWidth="1.8" />
+            <path d="M30 56 L31 74 C31 84 27 90 22 92" fill="none" stroke="#141414" strokeWidth="2.6" strokeLinecap="round" />
+            <rect x="31" y="58" width="6" height="9" rx="2" fill="#5c6166" stroke="#141414" strokeWidth="1.2" />
+            {/* the ring end that passes through the badge hole */}
+            <path d="M18 98 C18 108 30 108 30 98" fill="none" stroke="url(#pf-metal)" strokeWidth="4" strokeLinecap="round" />
+          </svg>
+          <div className="pf-pass">
+            <span className="pf-hole" aria-hidden="true" />
+            <div className="pf-pass-top">
+              <p className={`pf-pass-name${answers.name ? ' is-set' : ''}`} key={answers.name ? 'n' : 'e'}>
+                {answers.name || 'Your name'}
+              </p>
+              <dl className="pf-pass-rows">
+                {ROWS.filter(([k]) => k !== 'mobile').map(([k, label, v]) => (
+                  <div key={k} className={`pf-row${v ? ' is-set' : ''}${PROFILE_STEPS[step] === k ? ' is-now' : ''}`}>
+                    <dt>{label}</dt>
+                    <dd>{v ? <span>{v}</span> : <i aria-hidden="true" />}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="pf-pass-role">Student{answers.year ? ` · ${answers.year}` : ''}</p>
+            </div>
+            <div className="pf-pass-bottom" aria-hidden="true">
+              <div className="pf-pass-art">
+                <svg viewBox="0 0 200 120" className="pf-squiggle">
+                  <path d="M-10 70 C 30 10, 60 110, 90 50 S 140 -10, 150 40 S 120 100, 170 80" />
+                </svg>
+                <img src="/lufy-icon.webp" alt="" className="pf-pass-lufy" />
+                <span className="pf-pass-big">Campus</span>
+                <span className="pf-stamp">{step === PROFILE_STEPS.length - 1 && ready ? 'Ready!' : 'Sapiens'}</span>
+              </div>
+              <div className="pf-pass-strip"><span>SAPIENS</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+
   return (
     <form className="ln pf" onSubmit={next}>
       <aside className="pf-panel" aria-label="Your profile so far">
@@ -243,66 +339,18 @@ export function ProfileSteps() {
           <span className="pf-panel-count">{step + 1} / {PROFILE_STEPS.length}</span>
         </div>
 
-        <div className="pf-hang">
-          <span className="pf-lanyard" aria-hidden="true">
-            <span>{'SAPIENS ✦ '.repeat(8)}</span>
-          </span>
-          <div className="pf-tilt">
-            <div className="pf-cards" ref={pass}>
-              <svg className="pf-hook" viewBox="0 0 48 112" aria-hidden="true">
-                <defs>
-                  <linearGradient id="pf-metal" x1="0" x2="1">
-                    <stop offset="0" stopColor="#8d9298" />
-                    <stop offset="0.45" stopColor="#eef0f2" />
-                    <stop offset="1" stopColor="#6c7177" />
-                  </linearGradient>
-                </defs>
-                {/* D-ring the strap loops through */}
-                <path d="M8 4 H40 V14 A16 16 0 0 1 8 14 Z" fill="none" stroke="url(#pf-metal)" strokeWidth="5" strokeLinejoin="round" />
-                {/* swivel */}
-                <rect x="19" y="28" width="10" height="7" rx="2" fill="url(#pf-metal)" stroke="#141414" strokeWidth="1.5" />
-                <rect x="16" y="35" width="16" height="12" rx="4" fill="url(#pf-metal)" stroke="#141414" strokeWidth="1.5" />
-                {/* lobster clasp */}
-                <path d="M15 47 H33 L36 72 C38 92 30 102 24 102 C14 102 9 92 11 80 L13 72 Z" fill="url(#pf-metal)" stroke="#141414" strokeWidth="1.8" />
-                <path d="M30 56 L31 74 C31 84 27 90 22 92" fill="none" stroke="#141414" strokeWidth="2.6" strokeLinecap="round" />
-                <rect x="31" y="58" width="6" height="9" rx="2" fill="#5c6166" stroke="#141414" strokeWidth="1.2" />
-                {/* the ring end that passes through the badge hole */}
-                <path d="M18 98 C18 108 30 108 30 98" fill="none" stroke="url(#pf-metal)" strokeWidth="4" strokeLinecap="round" />
-              </svg>
-              <div className="pf-back-card" aria-hidden="true">
-                <span>S</span>
-              </div>
-              <div className="pf-pass">
-                <span className="pf-hole" aria-hidden="true" />
-                <div className="pf-pass-top">
-                  <p className={`pf-pass-name${answers.name ? ' is-set' : ''}`} key={answers.name ? 'n' : 'e'}>
-                    {answers.name || 'Your name'}
-                  </p>
-                  <dl className="pf-pass-rows">
-                    {ROWS.filter(([k]) => k !== 'mobile').map(([k, label, v]) => (
-                      <div key={k} className={`pf-row${v ? ' is-set' : ''}${PROFILE_STEPS[step] === k ? ' is-now' : ''}`}>
-                        <dt>{label}</dt>
-                        <dd>{v ? <span>{v}</span> : <i aria-hidden="true" />}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <p className="pf-pass-role">Student{answers.year ? ` · ${answers.year}` : ''}</p>
-                </div>
-                <div className="pf-pass-bottom" aria-hidden="true">
-                  <div className="pf-pass-art">
-                    <svg viewBox="0 0 200 120" className="pf-squiggle">
-                      <path d="M-10 70 C 30 10, 60 110, 90 50 S 140 -10, 150 40 S 120 100, 170 80" />
-                    </svg>
-                    <img src="/lufy-icon.webp" alt="" className="pf-pass-lufy" />
-                    <span className="pf-pass-big">Campus</span>
-                    <span className="pf-stamp">{step === PROFILE_STEPS.length - 1 && ready ? 'Ready!' : 'Sapiens'}</span>
-                  </div>
-                  <div className="pf-pass-strip"><span>SAPIENS</span></div>
-                </div>
-              </div>
-            </div>
+        {use3D ? (
+          <div className="pf-3d-wrap">
+            <Fallback fallback={flat}>
+              <Suspense fallback={flat}>
+                <Badge3D face={face3d} kick={step} label={badgeLabel} />
+              </Suspense>
+            </Fallback>
+            <p className="pf-3d-hint" aria-hidden="true">Grab the badge</p>
           </div>
-        </div>
+        ) : (
+          flat
+        )}
 
         <ol className="pf-steps">
           {PROFILE_STEPS.map((k, i) => {
