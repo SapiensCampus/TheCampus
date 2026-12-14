@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { PASSOUT_YEARS, useSession } from '../lib/session'
 import { LufySays } from '../components/Chrome'
@@ -209,48 +209,102 @@ export function ProfileSteps() {
   const reason = { name: 'Add a name to continue.', college: 'Pick your college to continue.', department: 'Pick your department to continue.', year: 'Pick your passout year to continue.', mobile: 'Enter your 10-digit mobile number to continue.' }[key]
   const back = () => (step ? setStep(step - 1) : s.go('/start/signin'))
 
+  // the pass swings on its lanyard whenever you move to another question
+  const pass = useRef(null)
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) { first.current = false; return }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    pass.current?.animate(
+      [{ rotate: '0deg' }, { rotate: '5deg' }, { rotate: '-3.2deg' }, { rotate: '1.8deg' }, { rotate: '-0.8deg' }, { rotate: '0deg' }],
+      { duration: 1400, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
+    )
+  }, [step])
+
+  const digits = s.mobile.replace(/\D/g, '').slice(-10)
+  const phone = digits.length > 5 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits
+  const initial = s.nickname.trim().charAt(0).toUpperCase()
+  const ROWS = [
+    ['college', 'College', answers.college],
+    ['department', 'Department', answers.department],
+    ['year', 'Batch of', answers.year],
+    ['mobile', 'Mobile', phone],
+  ]
+
   return (
     <form className="ln pf" onSubmit={next}>
-      <header className="pf-top">
-        <div className="ln-wrap pf-top-in">
-          <button type="button" className="pf-back" onClick={back} aria-label="Back">
-            <Arrow dir="left" />
-          </button>
+      <aside className="pf-panel" aria-label="Your profile so far">
+        <div className="pf-panel-top">
           <span className="pf-logo">
             <img src="/lufy-icon.webp" alt="" width="30" height="30" />
             SapiensCampus
           </span>
+          <span className="pf-panel-count">{step + 1} / {PROFILE_STEPS.length}</span>
+        </div>
+
+        <div className="pf-hang">
+          <span className="pf-strap" aria-hidden="true" />
+          <div className="pf-tilt">
+            <div className="pf-pass" ref={pass}>
+              <span className="pf-clip" aria-hidden="true" />
+              <div className="pf-pass-head">
+                <span>Student pass</span>
+                <span>Tamil Nadu</span>
+              </div>
+              <div className="pf-pass-who">
+                <span className={`pf-avatar${initial ? ' is-set' : ''}`} key={initial || 'lufy'}>
+                  {initial || <img src="/lufy-icon.webp" alt="" />}
+                </span>
+                <div>
+                  <p className="pf-pass-label">Name</p>
+                  <p className={`pf-pass-name${answers.name ? ' is-set' : ''}`}>{answers.name || 'Your name'}</p>
+                </div>
+              </div>
+              <dl className="pf-pass-rows">
+                {ROWS.map(([k, label, v]) => (
+                  <div key={k} className={`pf-row${v ? ' is-set' : ''}${PROFILE_STEPS[step] === k ? ' is-now' : ''}`}>
+                    <dt>{label}</dt>
+                    <dd>{v ? <span key={v ? 'v' : 'e'}>{v}</span> : <i aria-hidden="true" />}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="pf-pass-foot" aria-hidden="true">
+                <span className="pf-barcode" />
+                <span className="pf-stamp">{step === PROFILE_STEPS.length - 1 && ready ? 'Ready!' : 'Sapiens'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <ol className="pf-steps">
+          {PROFILE_STEPS.map((k, i) => {
+            const state = i < step ? 'done' : i === step ? 'now' : 'next'
+            return (
+              <li key={k} className={`pf-step is-${state}`}>
+                <button type="button" disabled={i > step} onClick={() => setStep(i)} aria-current={i === step ? 'step' : undefined}>
+                  <span className="pf-dot" aria-hidden="true">{i < step ? '✓' : i + 1}</span>
+                  {LABELS[k]}
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      </aside>
+
+      <div className="pf-main">
+        <header className="pf-top">
+          <button type="button" className="pf-back" onClick={back} aria-label="Back">
+            <Arrow dir="left" />
+          </button>
           <div className="pf-bar" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={3 + step / PROFILE_STEPS.length} aria-label="Setup progress">
             <b style={{ width: `${((3 + step / PROFILE_STEPS.length) / 5) * 100}%` }} />
           </div>
-        </div>
-      </header>
+        </header>
 
-      <div className="ln-wrap pf-grid">
-        <aside className="pf-side">
-          <h1>
+        <div className="pf-stage">
+          <h1 className="pf-title">
             Your campus <span className="ln-hand-em ln-tagword ln-tagword--y">profile.</span>
           </h1>
-          <p className="pf-side-lead">Five quick questions, one at a time.</p>
-          <ol className="pf-steps">
-            {PROFILE_STEPS.map((k, i) => {
-              const state = i < step ? 'done' : i === step ? 'now' : 'next'
-              return (
-                <li key={k} className={`pf-step is-${state}`}>
-                  <button type="button" disabled={i > step} onClick={() => setStep(i)} aria-current={i === step ? 'step' : undefined}>
-                    <span className="pf-dot" aria-hidden="true">{i < step ? '✓' : i + 1}</span>
-                    <span className="pf-step-text">
-                      <span className="pf-step-label">{LABELS[k]}</span>
-                      {i < step && answers[k] && <span className="pf-step-answer">{answers[k]}</span>}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
-          <img className="pf-lufy" src="/lufy-standing.webp" alt="" />
-        </aside>
-
         <section className="pf-card" aria-labelledby="pf-q">
           <p className="pf-count">Question {step + 1} of {PROFILE_STEPS.length}</p>
           <h2 id="pf-q">{prompt[0]}</h2>
@@ -335,6 +389,7 @@ export function ProfileSteps() {
             </div>
           </div>
         </section>
+        </div>
       </div>
     </form>
   )
