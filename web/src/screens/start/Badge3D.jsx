@@ -7,10 +7,8 @@ import Lanyard from './Lanyard'
 const W = 800
 const H = 1125
 const CORAL = '#ff6a3d'
-const CREAM = '#f4f1ea'
 const YELLOW = '#ffd23f'
 const INK = '#141414'
-const CREAM_TEXT = '#fffdf7'
 
 function roundRect(g, x, y, w, h, r) {
   g.beginPath()
@@ -46,166 +44,127 @@ function wrap(g, text, width, max) {
   return lines
 }
 
-// 5x7 pixel letters for the glyph on the mosaic
-const PIXEL = {
-  A: '11111100011000111111100011000110001', B: '11110100011000111110100011000111110',
-  C: '01110100011000010000100001000101110', D: '11110100011000110001100011000111110',
-  E: '11111100001000011110100001000011111', F: '11111100001000011110100001000010000',
-  G: '01110100011000010111100011000101111', H: '10001100011000111111100011000110001',
-  I: '01110001000010000100001000010001110', J: '00111000100001000010000101001001100',
-  K: '10001100101010011000101001001010001', L: '10000100001000010000100001000011111',
-  M: '10001110111010110101100011000110001', N: '10001100011100110101100111000110001',
-  O: '01110100011000110001100011000101110', P: '11110100011000111110100001000010000',
-  Q: '01110100011000110001101011001001101', R: '11110100011000111110101001001010001',
-  S: '01111100001000001110000010000111110', T: '11111001000010000100001000010000100',
-  U: '10001100011000110001100011000101110', V: '10001100011000110001100010101000100',
-  W: '10001100011000110101101011010101010', X: '10001100010101000100010101000110001',
-  Y: '10001100010101000100001000010000100', Z: '11111000010001000100010001000011111',
-}
-// dark to light, one warm family
-const RAMP = ['#b83d1a', '#d94c22', '#f05f30', '#ff7a3a', '#ff9a3e', '#ffb842', '#ffd23f']
-
 function hash(str) {
   let h = 2166136261
   for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619)
   return h >>> 0
 }
 
-function drawMosaic(g, face) {
-  const TOP = 738
-  const CELL = 30
-  const cols = Math.ceil(W / CELL)
-  const rows = Math.ceil((H - TOP) / CELL)
-  const seed = hash((face.name || 'Sapiens').trim().toLowerCase())
-  const kind = seed % 3
-  const phase = (seed % 628) / 100
-  const cx = 13.2
-  const cy = 5
-  const noise = (x, y) => {
-    const n = Math.sin((x * 127.1 + y * 311.7 + seed % 997) * 0.731) * 43758.5453
-    return n - Math.floor(n)
-  }
+const PAPER = '#f7efe2'
+const DEEP = '#7a2610' // coral's dark, for type on paper
+const SPLIT = 545
 
-  g.fillStyle = CREAM_TEXT
-  g.fillRect(0, 730, W, 6)
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const dx = x - cx
-      const dy = y - cy
-      const d = Math.hypot(dx, dy)
-      const a = Math.atan2(dy, dx)
-      let v
-      if (kind === 0) v = Math.sin(d * 0.95 + phase) // radial burst
-      else if (kind === 1) v = Math.sin(a * 3 + d * 0.55 + phase) // swirl
-      else v = Math.sin((x + y * 0.7) * 0.55 + phase) * 0.8 + Math.sin(x * 0.21 - phase) * 0.3 // streaks
-      v = 0.5 + 0.35 * v + (noise(x, y) - 0.5) * 0.45
-      // the last rows sink dark so the label reads
-      if (y >= rows - 3) v = Math.min(v, 0.08 + (rows - 1 - y) * 0.06)
-      const i = Math.max(0, Math.min(RAMP.length - 1, Math.round(v * (RAMP.length - 1))))
-      g.fillStyle = RAMP[i]
-      g.fillRect(x * CELL, TOP + y * CELL, CELL + 0.5, CELL + 0.5)
-    }
+// dashed rays bursting from the clip hole, like a sun; the name seeds the dashes
+function drawRays(g, seed) {
+  let n = seed || 1
+  const rnd = () => {
+    n = (Math.imul(n ^ (n >>> 15), 2246822507) + 0x9e3779b9) >>> 0
+    return n / 4294967296
   }
-
-  // the initial, in cream pixels with a hard ink shadow
-  const letter = (face.name || '').trim().charAt(0).toUpperCase()
-  const bits = PIXEL[letter] || PIXEL.S
-  const gx = 11 * CELL
-  const gy = TOP + 1 * CELL
-  for (const [color, off] of [[RAMP[0], 7], [CREAM_TEXT, 0]]) {
-    g.fillStyle = color
-    for (let i = 0; i < 35; i++) {
-      if (bits[i] !== '1') continue
-      g.fillRect(gx + (i % 5) * CELL + off, gy + Math.floor(i / 5) * CELL + off, CELL, CELL)
-    }
-  }
-
-  // stamp, top right
   g.save()
-  g.translate(680, 790)
-  g.rotate(-0.12)
-  g.font = '700 38px DynaPuff, system-ui, sans-serif'
-  const stamp = face.ready ? 'Ready!' : 'Sapiens'
-  const sw = g.measureText(stamp).width + 40
-  g.fillStyle = '#fffdf7'
-  roundRect(g, -sw / 2, -31, sw, 62, 14)
-  g.fill()
-  g.fillStyle = RAMP[1]
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillText(stamp, 0, 2)
-  g.restore()
-
-  // label on the dark rows
-  g.fillStyle = '#fffdf7'
-  g.textBaseline = 'middle'
-  g.textAlign = 'left'
-  g.font = '800 40px Figtree, system-ui, sans-serif'
-  g.fillText('SapiensCampus', 44, H - 52)
-  if (face.year) {
-    g.textAlign = 'right'
-    g.font = '500 30px ui-monospace, "SF Mono", Menlo, monospace'
-    g.fillText(`BATCH ’${String(face.year).slice(-2)}`, W - 44, H - 50)
+  g.beginPath()
+  g.rect(0, 0, W, SPLIT)
+  g.clip()
+  g.fillStyle = CORAL
+  g.fillRect(0, 0, W, SPLIT)
+  const cx = W / 2
+  const cy = 64
+  const COUNT = 42
+  g.lineCap = 'butt'
+  for (let i = 0; i < COUNT; i++) {
+    const a = (i / COUNT) * Math.PI * 2 + (rnd() - 0.5) * 0.03
+    const dx = Math.cos(a)
+    const dy = Math.sin(a)
+    let r = 62 + rnd() * 26
+    g.lineWidth = 13 + rnd() * 5
+    g.strokeStyle = i % 3 === 2 ? '#ffb07a' : YELLOW
+    while (r < 900) {
+      const len = 50 + rnd() * 130
+      g.beginPath()
+      g.moveTo(cx + dx * r, cy + dy * r)
+      g.lineTo(cx + dx * (r + len), cy + dy * (r + len))
+      g.stroke()
+      r += len + 30 + rnd() * 60
+    }
   }
+  // a darker ring round the hole
+  g.beginPath()
+  g.arc(cx, cy, 50, 0, Math.PI * 2)
+  g.fillStyle = '#e8532a'
+  g.fill()
+  g.restore()
 }
 
 function drawFront(g, face, lufy) {
   g.save()
+  drawRays(g, hash((face.name || 'Sapiens').trim().toLowerCase()))
 
-  // top block: the name, set large
-  g.fillStyle = CORAL
-  g.fillRect(0, 0, W, 730)
+  // paper panel
+  g.fillStyle = PAPER
+  g.fillRect(0, SPLIT, W, H - SPLIT)
 
+  const left = 56
+  const maxW = W - left * 2
+  const role = `Student${face.year ? ` · Batch of ${face.year}` : ''}`
   const name = face.name || 'Your name'
-  let size = 170
+  const details = [face.college, face.department]
+
+  // fit the stack between the split and the footer: shrink the name until it does
+  const top = SPLIT + 70
+  const bottom = 985
+  let size = 128
   let lines
-  do {
+  let detailLines
+  let height
+  for (;;) {
     g.font = `800 ${size}px Figtree, system-ui, sans-serif`
-    lines = wrap(g, name, W - 110, 2)
+    lines = wrap(g, name, maxW, 2)
+    g.font = '600 34px Figtree, system-ui, sans-serif'
+    detailLines = details.map((v) => (v ? wrap(g, v, maxW, 2) : null))
+    const nDetail = detailLines.reduce((k, d) => k + (d ? d.length : 1), 0)
+    height = 30 + 26 + size * 0.74 + (lines.length - 1) * size * 0.98 + 30 + nDetail * 44
+    if (top + height <= bottom || size <= 64) break
     size -= 6
-  } while ((lines.some((l) => g.measureText(l).width > W - 110) || (lines.length > 1 && size > 120)) && size > 70)
+  }
 
-  // lay the text out as one stack with even gaps, centred in the coral block
-  g.font = '700 42px Figtree, system-ui, sans-serif'
-  const details = [face.college, face.department].map((v) => (v ? wrap(g, v, W - 110, 2) : null))
-  const NAME_LH = size * 0.95
-  const LINE = 52
-  const GAP = 48
-  const nameH = size * 0.74 + (lines.length - 1) * NAME_LH
-  const detailH = details.reduce((h, d) => h + (d ? d.length : 1) * LINE, 0) - (LINE - 32)
-  const total = nameH + GAP + detailH + GAP + 24
-  let y = 90 + (640 - total) / 2
-
-  g.textBaseline = 'alphabetic'
   g.textAlign = 'left'
-  g.fillStyle = face.name ? CREAM_TEXT : 'rgba(255,253,247,0.45)'
-  g.font = `800 ${size}px Figtree, system-ui, sans-serif`
-  y += size * 0.74
-  lines.forEach((l, i) => g.fillText(l, 55, y + i * NAME_LH))
-  y += (lines.length - 1) * NAME_LH + GAP + 32
+  g.textBaseline = 'alphabetic'
+  let y = top + 30
+  g.font = '700 32px Figtree, system-ui, sans-serif'
+  g.fillStyle = '#c2441b'
+  g.fillText(role, left, y)
 
-  g.font = '700 42px Figtree, system-ui, sans-serif'
-  for (const d of details) {
+  y += 26 + size * 0.74
+  g.font = `800 ${size}px Figtree, system-ui, sans-serif`
+  g.fillStyle = face.name ? DEEP : 'rgba(122,38,16,0.28)'
+  lines.forEach((l, i) => g.fillText(l, left - 4, y + i * size * 0.98))
+  y += (lines.length - 1) * size * 0.98 + 30
+
+  g.font = '600 34px Figtree, system-ui, sans-serif'
+  for (const d of detailLines) {
+    y += 44
     if (d) {
-      g.fillStyle = CREAM_TEXT
-      d.forEach((l, i) => g.fillText(l, 55, y + i * LINE))
-      y += d.length * LINE
+      g.fillStyle = DEEP
+      d.forEach((l, i) => g.fillText(l, left, y - 10 + i * 44))
+      y += (d.length - 1) * 44
     } else {
-      g.fillStyle = 'rgba(255,253,247,0.3)'
-      roundRect(g, 55, y - 28, 380, 24, 12)
+      g.fillStyle = 'rgba(122,38,16,0.14)'
+      roundRect(g, left, y - 34, 360, 22, 11)
       g.fill()
-      y += LINE
     }
   }
-  y += GAP + 24 - LINE
 
-  g.font = '500 32px ui-monospace, "SF Mono", Menlo, monospace'
-  g.fillStyle = 'rgba(255,253,247,0.85)'
-  g.fillText(`STUDENT${face.year ? ` · ${face.year}` : ''}`.split('').join(String.fromCharCode(8202)), 55, y)
-
-  // bottom: a pixel mosaic seeded by the name, with the initial as a pixel glyph
-  drawMosaic(g, face)
-
+  // footer: the mark on the left, the pass on the right
+  const fy = 1062
+  if (lufy?.complete && lufy.naturalWidth) g.drawImage(lufy, left, fy - 30, 58, 58)
+  g.fillStyle = DEEP
+  g.font = '800 40px Figtree, system-ui, sans-serif'
+  g.textBaseline = 'middle'
+  g.fillText('SapiensCampus', left + 70, fy)
+  g.textAlign = 'right'
+  g.font = '600 24px Figtree, system-ui, sans-serif'
+  g.fillText(face.ready ? 'Ready to go' : 'Student pass', W - left, fy - 16)
+  g.fillText(face.year ? `Batch ’${String(face.year).slice(-2)}` : 'SapiensCampus', W - left, fy + 16)
   g.restore()
 }
 
