@@ -54,50 +54,92 @@ const PAPER = '#f7efe2'
 const DEEP = '#7a2610' // coral's dark, for type on paper
 const SPLIT = 545
 
-// dashed rays bursting from the clip hole, like a sun; the name seeds the dashes
-function drawRays(g, seed) {
-  let n = seed || 1
-  const rnd = () => {
-    n = (Math.imul(n ^ (n >>> 15), 2246822507) + 0x9e3779b9) >>> 0
-    return n / 4294967296
+// 5x7 pixel letters for the glyph on the mosaic
+const PIXEL = {
+  A: '11111100011000111111100011000110001', B: '11110100011000111110100011000111110',
+  C: '01110100011000010000100001000101110', D: '11110100011000110001100011000111110',
+  E: '11111100001000011110100001000011111', F: '11111100001000011110100001000010000',
+  G: '01110100011000010111100011000101111', H: '10001100011000111111100011000110001',
+  I: '01110001000010000100001000010001110', J: '00111000100001000010000101001001100',
+  K: '10001100101010011000101001001010001', L: '10000100001000010000100001000011111',
+  M: '10001110111010110101100011000110001', N: '10001100011100110101100111000110001',
+  O: '01110100011000110001100011000101110', P: '11110100011000111110100001000010000',
+  Q: '01110100011000110001101011001001101', R: '11110100011000111110101001001010001',
+  S: '01111100001000001110000010000111110', T: '11111001000010000100001000010000100',
+  U: '10001100011000110001100011000101110', V: '10001100011000110001100010101000100',
+  W: '10001100011000110101101011010101010', X: '10001100010101000100010101000110001',
+  Y: '10001100010101000100001000010000100', Z: '11111000010001000100010001000011111',
+}
+
+// coral family, dark to light, with a yellow top
+const RAMP = ['#b83d1a', '#d24a22', '#e8572c', '#ff6a3d', '#ff8448', '#ffa253', '#ffc24a', '#ffd23f']
+
+// a soft pixel mosaic (burst, swirl or streaks, picked by the name) with the initial
+// set in cream pixels, after the reference cards
+function drawMosaic(g, face) {
+  const seed = hash((face.name || 'Sapiens').trim().toLowerCase())
+  const kind = seed % 3
+  const phase = (seed % 628) / 100
+  const CELL = 32
+  const cols = Math.ceil(W / CELL)
+  const rows = Math.ceil(SPLIT / CELL)
+  const cx = cols / 2 - 0.5
+  const cy = 2
+  const noise = (x, y) => {
+    const n = Math.sin((x * 127.1 + y * 311.7 + (seed % 997)) * 0.731) * 43758.5453
+    return n - Math.floor(n)
   }
-  g.save()
-  g.beginPath()
-  g.rect(0, 0, W, SPLIT)
-  g.clip()
-  g.fillStyle = CORAL
-  g.fillRect(0, 0, W, SPLIT)
-  const cx = W / 2
-  const cy = 64
-  const COUNT = 42
-  g.lineCap = 'butt'
-  for (let i = 0; i < COUNT; i++) {
-    const a = (i / COUNT) * Math.PI * 2 + (rnd() - 0.5) * 0.03
-    const dx = Math.cos(a)
-    const dy = Math.sin(a)
-    let r = 62 + rnd() * 26
-    g.lineWidth = 13 + rnd() * 5
-    g.strokeStyle = i % 3 === 2 ? '#ffb07a' : YELLOW
-    while (r < 900) {
-      const len = 50 + rnd() * 130
-      g.beginPath()
-      g.moveTo(cx + dx * r, cy + dy * r)
-      g.lineTo(cx + dx * (r + len), cy + dy * (r + len))
-      g.stroke()
-      r += len + 30 + rnd() * 60
+
+  // one pixel per cell on a small canvas, scaled up twice: crisp, then a soft pass on top
+  const small = document.createElement('canvas')
+  small.width = cols
+  small.height = rows
+  const s = small.getContext('2d')
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const dx = x - cx
+      const dy = (y - cy) * 1.1
+      const d = Math.hypot(dx, dy)
+      const a = Math.atan2(dy, dx)
+      let v
+      if (kind === 0) v = Math.sin(d * 0.85 - phase) // rings out of the hole
+      else if (kind === 1) v = Math.sin(a * 4 + d * 0.45 + phase) // swirl
+      else v = Math.sin((x * 0.9 - y * 0.5) * 0.5 + phase) * 0.8 + Math.sin(y * 0.3 + phase) * 0.3 // streaks
+      v = 0.5 + 0.34 * v + (noise(x, y) - 0.5) * 0.5
+      const i = Math.max(0, Math.min(RAMP.length - 1, Math.round(v * (RAMP.length - 1))))
+      s.fillStyle = RAMP[i]
+      s.fillRect(x, y, 1, 1)
     }
   }
-  // a darker ring round the hole
-  g.beginPath()
-  g.arc(cx, cy, 50, 0, Math.PI * 2)
-  g.fillStyle = '#e8532a'
-  g.fill()
+  g.save()
+  g.imageSmoothingEnabled = false
+  g.drawImage(small, 0, 0, cols * CELL, rows * CELL)
+  g.imageSmoothingEnabled = true
+  g.imageSmoothingQuality = 'high'
+  g.globalAlpha = 0.45
+  g.filter = 'blur(10px)'
+  g.drawImage(small, 0, 0, cols * CELL, rows * CELL)
+  g.filter = 'none'
+  g.globalAlpha = 1
+
+  // the initial, centred on the grid, in cream with a deep shadow
+  const letter = (face.name || '').trim().charAt(0).toUpperCase()
+  const bits = PIXEL[letter] || PIXEL.S
+  const gx = Math.round(cols / 2 - 2.5) * CELL
+  const gy = Math.round(rows / 2 - 2.5) * CELL
+  for (const [color, off] of [[RAMP[0], 8], [PAPER, 0]]) {
+    g.fillStyle = color
+    for (let i = 0; i < 35; i++) {
+      if (bits[i] !== '1') continue
+      g.fillRect(gx + (i % 5) * CELL + off, gy + Math.floor(i / 5) * CELL + off, CELL, CELL)
+    }
+  }
   g.restore()
 }
 
 function drawFront(g, face, lufy) {
   g.save()
-  drawRays(g, hash((face.name || 'Sapiens').trim().toLowerCase()))
+  drawMosaic(g, face)
 
   // paper panel
   g.fillStyle = PAPER
