@@ -11,6 +11,56 @@
   align-items: end;
   gap: 32px;
 }
+/* hero: the campus types fly in as bubbles and settle round Lufy */
+.dv-cluster {
+  --s: clamp(220px, 23vw, 330px);
+  --b: calc(var(--s) * 0.3);
+  position: relative;
+  width: var(--s);
+  aspect-ratio: 1;
+  align-self: center;
+}
+.dv-cluster-spin { position: absolute; inset: 0; animation: dv-spin 60s linear 1.4s infinite; }
+/* outer: its place in the ring, kept upright while the ring turns */
+.dv-bub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--b);
+  aspect-ratio: 1;
+  margin: calc(var(--b) / -2) 0 0 calc(var(--b) / -2);
+  translate: calc(var(--x) * var(--b) * 1.12) calc(var(--y) * var(--b) * 1.12);
+  z-index: var(--zi, 1);
+  animation: dv-unspin 60s linear 1.4s infinite;
+}
+/* inner: the ball itself, flying in big and blurred */
+.dv-ball {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 3px 0 var(--ink);
+  overflow: hidden;
+  animation: dv-fly 0.9s cubic-bezier(0.2, 1.2, 0.4, 1) var(--d) backwards;
+}
+.dv-ball img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.is-core .dv-ball img { scale: 0.8; }
+@keyframes dv-fly {
+  from {
+    transform: translate(calc(var(--x) * var(--b) * 2.2 + var(--b) * 0.6), calc(var(--y) * var(--b) * 2.2 - var(--b) * 0.4)) scale(2.4);
+    filter: blur(10px);
+    opacity: 0;
+  }
+  45% { opacity: 1; }
+}
+@keyframes dv-spin { to { rotate: 360deg; } }
+@keyframes dv-unspin { to { rotate: -360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .dv-cluster-spin, .dv-bub, .dv-ball { animation: none; }
+}
 .dv-hero h1 {
   margin: 0;
   max-width: 13ch;
@@ -35,7 +85,6 @@
   font-weight: 700;
 }
 .dv-lead mark.fit { background: var(--t-mint); }
-.dv-lufy { width: clamp(130px, 15vw, 210px); height: auto; rotate: 4deg; }
 
 /* ikigai panel */
 .dv-panel {
@@ -51,12 +100,19 @@
   box-shadow: 8px 8px 0 var(--ink);
 }
 .dv-venn { width: 100%; height: auto; overflow: visible; }
-.dv-venn circle { fill-opacity: 0.9; mix-blend-mode: multiply; }
-.dv-venn .ring { fill: none; stroke: var(--ink); stroke-width: 3; mix-blend-mode: normal; }
+/* translucent discs that mix where they overlap, with a light burst where all four meet */
+.dv-venn-discs { opacity: 0.92; }
+.dv-venn .sheen { fill: none; stroke: #fff; stroke-width: 3; stroke-opacity: 0.35; }
 .dv-venn text { font: 700 19px var(--f); fill: var(--ink); text-anchor: middle; }
-.dv-venn .core { fill: var(--yb); fill-opacity: 1; stroke: var(--ink); stroke-width: 3; mix-blend-mode: normal; }
 .dv-venn .core-name { font: 700 26px var(--hand); }
 .dv-venn .core-note { font-size: 14px; font-weight: 700; fill: var(--ink-soft); }
+.dv-venn .spark { fill: #fff; animation: dv-twinkle 2.8s ease-in-out infinite; }
+.dv-venn-core .glow { transform-origin: 280px 272px; animation: dv-breathe 5s ease-in-out infinite; }
+@keyframes dv-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes dv-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) {
+  .dv-venn .spark, .dv-venn-core .glow { animation: none; }
+}
 .dv-panel-text h2 {
   margin: 0 0 16px;
   font-size: clamp(28px, 3vw, 40px);
@@ -258,7 +314,7 @@
 @media (max-width: 639px) {
   .dv-hero { padding: 120px 0 72px; }
   .dv-hero-in { grid-template-columns: 1fr; }
-  .dv-lufy { display: none; }
+  .dv-cluster { --s: 250px; justify-self: center; margin-top: 8px; }
   .dv-panel { margin-top: 40px; box-shadow: 5px 5px 0 var(--ink); }
   .dv-venn text { font-size: 22px; }
   .dv-role-grid { grid-template-columns: 1fr; }

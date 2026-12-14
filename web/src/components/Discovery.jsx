@@ -12,10 +12,26 @@ import './discovery.css'
 /** Self-discovery page: why it matters, the six roles and how it works. Uses the landing page's look. */
 
 const CIRCLES = [
-  { fill: 'var(--t-peach)', cx: 280, cy: 155, x: 280, y: 70, lines: ['What you', 'love'] },
-  { fill: 'var(--t-sky)', cx: 160, cy: 272, x: 78, y: 244, lines: ['What', 'you’re', 'good at'] },
-  { fill: 'var(--t-mint)', cx: 400, cy: 272, x: 482, y: 244, lines: ['What the', 'world', 'needs'] },
-  { fill: '#ffc4dd', cx: 280, cy: 389, x: 280, y: 450, lines: ['What you can', 'be paid for'] },
+  { id: 'love', fill: '#f0505e', rim: '#ff9aa3', cx: 280, cy: 155, x: 280, y: 70, lines: ['What you', 'love'] },
+  { id: 'good', fill: '#f9dc5c', rim: '#fff3b8', cx: 160, cy: 272, x: 78, y: 244, lines: ['What', 'you’re', 'good at'] },
+  { id: 'needs', fill: '#35b2ea', rim: '#a3e2ff', cx: 400, cy: 272, x: 482, y: 244, lines: ['What the', 'world', 'needs'] },
+  { id: 'paid', fill: '#5fc278', rim: '#b4ecc1', cx: 280, cy: 389, x: 280, y: 450, lines: ['What you can', 'be paid for'] },
+]
+
+// each neighbouring pair gets the colour the two would mix to
+const LENSES = [
+  { a: 'love', b: 'good', fill: '#f2733a' },
+  { a: 'love', b: 'needs', fill: '#7046ad' },
+  { a: 'good', b: 'paid', fill: '#9cc84a' },
+  { a: 'needs', b: 'paid', fill: '#22a99c' },
+]
+const byId = Object.fromEntries(CIRCLES.map((c) => [c.id, c]))
+
+// sparkles round the bright core: [x, y, size]
+const SPARKS = [
+  [232, 214, 2.2], [318, 206, 1.8], [252, 182, 1.4], [306, 238, 2.4], [214, 262, 1.6], [350, 262, 2],
+  [240, 318, 2], [324, 326, 1.6], [272, 350, 1.4], [298, 196, 1.2], [200, 296, 1.2], [364, 298, 1.4],
+  [262, 230, 1.6], [330, 290, 1.2], [226, 340, 1.2], [288, 168, 1.8],
 ]
 
 // section links in the nav lead back to the landing page, which scrolls to the section
@@ -42,6 +58,52 @@ function Next({ dark = false }) {
   )
 }
 
+// the six campus types round Lufy: they fly in, settle into a ring and turn slowly
+const TYPES = [
+  { src: '/mascots/hackers-fox.webp', tone: '#ffb347' },
+  { src: '/mascots/creators-peacock.webp', tone: '#b8f0a6' },
+  { src: '/mascots/connectors-dolphin.webp', tone: '#9ed8ff' },
+  { src: '/mascots/leaders-wolf.webp', tone: '#ff9ec4' },
+  { src: '/mascots/planners-spider.webp', tone: '#e6f07a' },
+  { src: '/mascots/builders-beaver.webp', tone: '#ffc59e' },
+]
+
+function Cluster() {
+  return (
+    <div className="dv-cluster" aria-hidden="true">
+      <div className="dv-cluster-spin">
+        <span
+          className="dv-bub is-core"
+          style={{ '--x': 0, '--y': 0, '--tone': 'var(--yb)', '--d': '0s' }}
+        >
+          <span className="dv-ball">
+            <img src="/lufy-icon.webp" alt="" />
+          </span>
+        </span>
+        {TYPES.map((t, i) => {
+          const a = ((i * 60 - 90) * Math.PI) / 180
+          return (
+            <span
+              key={t.src}
+              className="dv-bub"
+              style={{
+                '--x': Math.cos(a).toFixed(3),
+                '--y': Math.sin(a).toFixed(3),
+                '--tone': t.tone,
+                '--d': 0.12 + i * 0.09 + 's',
+              }}
+            >
+              <span className="dv-ball">
+                <img src={t.src} alt="" />
+              </span>
+            </span>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function Ikigai() {
   return (
     <svg
@@ -50,14 +112,69 @@ function Ikigai() {
       role="img"
       aria-label="Ikigai: your purpose is where what you love, what you are good at, what the world needs and what you can be paid for overlap."
     >
+      <defs>
+        {CIRCLES.map((c) => (
+          <radialGradient key={c.id} id={'ik-' + c.id} cx="50%" cy="50%" r="50%">
+            <stop offset="0.8" stopColor={c.fill} />
+            <stop offset="0.96" stopColor={c.fill} />
+            <stop offset="1" stopColor={c.rim} />
+          </radialGradient>
+        ))}
+        <radialGradient id="ik-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#fff" />
+          <stop offset="0.28" stopColor="#fff" stopOpacity="0.95" />
+          <stop offset="0.6" stopColor="#fff" stopOpacity="0.35" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="ik-ray" x1="0" x2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#fff" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        {CIRCLES.map((c) => (
+          <clipPath key={'c' + c.id} id={'ik-clip-' + c.id}>
+            <circle cx={c.cx} cy={c.cy} r="150" />
+          </clipPath>
+        ))}
+        <filter id="ik-soft" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="1.6" />
+        </filter>
+      </defs>
+
+      <g className="dv-venn-discs">
+        {CIRCLES.map((c) => (
+          <circle key={c.id} cx={c.cx} cy={c.cy} r="150" fill={'url(#ik-' + c.id + ')'} />
+        ))}
+        {LENSES.map((l) => (
+          <circle
+            key={l.a + l.b}
+            cx={byId[l.b].cx}
+            cy={byId[l.b].cy}
+            r="150"
+            fill={l.fill}
+            clipPath={'url(#ik-clip-' + l.a + ')'}
+          />
+        ))}
+      </g>
       {CIRCLES.map((c) => (
-        <circle key={c.cx + '-' + c.cy} cx={c.cx} cy={c.cy} r="150" fill={c.fill} />
+        <circle key={'s' + c.id} className="sheen" cx={c.cx} cy={c.cy} r="146" />
       ))}
+
+      <g className="dv-venn-core">
+        <circle className="glow" cx="280" cy="272" r="120" fill="url(#ik-glow)" />
+        <g className="rays" filter="url(#ik-soft)">
+          <rect x="130" y="270" width="300" height="4" rx="2" fill="url(#ik-ray)" />
+          <rect x="130" y="270" width="300" height="4" rx="2" fill="url(#ik-ray)" transform="rotate(90 280 272)" />
+          <rect x="190" y="271" width="180" height="2" rx="1" fill="url(#ik-ray)" transform="rotate(45 280 272)" opacity="0.6" />
+          <rect x="190" y="271" width="180" height="2" rx="1" fill="url(#ik-ray)" transform="rotate(-45 280 272)" opacity="0.6" />
+        </g>
+        {SPARKS.map(([x, y, r], i) => (
+          <circle key={i} className="spark" cx={x} cy={y} r={r} style={{ animationDelay: (i % 6) * 0.45 + 's' }} />
+        ))}
+      </g>
+
       {CIRCLES.map((c) => (
-        <circle key={'o' + c.cx + '-' + c.cy} className="ring" cx={c.cx} cy={c.cy} r="150" />
-      ))}
-      {CIRCLES.map((c) => (
-        <text key={'t' + c.cx + '-' + c.cy} x={c.x} y={c.y}>
+        <text key={'t' + c.id} x={c.x} y={c.y}>
           {c.lines.map((line, i) => (
             <tspan key={line} x={c.x} dy={i ? '1.25em' : 0}>
               {line}
@@ -65,9 +182,8 @@ function Ikigai() {
           ))}
         </text>
       ))}
-      <circle className="core" cx="280" cy="272" r="68" />
       <text className="core-name" x="280" y="278">Ikigai</text>
-      <text className="core-note" x="280" y="304">purpose</text>
+      <text className="core-note" x="280" y="302">purpose</text>
     </svg>
   )
 }
@@ -102,7 +218,7 @@ export default function Discovery() {
                 Not by <mark className="fit">fit</mark>. Self-discovery helps you choose on purpose.
               </p>
             </div>
-            <img className="dv-lufy" src="/lufy-standing.webp" alt="" />
+            <Cluster />
           </div>
 
           <div className="ln-wrap">
