@@ -537,3 +537,61 @@
 .pf-panel .pf-step.is-now .pf-step-name { max-width: 160px; padding-left: 10px; }
 .pf-panel .pf-dot { width: 34px; height: 34px; font-size: 15px; }
 .pf-panel .pf-step.is-next .pf-dot { border-color: #14141466; color: #14141499; }
+
+/* ——— badge v3: dark panel, a woven strap that runs off the top, a proper metal clip ——— */
+@media (min-width: 900px) {
+  .pf-panel {
+    --panel: #17171a;
+    background:
+      radial-gradient(120% 60% at 50% 30%, #ffd23f14, transparent 70%),
+      radial-gradient(circle, #fffdf714 1.4px, transparent 1.5px) 0 0 / 22px 22px,
+      var(--panel);
+    color: #fffdf7;
+  }
+  .pf-panel-top { position: absolute; top: 28px; left: clamp(28px, 3.4vw, 52px); right: clamp(28px, 3.4vw, 52px); }
+  .pf-panel .pf-logo { color: #fffdf7; }
+  .pf-panel .pf-logo img { border: 0; background: #fffdf7; }
+  .pf-panel-count { border-color: #fffdf7; background: transparent; color: #fffdf7; }
+
+  .pf-hang { margin-top: -28px; }
+  .pf-lanyard {
+    width: 38px;
+    height: clamp(120px, 19vh, 190px);
+    margin-top: 0;
+    border-inline: 2px solid #c99a00;
+    background: var(--yb);
+    box-shadow: inset 0 -10px 0 #e0ad00;
+  }
+  .pf-lanyard span {
+    top: auto;
+    bottom: 14px;
+    font: 800 17px/1 var(--f);
+    letter-spacing: 0.14em;
+  }
+
+  .pf-tilt { margin-top: -6px; }
+  .pf-cards { margin-top: 0; transform-origin: 50% -90px; }
+  .pf-hook {
+    position: absolute;
+    z-index: 3;
+    top: -94px;
+    left: 50%;
+    width: 44px;
+    height: auto;
+    margin: 0;
+    translate: -50% 0;
+    filter: drop-shadow(0 4px 3px #00000066);
+  }
+  .pf-tilt { padding-top: 88px; }
+  .pf-hole { top: 12px; width: 20px; height: 12px; background: var(--panel); }
+  .pf .pf-pass { box-shadow: 0 30px 50px -26px #000000cc; }
+
+  .pf-panel .pf-step button { border-color: #fffdf74d; color: #fffdf7b3; }
+  .pf-panel .pf-step.is-done button:hover { border-color: #fffdf7; color: #fffdf7; background: transparent; }
+  .pf-panel .pf-step.is-now button { border-color: var(--yb); background: var(--yb); color: var(--ink); }
+  .pf-panel .pf-step.is-now .pf-dot { border-color: var(--ink); background: #fff; color: var(--ink); }
+  .pf-panel .pf-step.is-done .pf-dot { border-color: #fffdf7; background: var(--t-mint); color: var(--ink); }
+  .pf-panel .pf-step.is-next .pf-dot { border-color: #fffdf759; color: #fffdf780; }
+  .pf-pass-strip { background: var(--yb); }
+}
+@media (min-width: 900px) { .pf-hook { top: -86px; } .pf-lanyard { height: clamp(126px, 20vh, 196px); } }

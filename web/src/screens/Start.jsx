@@ -245,16 +245,30 @@ export function ProfileSteps() {
 
         <div className="pf-hang">
           <span className="pf-lanyard" aria-hidden="true">
-            <span>SAPIENS SAPIENS SAPIENS SAPIENS SAPIENS</span>
+            <span>{'SAPIENS ✦ '.repeat(8)}</span>
           </span>
-          <svg className="pf-hook" viewBox="0 0 60 120" aria-hidden="true">
-            <rect x="12" y="4" width="36" height="30" rx="14" fill="none" stroke="#2a2a2a" strokeWidth="7" />
-            <rect x="22" y="30" width="16" height="22" rx="4" fill="#3a3a3a" />
-            <path d="M30 52 C 12 60, 12 96, 30 104 C 44 110, 50 96, 42 88" fill="none" stroke="#2a2a2a" strokeWidth="8" strokeLinecap="round" />
-            <path d="M30 52 C 40 58, 44 70, 40 80" fill="none" stroke="#555" strokeWidth="5" strokeLinecap="round" />
-          </svg>
           <div className="pf-tilt">
             <div className="pf-cards" ref={pass}>
+              <svg className="pf-hook" viewBox="0 0 48 112" aria-hidden="true">
+                <defs>
+                  <linearGradient id="pf-metal" x1="0" x2="1">
+                    <stop offset="0" stopColor="#8d9298" />
+                    <stop offset="0.45" stopColor="#eef0f2" />
+                    <stop offset="1" stopColor="#6c7177" />
+                  </linearGradient>
+                </defs>
+                {/* D-ring the strap loops through */}
+                <path d="M8 4 H40 V14 A16 16 0 0 1 8 14 Z" fill="none" stroke="url(#pf-metal)" strokeWidth="5" strokeLinejoin="round" />
+                {/* swivel */}
+                <rect x="19" y="28" width="10" height="7" rx="2" fill="url(#pf-metal)" stroke="#141414" strokeWidth="1.5" />
+                <rect x="16" y="35" width="16" height="12" rx="4" fill="url(#pf-metal)" stroke="#141414" strokeWidth="1.5" />
+                {/* lobster clasp */}
+                <path d="M15 47 H33 L36 72 C38 92 30 102 24 102 C14 102 9 92 11 80 L13 72 Z" fill="url(#pf-metal)" stroke="#141414" strokeWidth="1.8" />
+                <path d="M30 56 L31 74 C31 84 27 90 22 92" fill="none" stroke="#141414" strokeWidth="2.6" strokeLinecap="round" />
+                <rect x="31" y="58" width="6" height="9" rx="2" fill="#5c6166" stroke="#141414" strokeWidth="1.2" />
+                {/* the ring end that passes through the badge hole */}
+                <path d="M18 98 C18 108 30 108 30 98" fill="none" stroke="url(#pf-metal)" strokeWidth="4" strokeLinecap="round" />
+              </svg>
               <div className="pf-back-card" aria-hidden="true">
                 <span>S</span>
               </div>
