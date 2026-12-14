@@ -114,18 +114,31 @@ function drawMosaic(g, face, mark, top = 0, height = SPLIT, ringY = 2, markAt = 
     g.shadowColor = 'rgba(122,38,16,0.5)'
     g.shadowBlur = 30
     g.shadowOffsetY = 14
-    g.drawImage(mark, W / 2 - mw / 2, top + height * markAt - mh / 2, mw, mh)
+    if (markAt === 'peek') {
+      // peeking over the paper: the band's clip cuts him off below the nose
+      g.translate(W / 2, top + height)
+      g.rotate(-0.08)
+      g.drawImage(mark, -mw / 2, -mh * 0.64, mw, mh)
+    } else {
+      g.drawImage(mark, W / 2 - mw / 2, top + height * markAt - mh / 2, mw, mh)
+    }
   }
   g.restore()
 }
 
 function drawFront(g, face, lufy, mark) {
   g.save()
-  drawMosaic(g, face, mark)
+  drawMosaic(g, face, mark, 0, SPLIT, 2, 'peek', 470)
 
   // paper panel
   g.fillStyle = PAPER
   g.fillRect(0, SPLIT, W, H - SPLIT)
+  // a soft shade under the edge he peeks over
+  const shade = g.createLinearGradient(0, SPLIT, 0, SPLIT + 22)
+  shade.addColorStop(0, 'rgba(122,38,16,0.16)')
+  shade.addColorStop(1, 'rgba(122,38,16,0)')
+  g.fillStyle = shade
+  g.fillRect(0, SPLIT, W, 22)
 
   const left = 56
   const maxW = W - left * 2
