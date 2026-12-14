@@ -215,10 +215,11 @@ export function ProfileSteps() {
   useEffect(() => {
     if (first.current) { first.current = false; return }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    pass.current?.animate(
+    const els = [pass.current, ...document.querySelectorAll('.pf-mini')].filter(Boolean)
+    els.forEach((el) => el.animate(
       [{ rotate: '0deg' }, { rotate: '5deg' }, { rotate: '-3.2deg' }, { rotate: '1.8deg' }, { rotate: '-0.8deg' }, { rotate: '0deg' }],
       { duration: 1400, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
-    )
+    ))
   }, [step])
 
   const digits = s.mobile.replace(/\D/g, '').slice(-10)
@@ -243,34 +244,47 @@ export function ProfileSteps() {
         </div>
 
         <div className="pf-hang">
-          <span className="pf-strap" aria-hidden="true" />
+          <span className="pf-lanyard" aria-hidden="true">
+            <span>SAPIENS SAPIENS SAPIENS SAPIENS SAPIENS</span>
+          </span>
+          <svg className="pf-hook" viewBox="0 0 60 120" aria-hidden="true">
+            <rect x="12" y="4" width="36" height="30" rx="14" fill="none" stroke="#2a2a2a" strokeWidth="7" />
+            <rect x="22" y="30" width="16" height="22" rx="4" fill="#3a3a3a" />
+            <path d="M30 52 C 12 60, 12 96, 30 104 C 44 110, 50 96, 42 88" fill="none" stroke="#2a2a2a" strokeWidth="8" strokeLinecap="round" />
+            <path d="M30 52 C 40 58, 44 70, 40 80" fill="none" stroke="#555" strokeWidth="5" strokeLinecap="round" />
+          </svg>
           <div className="pf-tilt">
-            <div className="pf-pass" ref={pass}>
-              <span className="pf-clip" aria-hidden="true" />
-              <div className="pf-pass-head">
-                <span>Student pass</span>
-                <span>Tamil Nadu</span>
+            <div className="pf-cards" ref={pass}>
+              <div className="pf-back-card" aria-hidden="true">
+                <span>S</span>
               </div>
-              <div className="pf-pass-who">
-                <span className={`pf-avatar${initial ? ' is-set' : ''}`} key={initial || 'lufy'}>
-                  {initial || <img src="/lufy-icon.webp" alt="" />}
-                </span>
-                <div>
-                  <p className="pf-pass-label">Name</p>
-                  <p className={`pf-pass-name${answers.name ? ' is-set' : ''}`}>{answers.name || 'Your name'}</p>
+              <div className="pf-pass">
+                <span className="pf-hole" aria-hidden="true" />
+                <div className="pf-pass-top">
+                  <p className={`pf-pass-name${answers.name ? ' is-set' : ''}`} key={answers.name ? 'n' : 'e'}>
+                    {answers.name || 'Your name'}
+                  </p>
+                  <dl className="pf-pass-rows">
+                    {ROWS.filter(([k]) => k !== 'mobile').map(([k, label, v]) => (
+                      <div key={k} className={`pf-row${v ? ' is-set' : ''}${PROFILE_STEPS[step] === k ? ' is-now' : ''}`}>
+                        <dt>{label}</dt>
+                        <dd>{v ? <span>{v}</span> : <i aria-hidden="true" />}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="pf-pass-role">Student{answers.year ? ` · ${answers.year}` : ''}</p>
                 </div>
-              </div>
-              <dl className="pf-pass-rows">
-                {ROWS.map(([k, label, v]) => (
-                  <div key={k} className={`pf-row${v ? ' is-set' : ''}${PROFILE_STEPS[step] === k ? ' is-now' : ''}`}>
-                    <dt>{label}</dt>
-                    <dd>{v ? <span key={v ? 'v' : 'e'}>{v}</span> : <i aria-hidden="true" />}</dd>
+                <div className="pf-pass-bottom" aria-hidden="true">
+                  <div className="pf-pass-art">
+                    <svg viewBox="0 0 200 120" className="pf-squiggle">
+                      <path d="M-10 70 C 30 10, 60 110, 90 50 S 140 -10, 150 40 S 120 100, 170 80" />
+                    </svg>
+                    <img src="/lufy-icon.webp" alt="" className="pf-pass-lufy" />
+                    <span className="pf-pass-big">Campus</span>
+                    <span className="pf-stamp">{step === PROFILE_STEPS.length - 1 && ready ? 'Ready!' : 'Sapiens'}</span>
                   </div>
-                ))}
-              </dl>
-              <div className="pf-pass-foot" aria-hidden="true">
-                <span className="pf-barcode" />
-                <span className="pf-stamp">{step === PROFILE_STEPS.length - 1 && ready ? 'Ready!' : 'Sapiens'}</span>
+                  <div className="pf-pass-strip"><span>SAPIENS</span></div>
+                </div>
               </div>
             </div>
           </div>
@@ -283,7 +297,7 @@ export function ProfileSteps() {
               <li key={k} className={`pf-step is-${state}`}>
                 <button type="button" disabled={i > step} onClick={() => setStep(i)} aria-current={i === step ? 'step' : undefined}>
                   <span className="pf-dot" aria-hidden="true">{i < step ? '✓' : i + 1}</span>
-                  {LABELS[k]}
+                  <span className="pf-step-name">{LABELS[k]}</span>
                 </button>
               </li>
             )
@@ -299,7 +313,22 @@ export function ProfileSteps() {
           <div className="pf-bar" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={3 + step / PROFILE_STEPS.length} aria-label="Setup progress">
             <b style={{ width: `${((3 + step / PROFILE_STEPS.length) / 5) * 100}%` }} />
           </div>
+          <span className="pf-top-count" aria-hidden="true">{step + 1}/{PROFILE_STEPS.length}</span>
         </header>
+
+        {/* phones: the pass as a small ticket */}
+        <div className="pf-mini" aria-hidden="true">
+          <span className={`pf-avatar${initial ? ' is-set' : ''}`} key={initial || 'lufy'}>
+            {initial || <img src="/lufy-icon.webp" alt="" />}
+          </span>
+          <div className="pf-mini-text">
+            <span className="pf-mini-tag">Student pass</span>
+            <b className={answers.name ? 'is-set' : ''}>{answers.name || 'Your name'}</b>
+            <span className="pf-mini-line">
+              {[answers.college, answers.department, answers.year && `Batch of ${answers.year}`].filter(Boolean).join(' · ') || 'Fills in as you answer'}
+            </span>
+          </div>
+        </div>
 
         <div className="pf-stage">
           <h1 className="pf-title">
