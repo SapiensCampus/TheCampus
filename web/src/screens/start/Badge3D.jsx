@@ -45,6 +45,112 @@ function wrap(g, text, width, max) {
   return lines
 }
 
+// 5x7 pixel letters for the glyph on the mosaic
+const PIXEL = {
+  A: '01110100011000111111100011000110001', B: '11110100011000111110100011000111110',
+  C: '01110100011000010000100001000101110', D: '11110100011000110001100011000111110',
+  E: '11111100001000011110100001000011111', F: '11111100001000011110100001000010000',
+  G: '01110100011000010111100011000101111', H: '10001100011000111111100011000110001',
+  I: '01110001000010000100001000010001110', J: '00111000100001000010000101001001100',
+  K: '10001100101010011000101001001010001', L: '10000100001000010000100001000011111',
+  M: '10001110111010110101100011000110001', N: '10001100011100110101100111000110001',
+  O: '01110100011000110001100011000101110', P: '11110100011000111110100001000010000',
+  Q: '01110100011000110001101011001001101', R: '11110100011000111110101001001010001',
+  S: '01111100001000001110000010000111110', T: '11111001000010000100001000010000100',
+  U: '10001100011000110001100011000101110', V: '10001100011000110001100010101000100',
+  W: '10001100011000110101101011010101010', X: '10001100010101000100010101000110001',
+  Y: '10001100010101000100001000010000100', Z: '11111000010001000100010001000011111',
+}
+// dark to light, one warm family
+const RAMP = ['#b83d1a', '#d94c22', '#f05f30', '#ff7a3a', '#ff9a3e', '#ffb842', '#ffd23f']
+
+function hash(str) {
+  let h = 2166136261
+  for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619)
+  return h >>> 0
+}
+
+function drawMosaic(g, face) {
+  const TOP = 738
+  const CELL = 30
+  const cols = Math.ceil(W / CELL)
+  const rows = Math.ceil((H - TOP) / CELL)
+  const seed = hash((face.name || 'Sapiens').trim().toLowerCase())
+  const kind = seed % 3
+  const phase = (seed % 628) / 100
+  const cx = 13.2
+  const cy = 5
+  const noise = (x, y) => {
+    const n = Math.sin((x * 127.1 + y * 311.7 + seed % 997) * 0.731) * 43758.5453
+    return n - Math.floor(n)
+  }
+
+  g.fillStyle = INK
+  g.fillRect(0, 730, W, 8)
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const dx = x - cx
+      const dy = y - cy
+      const d = Math.hypot(dx, dy)
+      const a = Math.atan2(dy, dx)
+      let v
+      if (kind === 0) v = Math.sin(d * 0.95 + phase) // radial burst
+      else if (kind === 1) v = Math.sin(a * 3 + d * 0.55 + phase) // swirl
+      else v = Math.sin((x + y * 0.7) * 0.55 + phase) * 0.8 + Math.sin(x * 0.21 - phase) * 0.3 // streaks
+      v = 0.5 + 0.35 * v + (noise(x, y) - 0.5) * 0.45
+      // the last rows sink dark so the label reads
+      if (y >= rows - 3) v = Math.min(v, 0.08 + (rows - 1 - y) * 0.06)
+      const i = Math.max(0, Math.min(RAMP.length - 1, Math.round(v * (RAMP.length - 1))))
+      g.fillStyle = RAMP[i]
+      g.fillRect(x * CELL, TOP + y * CELL, CELL + 0.5, CELL + 0.5)
+    }
+  }
+
+  // the initial, in cream pixels with a hard ink shadow
+  const letter = (face.name || '').trim().charAt(0).toUpperCase()
+  const bits = PIXEL[letter] || PIXEL.S
+  const gx = 11 * CELL
+  const gy = TOP + 1 * CELL
+  for (const [color, off] of [[INK, 7], ['#fffdf7', 0]]) {
+    g.fillStyle = color
+    for (let i = 0; i < 35; i++) {
+      if (bits[i] !== '1') continue
+      g.fillRect(gx + (i % 5) * CELL + off, gy + Math.floor(i / 5) * CELL + off, CELL, CELL)
+    }
+  }
+
+  // stamp, top right
+  g.save()
+  g.translate(680, 790)
+  g.rotate(-0.12)
+  g.font = '700 38px DynaPuff, system-ui, sans-serif'
+  const stamp = face.ready ? 'Ready!' : 'Sapiens'
+  const sw = g.measureText(stamp).width + 40
+  g.fillStyle = '#fffdf7'
+  roundRect(g, -sw / 2, -31, sw, 62, 14)
+  g.fill()
+  g.lineWidth = 5
+  g.strokeStyle = INK
+  g.stroke()
+  g.fillStyle = INK
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(stamp, 0, 2)
+  g.restore()
+
+  // label on the dark rows
+  g.fillStyle = '#fffdf7'
+  g.textBaseline = 'middle'
+  g.textAlign = 'left'
+  g.font = '800 40px Figtree, system-ui, sans-serif'
+  g.fillText('SapiensCampus', 44, H - 52)
+  if (face.year) {
+    g.textAlign = 'right'
+    g.font = '500 30px ui-monospace, "SF Mono", Menlo, monospace'
+    g.fillText(`BATCH ’${String(face.year).slice(-2)}`, W - 44, H - 50)
+  }
+}
+
 function drawFront(g, face, lufy) {
   g.save()
 
@@ -91,61 +197,8 @@ function drawFront(g, face, lufy) {
   g.fillStyle = INK
   g.fillText(`STUDENT${face.year ? ` · ${face.year}` : ''}`.split('').join(String.fromCharCode(8202)), 55, 690)
 
-  // bottom: cream panel with Lufy, the wordmark and a stamp, then an ink footer bar
-  g.fillStyle = CREAM
-  g.fillRect(0, 730, W, H - 730)
-  g.fillStyle = INK
-  g.fillRect(0, 730, W, 8)
-
-  // Lufy medallion
-  g.beginPath()
-  g.arc(165, 893, 108, 0, Math.PI * 2)
-  g.fillStyle = YELLOW
-  g.fill()
-  g.lineWidth = 8
-  g.strokeStyle = INK
-  g.stroke()
-  if (lufy?.complete && lufy.naturalWidth) g.drawImage(lufy, 165 - 82, 893 - 82, 164, 164)
-
-  g.textAlign = 'left'
-  g.textBaseline = 'alphabetic'
-  g.fillStyle = 'rgba(20,20,20,0.55)'
-  g.font = '500 26px ui-monospace, "SF Mono", Menlo, monospace'
-  g.fillText('MEMBER OF'.split('').join(String.fromCharCode(8202)), 316, 838)
-  g.fillStyle = INK
-  g.font = '800 68px Figtree, system-ui, sans-serif'
-  g.fillText('Sapiens', 312, 906)
-  g.fillText('Campus', 312, 970)
-
-  // rubber stamp
-  g.save()
-  g.translate(640, 808)
-  g.rotate(-0.12)
-  g.font = '700 40px DynaPuff, system-ui, sans-serif'
-  const stamp = face.ready ? 'Ready!' : 'Sapiens'
-  const sw = g.measureText(stamp).width + 40
-  roundRect(g, -sw / 2, -32, sw, 64, 14)
-  g.strokeStyle = '#e0473b'
-  g.lineWidth = 5
-  g.stroke()
-  g.fillStyle = '#e0473b'
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillText(stamp, 0, 2)
-  g.restore()
-
-  // footer bar
-  g.fillStyle = INK
-  g.fillRect(0, 1045, W, H - 1045)
-  g.fillStyle = YELLOW
-  g.font = '800 34px Figtree, system-ui, sans-serif'
-  g.textBaseline = 'middle'
-  g.textAlign = 'left'
-  g.fillText('SAPIENS ✦ STUDENT PASS', 55, 1086)
-  if (face.year) {
-    g.textAlign = 'right'
-    g.fillText(`’${String(face.year).slice(-2)}`, W - 55, 1086)
-  }
+  // bottom: a pixel mosaic seeded by the name, with the initial as a pixel glyph
+  drawMosaic(g, face)
 
   g.restore()
 }
