@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useSession } from '../lib/session'
 import WhatWeDo from '../components/WhatWeDo'
 import LufyRunner from './landing/LufyRunner'
@@ -160,6 +160,15 @@ export default function Landing() {
   const signedIn = Boolean(user && profile)
   const join = () => (signedIn ? go(homeFor(profile)) : go('/discover'))
   const joinLabel = signedIn ? 'Go to my campus' : 'Join the campus'
+
+  // other pages link here as /?s=<section id>; scroll to that section once the page has drawn
+  const { search } = useLocation()
+  useEffect(() => {
+    const id = new URLSearchParams(search).get('s')
+    if (!id) return undefined
+    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 60)
+    return () => clearTimeout(t)
+  }, [search])
 
   return (
     <div className="ln">
