@@ -602,15 +602,4 @@
 .pf-3d-wrap .pf-hang { height: 100%; padding-top: 0; }
 .pf-panel-top, .pf-panel .pf-steps { pointer-events: auto; }
 .pf-panel .pf-steps { margin-top: auto; }
-.pf-3d-hint {
-  position: absolute;
-  right: clamp(28px, 3.4vw, 52px);
-  bottom: 96px;
-  padding: 6px 12px;
-  border: 2px dashed #fffdf759;
-  border-radius: 999px;
-  color: #fffdf7b3;
-  font: 700 14px var(--hand);
-  rotate: 4deg;
-  pointer-events: none;
-}
+

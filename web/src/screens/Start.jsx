@@ -346,7 +346,6 @@ export function ProfileSteps() {
                 <Badge3D face={face3d} label={badgeLabel} />
               </Suspense>
             </Fallback>
-            <p className="pf-3d-hint" aria-hidden="true">Drag it · tap to flip</p>
           </div>
         ) : (
           flat

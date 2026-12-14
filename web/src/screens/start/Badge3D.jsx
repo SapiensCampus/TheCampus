@@ -59,15 +59,15 @@ const RAMP = ['#b83d1a', '#d24a22', '#e8572c', '#ff6a3d', '#ff8448', '#ffa253', 
 
 // a soft pixel mosaic (burst, swirl or streaks, picked by the name) with the mascot
 // on top, after the reference cards
-function drawMosaic(g, face, mark) {
+function drawMosaic(g, face, mark, top = 0, height = SPLIT, ringY = 2, markAt = 0.55, mw = 410) {
   const seed = hash((face.name || 'Sapiens').trim().toLowerCase())
   const kind = seed % 3
   const phase = (seed % 628) / 100
   const CELL = 32
   const cols = Math.ceil(W / CELL)
-  const rows = Math.ceil(SPLIT / CELL)
+  const rows = Math.ceil(height / CELL)
   const cx = cols / 2 - 0.5
-  const cy = 2
+  const cy = ringY
   const noise = (x, y) => {
     const n = Math.sin((x * 127.1 + y * 311.7 + (seed % 997)) * 0.731) * 43758.5453
     return n - Math.floor(n)
@@ -95,24 +95,26 @@ function drawMosaic(g, face, mark) {
     }
   }
   g.save()
+  g.beginPath()
+  g.rect(0, top, W, height)
+  g.clip()
   g.imageSmoothingEnabled = false
-  g.drawImage(small, 0, 0, cols * CELL, rows * CELL)
+  g.drawImage(small, 0, top, cols * CELL, rows * CELL)
   g.imageSmoothingEnabled = true
   g.imageSmoothingQuality = 'high'
   g.globalAlpha = 0.45
   g.filter = 'blur(10px)'
-  g.drawImage(small, 0, 0, cols * CELL, rows * CELL)
+  g.drawImage(small, 0, top, cols * CELL, rows * CELL)
   g.filter = 'none'
   g.globalAlpha = 1
 
   // the mascot, centred under the hole, with a soft deep-orange shadow
   if (mark?.complete && mark.naturalWidth) {
-    const mw = 410
     const mh = (mw * mark.naturalHeight) / mark.naturalWidth
     g.shadowColor = 'rgba(122,38,16,0.5)'
     g.shadowBlur = 30
     g.shadowOffsetY = 14
-    g.drawImage(mark, W / 2 - mw / 2, 300 - mh / 2, mw, mh)
+    g.drawImage(mark, W / 2 - mw / 2, top + height * markAt - mh / 2, mw, mh)
   }
   g.restore()
 }
@@ -190,23 +192,10 @@ function drawFront(g, face, lufy, mark) {
   g.restore()
 }
 
-function drawBack(g, lufy) {
+// the back: the same mosaic over the whole card, the mascot in the middle
+function drawBack(g, face, mark) {
   g.save()
-  g.fillStyle = YELLOW
-  g.fillRect(0, 0, W, H)
-  g.fillStyle = 'rgba(20,20,20,0.12)'
-  for (let x = 20; x < W; x += 44) for (let y = 20; y < H; y += 44) {
-    g.beginPath()
-    g.arc(x, y, 4, 0, Math.PI * 2)
-    g.fill()
-  }
-  if (lufy?.complete && lufy.naturalWidth) g.drawImage(lufy, W / 2 - 170, 300, 340, 340)
-  g.fillStyle = INK
-  g.textAlign = 'center'
-  g.font = '800 88px Figtree, system-ui, sans-serif'
-  g.fillText('SapiensCampus', W / 2, 780)
-  g.font = '700 46px DynaPuff, system-ui, sans-serif'
-  g.fillText('Explore. Evelve. Engineer.', W / 2, 860)
+  drawMosaic(g, face, mark, 0, H, Math.ceil(H / 32) / 2 - 0.5, 0.5, 520)
   g.restore()
 }
 
@@ -262,7 +251,11 @@ export default function Badge3D({ face, label }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [face.name, face.college, face.department, face.year, face.ready, ready, lufy, mark],
   )
-  const back = useMemo(() => paint((g) => drawBack(g, lufy)), [ready, lufy])
+  const back = useMemo(
+    () => paint((g) => drawBack(g, face, mark)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [face.name, ready, mark],
+  )
   const strap = useMemo(() => strapImage(), [ready])
 
   return (
