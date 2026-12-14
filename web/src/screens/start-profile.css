@@ -543,7 +543,6 @@
   .pf-panel {
     --panel: #17171a;
     background:
-      radial-gradient(120% 60% at 50% 30%, #ffd23f14, transparent 70%),
       radial-gradient(circle, #fffdf714 1.4px, transparent 1.5px) 0 0 / 22px 22px,
       var(--panel);
     color: #fffdf7;
@@ -603,3 +602,44 @@
 .pf-panel-top, .pf-panel .pf-steps { pointer-events: auto; }
 .pf-panel .pf-steps { margin-top: auto; }
 
+
+/* ——— phones: the 3D badge hangs in a dark band above the question ——— */
+.pf-band { display: none; }
+@media (max-width: 899px) {
+  .pf-band {
+    display: block;
+    position: relative;
+    height: clamp(250px, 36svh, 330px);
+    margin: 14px -20px 0;
+    border-block: var(--bw) solid var(--ink);
+    background:
+      radial-gradient(circle, #fffdf714 1.4px, transparent 1.5px) 0 0 / 22px 22px,
+      #17171a;
+  }
+  .pf-band .pf-3d { position: absolute; inset: 0; }
+  .pf-mini.is-off { display: none; }
+  .pf-band + .pf-mini + .pf-stage { padding-top: 22px; }
+}
+@media (max-width: 899px) and (max-height: 740px) {
+  .pf-band { height: clamp(180px, 28svh, 220px); margin-top: 12px; }
+  .pf-band + .pf-mini + .pf-stage { padding-top: 16px; }
+  .pf-card h2 { font-size: 30px; }
+}
+
+/* phones: the top bar joins the dark badge band */
+@media (max-width: 899px) {
+  .pf-main { padding-top: 0; }
+  .pf .pf-top {
+    margin: 0 -20px;
+    padding: 16px 20px 6px;
+    background: #17171a;
+    color: #fffdf7;
+  }
+  .pf-top .pf-back { border-color: #fffdf7; background: #17171a; color: #fffdf7; box-shadow: 3px 3px 0 var(--yb); }
+  .pf-top .pf-bar { border-color: #fffdf7; background: #fffdf71f; }
+  .pf-top .pf-bar b { border-right-color: #fffdf7; }
+  .pf-band { margin-top: 0; border-top: 0; }
+}
+@media (max-width: 899px) and (max-height: 740px) {
+  .pf-band { margin-top: 0; }
+}

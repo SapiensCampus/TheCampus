@@ -41,6 +41,10 @@ export interface LanyardProps {
   breeze?: number;
   interactive?: boolean;
   intro?: boolean;
+  /** bump this number to play a holographic flash, a light sweep and a nudge */
+  shine?: number;
+  /** resting holographic foil, 0 to 1, on top of the finish */
+  foilLevel?: number;
   className?: string;
   style?: CSSProperties;
 }
@@ -66,6 +70,8 @@ interface Settings {
   breeze: number;
   interactive: boolean;
   intro: boolean;
+  shine: number;
+  foilLevel: number;
 }
 
 interface Images {
@@ -155,6 +161,7 @@ interface Applied {
   faceKey?: string;
   strapColor?: string;
   strapScale?: number;
+  shine?: number;
 }
 
 interface Press {
@@ -209,6 +216,7 @@ vFoilY = normalize((modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 
 const FOIL_FRAGMENT_HEAD = `
 uniform float foilStrength;
+uniform float foilSweep;
 uniform float foilAspect;
 uniform vec3 foilKey;
 uniform vec3 foilFill;
@@ -297,6 +305,12 @@ if (foilStrength > 0.0) {
   float facing = clamp(dot(foilNormal, foilView), 0.0, 1.0);
   float tint = clamp(dot(rainbow, vec3(0.4)), 0.0, 1.0);
   outgoingLight = outgoingLight * (1.0 - foil * (0.3 + 0.32 * tint)) + (rainbow * 0.62 * (0.4 + 0.6 * facing) + sparkle * 1.6) * foil;
+}
+if (foilSweep > -0.6 && foilSweep < 1.6) {
+  float band = vFoilUv.x * 0.55 + vFoilUv.y * 0.45 - foilSweep;
+  float glare = smoothstep(0.16, 0.0, abs(band));
+  vec3 sweepTint = 0.5 + 0.5 * cos(6.2831 * (vFoilUv.y * 1.4 + foilSweep + vec3(0.0, 0.33, 0.67)));
+  outgoingLight += glare * mix(vec3(1.0), sweepTint, 0.45) * 0.75;
 }
 `;
 
@@ -890,6 +904,8 @@ const Lanyard = ({
   breeze = 0.5,
   interactive = true,
   intro = true,
+  shine = 0,
+  foilLevel = 0,
   className = '',
   style
 }: LanyardProps) => {
@@ -917,7 +933,9 @@ const Lanyard = ({
     elasticity,
     breeze,
     interactive,
-    intro
+    intro,
+    shine,
+    foilLevel
   };
 
   useEffect(() => {
@@ -970,6 +988,7 @@ const Lanyard = ({
     const weave = buildWeaveTexture();
     const foilUniforms = {
       foilStrength: { value: 0 },
+      foilSweep: { value: -1 },
       foilAspect: { value: 1.4 },
       foilKey: { value: new THREE.Vector3() },
       foilFill: { value: new THREE.Vector3() },
@@ -1050,6 +1069,9 @@ const Lanyard = ({
     let hovering = false;
     let press: Press | null = null;
     let imageToken = 0;
+    let flashAt = -1;
+    let flashBig = false;
+    let finishFoil = 0;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
     const paintFaces = () => {
@@ -1164,7 +1186,16 @@ const Lanyard = ({
         material.clearcoatRoughness = finish.clearcoatRoughness;
         material.anisotropy = finish.anisotropy;
       });
-      foilUniforms.foilStrength.value = finish.foil;
+      finishFoil = Math.max(finish.foil, clamp(s.foilLevel, 0, 1));
+      foilUniforms.foilStrength.value = finishFoil;
+      if (applied.shine !== undefined && s.shine !== applied.shine && !reducedMotion) {
+        // a flash, a sweep and a push so the foil catches the light
+        flashAt = time;
+        flashBig = s.foilLevel >= 0.4;
+        const dir = s.shine % 2 ? 1 : -1;
+        sim.body.velocity.x += 2.2 * dir;
+        sim.body.angular.y += (flashBig ? 14 : 4) * dir;
+      }
       foilUniforms.foilAspect.value = layout.height / layout.width;
       edgeMaterial.color.setRGB(card[0] * 0.92, card[1] * 0.92, card[2] * 0.92, THREE.SRGBColorSpace);
       edgeMaterial.roughness = Math.min(finish.roughness, 0.35);
@@ -1181,7 +1212,7 @@ const Lanyard = ({
       }
       canvas.style.touchAction = s.interactive ? 'pan-y' : 'auto';
 
-      applied = { layoutKey, framingKey, imageKey, faceKey, strapColor: s.strapColor, strapScale };
+      applied = { layoutKey, framingKey, imageKey, faceKey, strapColor: s.strapColor, strapScale, shine: s.shine };
       start();
     };
 
@@ -1306,13 +1337,29 @@ const Lanyard = ({
       time += dt;
       const current = physics();
       stepSimulation(sim, dt, current, time);
+      let flashing = false;
+      if (flashAt >= 0) {
+        const e = time - flashAt;
+        const span = flashBig ? 1.8 : 1.2;
+        if (e < span) {
+          flashing = true;
+          const rise = Math.min(1, e / 0.2);
+          const fall = Math.max(0, 1 - (e - 0.2) / (span - 0.2));
+          foilUniforms.foilStrength.value = Math.max(finishFoil, e < 0.2 ? rise : fall);
+          foilUniforms.foilSweep.value = -0.4 + (e / (span * 0.75)) * 1.9;
+        } else {
+          flashAt = -1;
+          foilUniforms.foilStrength.value = finishFoil;
+          foilUniforms.foilSweep.value = -1;
+        }
+      }
       const body = sim.body;
       if (!Number.isFinite(body.position.x + body.position.y + body.position.z + body.quaternion.w)) {
         sim.grab = null;
         placeHanging(sim, layout, false);
       }
       render();
-      const resting = sim.calm > 1.2 && !sim.grab && current.breeze === 0;
+      const resting = sim.calm > 1.2 && !sim.grab && current.breeze === 0 && !flashing;
       if (visible && !resting) raf = requestAnimationFrame(tick);
     };
 

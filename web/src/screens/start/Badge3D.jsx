@@ -234,7 +234,7 @@ function strapImage() {
   return c.toDataURL('image/png')
 }
 
-export default function Badge3D({ face, label }) {
+export default function Badge3D({ face, label, step = 0, steps = 1, compact = false }) {
   const [ready, setReady] = useState(0)
   const [lufy, mark] = useMemo(() => {
     const load = (src) => {
@@ -279,11 +279,14 @@ export default function Badge3D({ face, label }) {
         cardColor="#fffdf7"
         finish="glossy"
         cornerRadius={0.25}
-        size={0.46}
-        strapLength={0.32}
+        size={compact ? 0.66 : 0.52}
+        strapLength={compact ? 0.22 : 0.5}
         strapWidth={0.8}
         metal="silver"
         breeze={0.25}
+        // a holo flash on every new step; the foil builds up and is full once it's ready
+        shine={step + (face.ready ? steps : 0)}
+        foilLevel={face.ready ? 0.4 : (step / steps) * 0.25}
       />
     </div>
   )

@@ -257,14 +257,17 @@ export function ProfileSteps() {
     ['mobile', 'Mobile', phone],
   ]
 
-  const [use3D, setUse3D] = useState(false)
+  // the 3D badge sits in the side panel on wide screens and in a band above the question on phones
+  const [gl] = useState(canWebGL)
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 900px)').matches)
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 900px)')
-    const set = () => setUse3D(mq.matches && canWebGL())
-    set()
+    const set = () => setWide(mq.matches)
     mq.addEventListener('change', set)
     return () => mq.removeEventListener('change', set)
   }, [])
+  const use3D = gl && wide
+  const phone3D = gl && !wide
   const face3d = { ...answers, ready: last && ready }
   const badgeLabel = `Your student badge: ${[answers.name, answers.college, answers.department, answers.year && `batch of ${answers.year}`].filter(Boolean).join(', ') || 'not filled in yet'}.`
 
@@ -342,8 +345,8 @@ export function ProfileSteps() {
         {use3D ? (
           <div className="pf-3d-wrap">
             <Fallback fallback={flat}>
-              <Suspense fallback={flat}>
-                <Badge3D face={face3d} label={badgeLabel} />
+              <Suspense fallback={null}>
+                <Badge3D face={face3d} label={badgeLabel} step={step} steps={PROFILE_STEPS.length} />
               </Suspense>
             </Fallback>
           </div>
@@ -377,8 +380,18 @@ export function ProfileSteps() {
           <span className="pf-top-count" aria-hidden="true">{step + 1}/{PROFILE_STEPS.length}</span>
         </header>
 
-        {/* phones: the pass as a small ticket */}
-        <div className="pf-mini" aria-hidden="true">
+        {phone3D && (
+          <div className="pf-band">
+            <Fallback fallback={null}>
+              <Suspense fallback={null}>
+                <Badge3D face={face3d} label={badgeLabel} step={step} steps={PROFILE_STEPS.length} compact />
+              </Suspense>
+            </Fallback>
+          </div>
+        )}
+
+        {/* phones without WebGL: the pass as a small ticket */}
+        <div className={`pf-mini${phone3D ? ' is-off' : ''}`} aria-hidden="true">
           <span className={`pf-avatar${initial ? ' is-set' : ''}`} key={initial || 'lufy'}>
             {initial || <img src="/lufy-icon.webp" alt="" />}
           </span>
