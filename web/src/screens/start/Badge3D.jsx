@@ -10,6 +10,7 @@ const CORAL = '#ff6a3d'
 const CREAM = '#f4f1ea'
 const YELLOW = '#ffd23f'
 const INK = '#141414'
+const CREAM_TEXT = '#fffdf7'
 
 function roundRect(g, x, y, w, h, r) {
   g.beginPath()
@@ -47,7 +48,7 @@ function wrap(g, text, width, max) {
 
 // 5x7 pixel letters for the glyph on the mosaic
 const PIXEL = {
-  A: '01110100011000111111100011000110001', B: '11110100011000111110100011000111110',
+  A: '11111100011000111111100011000110001', B: '11110100011000111110100011000111110',
   C: '01110100011000010000100001000101110', D: '11110100011000110001100011000111110',
   E: '11111100001000011110100001000011111', F: '11111100001000011110100001000010000',
   G: '01110100011000010111100011000101111', H: '10001100011000111111100011000110001',
@@ -85,8 +86,8 @@ function drawMosaic(g, face) {
     return n - Math.floor(n)
   }
 
-  g.fillStyle = INK
-  g.fillRect(0, 730, W, 8)
+  g.fillStyle = CREAM_TEXT
+  g.fillRect(0, 730, W, 6)
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       const dx = x - cx
@@ -111,7 +112,7 @@ function drawMosaic(g, face) {
   const bits = PIXEL[letter] || PIXEL.S
   const gx = 11 * CELL
   const gy = TOP + 1 * CELL
-  for (const [color, off] of [[INK, 7], ['#fffdf7', 0]]) {
+  for (const [color, off] of [[RAMP[0], 7], [CREAM_TEXT, 0]]) {
     g.fillStyle = color
     for (let i = 0; i < 35; i++) {
       if (bits[i] !== '1') continue
@@ -129,10 +130,7 @@ function drawMosaic(g, face) {
   g.fillStyle = '#fffdf7'
   roundRect(g, -sw / 2, -31, sw, 62, 14)
   g.fill()
-  g.lineWidth = 5
-  g.strokeStyle = INK
-  g.stroke()
-  g.fillStyle = INK
+  g.fillStyle = RAMP[1]
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.fillText(stamp, 0, 2)
@@ -166,36 +164,44 @@ function drawFront(g, face, lufy) {
     lines = wrap(g, name, W - 110, 2)
     size -= 6
   } while ((lines.some((l) => g.measureText(l).width > W - 110) || (lines.length > 1 && size > 120)) && size > 70)
-  g.fillStyle = face.name ? INK : 'rgba(20,20,20,0.32)'
-  g.textBaseline = 'alphabetic'
-  let y = 110 + size
-  for (const l of lines) {
-    g.fillText(l, 55, y)
-    y += size * 0.98
-  }
 
-  // college and department, or a soft bar where they will go
-  y += 34
+  // lay the text out as one stack with even gaps, centred in the coral block
   g.font = '700 42px Figtree, system-ui, sans-serif'
-  for (const v of [face.college, face.department]) {
-    if (v) {
-      for (const l of wrap(g, v, W - 110, 2)) {
-        g.fillStyle = INK
-        g.fillText(l, 55, y)
-        y += 52
-      }
-    } else {
-      g.fillStyle = 'rgba(20,20,20,0.14)'
-      roundRect(g, 55, y - 30, 380, 26, 13)
-      g.fill()
-      y += 52
-    }
-    y += 6
-  }
+  const details = [face.college, face.department].map((v) => (v ? wrap(g, v, W - 110, 2) : null))
+  const NAME_LH = size * 0.95
+  const LINE = 52
+  const GAP = 48
+  const nameH = size * 0.74 + (lines.length - 1) * NAME_LH
+  const detailH = details.reduce((h, d) => h + (d ? d.length : 1) * LINE, 0) - (LINE - 32)
+  const total = nameH + GAP + detailH + GAP + 24
+  let y = 90 + (640 - total) / 2
 
-  g.font = '500 34px ui-monospace, "SF Mono", Menlo, monospace'
-  g.fillStyle = INK
-  g.fillText(`STUDENT${face.year ? ` · ${face.year}` : ''}`.split('').join(String.fromCharCode(8202)), 55, 690)
+  g.textBaseline = 'alphabetic'
+  g.textAlign = 'left'
+  g.fillStyle = face.name ? CREAM_TEXT : 'rgba(255,253,247,0.45)'
+  g.font = `800 ${size}px Figtree, system-ui, sans-serif`
+  y += size * 0.74
+  lines.forEach((l, i) => g.fillText(l, 55, y + i * NAME_LH))
+  y += (lines.length - 1) * NAME_LH + GAP + 32
+
+  g.font = '700 42px Figtree, system-ui, sans-serif'
+  for (const d of details) {
+    if (d) {
+      g.fillStyle = CREAM_TEXT
+      d.forEach((l, i) => g.fillText(l, 55, y + i * LINE))
+      y += d.length * LINE
+    } else {
+      g.fillStyle = 'rgba(255,253,247,0.3)'
+      roundRect(g, 55, y - 28, 380, 24, 12)
+      g.fill()
+      y += LINE
+    }
+  }
+  y += GAP + 24 - LINE
+
+  g.font = '500 32px ui-monospace, "SF Mono", Menlo, monospace'
+  g.fillStyle = 'rgba(255,253,247,0.85)'
+  g.fillText(`STUDENT${face.year ? ` · ${face.year}` : ''}`.split('').join(String.fromCharCode(8202)), 55, y)
 
   // bottom: a pixel mosaic seeded by the name, with the initial as a pixel glyph
   drawMosaic(g, face)
