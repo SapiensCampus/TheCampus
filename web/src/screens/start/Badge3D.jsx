@@ -54,29 +54,12 @@ const PAPER = '#f7efe2'
 const DEEP = '#7a2610' // coral's dark, for type on paper
 const SPLIT = 545
 
-// 5x7 pixel letters for the glyph on the mosaic
-const PIXEL = {
-  A: '11111100011000111111100011000110001', B: '11110100011000111110100011000111110',
-  C: '01110100011000010000100001000101110', D: '11110100011000110001100011000111110',
-  E: '11111100001000011110100001000011111', F: '11111100001000011110100001000010000',
-  G: '01110100011000010111100011000101111', H: '10001100011000111111100011000110001',
-  I: '01110001000010000100001000010001110', J: '00111000100001000010000101001001100',
-  K: '10001100101010011000101001001010001', L: '10000100001000010000100001000011111',
-  M: '10001110111010110101100011000110001', N: '10001100011100110101100111000110001',
-  O: '01110100011000110001100011000101110', P: '11110100011000111110100001000010000',
-  Q: '01110100011000110001101011001001101', R: '11110100011000111110101001001010001',
-  S: '01111100001000001110000010000111110', T: '11111001000010000100001000010000100',
-  U: '10001100011000110001100011000101110', V: '10001100011000110001100010101000100',
-  W: '10001100011000110101101011010101010', X: '10001100010101000100010101000110001',
-  Y: '10001100010101000100001000010000100', Z: '11111000010001000100010001000011111',
-}
-
 // coral family, dark to light, with a yellow top
 const RAMP = ['#b83d1a', '#d24a22', '#e8572c', '#ff6a3d', '#ff8448', '#ffa253', '#ffc24a', '#ffd23f']
 
-// a soft pixel mosaic (burst, swirl or streaks, picked by the name) with the initial
-// set in cream pixels, after the reference cards
-function drawMosaic(g, face) {
+// a soft pixel mosaic (burst, swirl or streaks, picked by the name) with the mascot
+// on top, after the reference cards
+function drawMosaic(g, face, mark) {
   const seed = hash((face.name || 'Sapiens').trim().toLowerCase())
   const kind = seed % 3
   const phase = (seed % 628) / 100
@@ -122,24 +105,21 @@ function drawMosaic(g, face) {
   g.filter = 'none'
   g.globalAlpha = 1
 
-  // the initial, centred on the grid, in cream with a deep shadow
-  const letter = (face.name || '').trim().charAt(0).toUpperCase()
-  const bits = PIXEL[letter] || PIXEL.S
-  const gx = Math.round(cols / 2 - 2.5) * CELL
-  const gy = Math.round(rows / 2 - 2.5) * CELL
-  for (const [color, off] of [[RAMP[0], 8], [PAPER, 0]]) {
-    g.fillStyle = color
-    for (let i = 0; i < 35; i++) {
-      if (bits[i] !== '1') continue
-      g.fillRect(gx + (i % 5) * CELL + off, gy + Math.floor(i / 5) * CELL + off, CELL, CELL)
-    }
+  // the mascot, centred under the hole, with a soft deep-orange shadow
+  if (mark?.complete && mark.naturalWidth) {
+    const mw = 410
+    const mh = (mw * mark.naturalHeight) / mark.naturalWidth
+    g.shadowColor = 'rgba(122,38,16,0.5)'
+    g.shadowBlur = 30
+    g.shadowOffsetY = 14
+    g.drawImage(mark, W / 2 - mw / 2, 300 - mh / 2, mw, mh)
   }
   g.restore()
 }
 
-function drawFront(g, face, lufy) {
+function drawFront(g, face, lufy, mark) {
   g.save()
-  drawMosaic(g, face)
+  drawMosaic(g, face, mark)
 
   // paper panel
   g.fillStyle = PAPER
@@ -255,27 +235,32 @@ function strapImage() {
 
 export default function Badge3D({ face, label }) {
   const [ready, setReady] = useState(0)
-  const lufy = useMemo(() => {
-    const img = new Image()
-    img.src = '/lufy-icon.png'
-    return img
+  const [lufy, mark] = useMemo(() => {
+    const load = (src) => {
+      const img = new Image()
+      img.src = src
+      return img
+    }
+    return [load('/lufy-icon.png'), load('/lufy-3d.webp')]
   }, [])
   // repaint once the web fonts and Lufy are in
   useEffect(() => {
     let live = true
     const bump = () => live && setReady((n) => n + 1)
     document.fonts?.ready.then(bump)
-    if (lufy.complete) bump()
-    else lufy.onload = bump
+    for (const img of [lufy, mark]) {
+      if (img.complete) bump()
+      else img.onload = bump
+    }
     return () => {
       live = false
     }
-  }, [lufy])
+  }, [lufy, mark])
 
   const front = useMemo(
-    () => paint((g) => drawFront(g, face, lufy)),
+    () => paint((g) => drawFront(g, face, lufy, mark)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [face.name, face.college, face.department, face.year, face.ready, ready, lufy],
+    [face.name, face.college, face.department, face.year, face.ready, ready, lufy, mark],
   )
   const back = useMemo(() => paint((g) => drawBack(g, lufy)), [ready, lufy])
   const strap = useMemo(() => strapImage(), [ready])
