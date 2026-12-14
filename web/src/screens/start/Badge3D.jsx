@@ -127,7 +127,7 @@ function drawMosaic(g, face, mark, top = 0, height = SPLIT, ringY = 2, markAt = 
 
 function drawFront(g, face, lufy, mark) {
   g.save()
-  drawMosaic(g, face, mark, 0, SPLIT, 2, 'peek', 620)
+  drawMosaic(g, face, mark, 0, SPLIT, 2, 'peek', 760)
 
   // paper panel
   g.fillStyle = PAPER
