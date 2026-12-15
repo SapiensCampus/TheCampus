@@ -431,3 +431,120 @@
 .wwd-polaroid span { font: 700 16px/1 var(--hand); }
 .wwd-tile .wwd-hand { font: 700 19px/1.15 var(--hand); }
 .wwd-note { font: 700 24px/1 var(--hand); }
+
+/* Mentorship: the six role mascots and Lufy as one crowd along the tile's
+   bottom edge, packed shoulder to shoulder (each overlaps its neighbour by
+   --ov of its own width), faces whole, chins just under the edge. Each head
+   scales from its base by --s (WhatWeDo.jsx) so they read as one size, with
+   Lufy the big one in the middle. They breathe a little at rest; on hover the
+   one you point at pops up and shows its role. */
+.wwd-tile.mentorship .wwd-roles {
+  --ov: 0.24;
+  container-type: inline-size;
+  position: absolute;
+  z-index: 2;
+  /* wider than the tile: the end heads run off both sides, so every head
+     can be bigger and the crowd fills the tile's lower half */
+  left: -3%;
+  right: -3%;
+  bottom: -12%;
+  margin: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 0;
+  pointer-events: none;
+}
+/* a soft pool of shade under the crowd so it sits in the tile, not on it */
+.wwd-tile.mentorship::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  height: 46%;
+  background: radial-gradient(62% 72% at 50% 100%, #2f5a1f30, transparent 72%);
+  pointer-events: none;
+}
+.wwd-tile.mentorship .wwd-roles li {
+  position: relative;
+  z-index: var(--z);
+  /* sized from the row's width (cqw), so every slot is a true square */
+  --w: calc(100cqw / (7 - 6 * var(--ov)));
+  flex: none;
+  width: var(--w);
+  height: var(--w);
+  margin: 0 0 0 calc(-1 * var(--w) * var(--ov));
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform-origin: 50% 100%;
+  transform: translateY(var(--y, 0%)) scale(var(--s)) rotate(calc((var(--i) - 3) * 1.6deg));
+  transition: transform 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition-delay: 0ms;
+  pointer-events: auto;
+}
+.wwd-tile.mentorship .wwd-roles li:first-child { margin-left: 0; }
+/* pinned to the li's square: left in the flow, the picture's own size would
+   stretch the li taller than wide on narrow tiles and lift the head */
+.wwd-face {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.wwd-tile.mentorship .wwd-roles img {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  object-fit: contain;
+  /* a tight contact shade plus a wide soft one, tinted to the tile */
+  filter: drop-shadow(0 2px 2px #1d3a1229) drop-shadow(0 12px 16px #1d3a1238);
+}
+/* role name, shown above the head you point at */
+.wwd-tile.mentorship .wwd-roles li::before {
+  content: attr(data-label);
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  /* the picture's square has air above every head, so tuck the label into it
+     rather than up into the tile's copy */
+  bottom: 84%;
+  padding: 6px 11px 7px;
+  border: 2px solid var(--ink, #141414);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 2px 2px 0 var(--ink, #141414);
+  font: 700 13px/1 var(--hand, system-ui);
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% 10px;
+  scale: calc(1 / var(--s));
+  transition: opacity 180ms ease, translate 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .wwd-tile.mentorship .wwd-roles li:hover { z-index: 9; transform: translateY(calc(var(--y, 0%) - 10px)) scale(calc(var(--s) * 1.06)) rotate(0deg); }
+  .wwd-tile.mentorship .wwd-roles li:hover::before { opacity: 1; translate: -50% -4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wwd-face { animation: wwd-breathe calc(3.4s + var(--i) * 0.17s) ease-in-out calc(var(--i) * -0.6s) infinite alternate; }
+}
+@keyframes wwd-breathe {
+  from { translate: 0 0; rotate: -1deg; }
+  to { translate: 0 -5px; rotate: 1deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wwd-tile.mentorship .wwd-roles li { transition: none; }
+}
+/* phones: the crowd sits along the bottom edge as on desktop, packed tighter
+   and running off both sides so the heads stay a good size; the tile keeps
+   room for it under the copy */
+@media (max-width: 639px) {
+  .wwd-tile.mentorship { min-height: 330px; }
+  .wwd-tile.mentorship .wwd-roles {
+    --ov: 0.3;
+    left: -14%;
+    right: -14%;
+    bottom: -2%;
+  }
+}

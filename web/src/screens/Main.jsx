@@ -7,6 +7,7 @@ import { Earned } from '../components/Recognition'
 import { MentorshipFaq, useMentorship } from '../components/Mentorship'
 import InviteFriends from '../components/InviteFriends'
 import RoleBrief from '../components/RoleBrief'
+import LufyLoader from '../components/LufyLoader'
 
 const STATUS = {
   open: 'Apply now',
@@ -48,7 +49,10 @@ export default function Main() {
         error ? (
           <button type="button" className="btn dark" onClick={reload}>Try again</button>
         ) : (
-          <p className="muted" aria-busy="true">Loading your programs…</p>
+          <div className="inline-loading" aria-busy="true">
+            <LufyLoader size={88} label="Loading your programs" />
+            <p className="muted" aria-hidden="true">Loading your programs…</p>
+          </div>
         )
       ) : data.programs.length ? (
         <ul className="learn">

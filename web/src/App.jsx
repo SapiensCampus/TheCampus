@@ -1,4 +1,4 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { SessionProvider, useSession } from './lib/session'
 import { ProgramProvider } from './lib/program'
 import { AppShell, Header } from './components/Chrome'
@@ -14,17 +14,13 @@ import Program from './screens/Program'
 import Role from './screens/Role'
 import Mentor from './screens/Mentor'
 import Verify from './screens/Verify'
+import BootScene from './components/BootScene'
+import Splash from './components/Splash'
 import './App.css'
 import './duo.css'
 
 function Boot() {
-  return (
-    <div className="boot">
-      <div className="pulse" aria-hidden="true" />
-      <p className="mono">Loading</p>
-      <h2>Hang tight…</h2>
-    </div>
-  )
+  return <BootScene />
 }
 
 /** Signed-in students with a finished profile and, for `role`, a picked role. Others go where they belong. */
@@ -40,13 +36,18 @@ export default function App() {
   return (
     <SessionProvider>
       <Screens />
+      <Splash />
     </SessionProvider>
   )
 }
 
 function Screens() {
   const { loading, authChecked, error, pack } = useSession()
-  if (loading || !authChecked) return <Boot />
+  const { pathname } = useLocation()
+  // The landing page only needs the session for its Join button's label, so it
+  // draws at once instead of leaving a blank screen on refresh while the session
+  // loads. Its tree is the same one rendered after loading, so nothing remounts.
+  if ((loading || !authChecked) && pathname !== '/') return <Boot />
   if (error && !pack) {
     return (
       <div className="err-screen">

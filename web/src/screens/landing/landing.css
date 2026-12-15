@@ -3197,11 +3197,11 @@
 }
 .tm .tm-line::-webkit-scrollbar { display: none; }
 .tm .tm-track { position: relative; width: max-content; padding-bottom: 28px; }
-.tm .tm-row { display: grid; grid-template-columns: repeat(8, 270px); gap: 30px; padding: 0; }
+.tm .tm-row { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 270px; gap: 30px; padding: 0; }
 .tm .tm-string { left: -60px; width: calc(100% + 120px); height: 62px; }
 .tm .tm-col { scroll-snap-align: start; }
 @media (max-width: 639px) {
-  .tm .tm-row { grid-template-columns: repeat(8, 220px); gap: 22px; }
+  .tm .tm-row { grid-auto-columns: 220px; gap: 22px; }
   .tm .tm-col { scroll-snap-align: center; }
 }
 .tm .tm-line { scroll-padding: 0; }
@@ -3275,13 +3275,54 @@
 }
 .ln-laptop { top: 52px; }
 
-/* hero v15: more air above the headline and above the photos; on short screens the type and photos shrink to make room */
+/* hero v16: bigger headline and photos, with the same gap (--gap) above the
+   headline's role pill (below the nav bar's shadow) as between the buttons'
+   shadow and the photo tops. The paddings are tuned against those edges. Sizes follow both width and
+   height so the first screen still holds the whole hero. */
 @media (min-width: 1024px) {
-  .ln { --hp: clamp(150px, 21vh, 250px); }
-  .ln .sd-hero {
-    padding-top: calc(78px + clamp(84px, 14vh, 170px));
-    padding-bottom: calc(var(--hp) + clamp(72px, 11vh, 130px));
+  .ln {
+    --hp: clamp(150px, min(17vw, 26vh), 290px);
+    --gap: clamp(48px, 9vh, 120px);
   }
-  .ln .sd-copy h1 { font-size: clamp(56px, min(6.4vw, 8.2vh), 104px); }
-  .ln .sd-sub { font-size: clamp(17px, 2.3vh, 20px); }
+  .ln .sd-hero {
+    padding-top: calc(62px + var(--gap));
+    padding-bottom: calc(var(--hp) + var(--gap));
+  }
+  .ln .sd-copy { max-width: 1200px; }
+  .ln .sd-copy h1 { font-size: clamp(56px, min(6.6vw, 10.2vh), 128px); }
+  .ln .sd-sub { font-size: clamp(17px, 2.3vh, 21px); }
 }
+
+/* stories carousel runs off both screen edges instead of stopping at the
+   content box: the track spans the viewport, its padding keeps the first and
+   last cards on the content lines, and snapping lands cards on those lines */
+.ln-stories { overflow-x: clip; }
+.ln-stories .ln-track {
+  --bleed: max(0px, calc((100vw - 100%) / 2));
+  margin-inline: calc(-1 * var(--bleed));
+  padding-left: var(--bleed);
+  padding-right: var(--bleed);
+  /* here % is the track's own width (the full screen), so work the content
+     edge out from it */
+  scroll-padding-inline: max(0px, calc((100% - min(1200px, 100% - 40px)) / 2));
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ln-stories .ln-track { scroll-behavior: auto; }
+}
+
+/* team string: drawn on the scrolling line itself, so it runs unbroken from
+   screen edge to screen edge however far the cards scroll; the cards hang
+   straight at rest so the gaps between them read equal, and only swing when
+   the string moves */
+.tm .tm-line {
+  background: linear-gradient(var(--ink), var(--ink)) 0 7px / 100% 2.5px no-repeat;
+}
+.tm .tm-string { display: none; }
+.tm .tm-hang,
+.tm .tm-col:hover .tm-hang { rotate: calc(var(--swing, 0) * var(--m, 1) * 1deg); }
+
+/* role word mascot: a plain solid white circle, the head sitting in it */
+.rw-av { background: #fff; }
+.rw-av img { width: 88%; height: 88%; }

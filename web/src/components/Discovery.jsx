@@ -77,7 +77,7 @@ function Cluster() {
           style={{ '--x': 0, '--y': 0, '--tone': 'var(--yb)', '--d': '0s' }}
         >
           <span className="dv-ball">
-            <img src="/lufy-icon.webp" alt="" />
+            <img src="/mascots/codesapiens-lufy.webp" alt="" />
           </span>
         </span>
         {TYPES.map((t, i) => {

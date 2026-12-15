@@ -12,6 +12,7 @@ import justin from '../../assets/alumni/justin.jpg'
 import keerthana from '../../assets/alumni/keerthana.jpg'
 import mahaveer from '../../assets/alumni/mahaveer.jpg'
 import koushik from '../../assets/alumni/koushik.jpg'
+import athi from '../../assets/alumni/athi.jpg'
 import tazim from '../../../Explore/assets/team/tazim.jpg'
 import harsha from '../../../Explore/assets/team/harsha.jpg'
 import mukeshwar from '../../../Explore/assets/team/mukeshwar.jpg'
@@ -20,6 +21,7 @@ import jayasri from '../../../Explore/assets/team/jayasri.jpg'
 import prince from '../../../Explore/assets/team/prince.jpg'
 import priyanga from '../../../Explore/assets/team/priyanga.jpg'
 import priya from '../../../Explore/assets/team/priya.jpg'
+import ash from '../../../Explore/assets/team/ash.jpg'
 import shebuilds from '../../../Explore/assets/partners/shebuilds.png'
 import dreamers from '../../../Explore/assets/partners/digital-dreamers-den.png'
 import jvm from '../../../Explore/assets/partners/code-on-jvm.png'
@@ -75,6 +77,7 @@ export const STORIES = [
   { name: 'Keerthana M G', photo: keerthana, from: 'Rajalakshmi Engineering College', now: 'Backend Engineer at HappyFox', url: 'https://www.linkedin.com/in/keerthana-m-g-12ba59256/', tone: 'mint' },
   { name: 'Mahaveer A', photo: mahaveer, from: 'Panimalar Engineering College', now: 'Software Engineer at CaratLane', url: 'https://www.linkedin.com/in/mahaveer1013/', tone: 'sky' },
   { name: 'Koushik Ram', photo: koushik, from: 'Panimalar Engineering College', now: 'Product security at Logitech', url: 'https://www.linkedin.com/in/koushik-ram-118495239/', tone: 'peach' },
+  { name: 'Athi Ram R S', photo: athi, from: 'R.M.K Engineering College', now: 'Project Associate at IIT Madras', url: 'https://www.linkedin.com/in/athi-ram-rs/', tone: 'y' },
 ]
 
 export const PRODUCTS = [
@@ -122,8 +125,9 @@ export const TEAM = [
   { name: 'Harsha Vardhini R', role: 'Community Lead', photo: harsha, tone: 'mint' },
   { name: 'J. Mukeshwar Raudra', role: 'Co-Lead', photo: mukeshwar, tone: 'sky' },
   { name: 'Giriprasad K', role: 'Co-Lead', photo: giriprasad, tone: 'peach' },
-  { name: 'Jayasri S', role: 'Documentation Lead', photo: jayasri, tone: 'y', pos: 'center 32%' },
-  { name: 'Prince Kevin Karthik I', role: 'Event Management', photo: prince, tone: 'mint' },
-  { name: 'Priyanga Radhakrishnan', role: 'Design Team', photo: priyanga, tone: 'sky' },
-  { name: 'Priya Darshni S', role: 'Event Management', photo: priya, tone: 'peach' },
+  { name: 'Ash', role: 'Lead Designer', photo: ash, tone: 'y' },
+  { name: 'Jayasri S', role: 'Documentation Lead', photo: jayasri, tone: 'mint', pos: 'center 32%' },
+  { name: 'Prince Kevin Karthik I', role: 'Event Management', photo: prince, tone: 'sky' },
+  { name: 'Priyanga Radhakrishnan', role: 'Design Team', photo: priyanga, tone: 'peach' },
+  { name: 'Priya Darshni S', role: 'Event Management', photo: priya, tone: 'y' },
 ]

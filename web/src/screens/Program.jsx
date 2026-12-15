@@ -5,6 +5,7 @@ import { ProgramProvider, useProgram } from '../lib/program'
 import { day, roleName } from '../lib/format'
 import { Earned, Finished } from '../components/Recognition'
 import { avatarForRole } from '../lib/roleAvatars'
+import LufyLoader from '../components/LufyLoader'
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024
 
@@ -350,7 +351,10 @@ function ProgramView() {
             <button type="button" className="btn dark" onClick={reload}>Try again</button>
           </>
         ) : (
-          <p className="muted" aria-busy="true">Loading your program…</p>
+          <div className="inline-loading" aria-busy="true">
+            <LufyLoader size={88} label="Loading your program" />
+            <p className="muted" aria-hidden="true">Loading your program…</p>
+          </div>
         )}
       </div>
     )

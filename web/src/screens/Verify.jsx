@@ -4,6 +4,7 @@ import { verifyCertificate } from '../lib/api'
 import { roleName } from '../lib/format'
 import { avatarForRole } from '../lib/roleAvatars'
 import { Header } from '../components/Chrome'
+import LufyLoader from '../components/LufyLoader'
 
 const longDate = (date) =>
   new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -65,7 +66,14 @@ function Check({ id }) {
       </>
     )
   }
-  if (!result) return <p className="muted" aria-busy="true">Checking the certificate…</p>
+  if (!result) {
+    return (
+      <div className="inline-loading" aria-busy="true">
+        <LufyLoader size={88} label="Checking the certificate" />
+        <p className="muted" aria-hidden="true">Checking the certificate…</p>
+      </div>
+    )
+  }
   if (!result.valid) return <p className="form-error" role="alert">This certificate was withdrawn and is no longer valid.</p>
   return <Certificate c={result} />
 }
