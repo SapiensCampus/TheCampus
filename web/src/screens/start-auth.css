@@ -247,7 +247,7 @@
   text-transform: uppercase;
   color: var(--ink-soft);
 }
-.ob-or::before, .ob-or::after { content: ''; flex: 1; border-top: 2px dashed #14141433; }
+.ob-or::before, .ob-or::after { content: ''; flex: 1; }
 .ob-fields { margin-top: 18px; }
 .ob-switch { margin: 16px 0 0; text-align: center; font-size: 15px; color: var(--ink-soft); }
 .ob-switch button {
@@ -268,7 +268,7 @@
   .ob .pf-stage { padding: 20px 0; }
   .ob .pf-title { margin-bottom: 18px; }
   .ob-card.pf-card { padding-top: 34px; padding-bottom: 30px; }
-  .ob-card .pf-foot { margin-top: 26px; padding-top: 18px; }
+  .ob-card .pf-foot { margin-top: 26px; }
 }
 
 /* log-in card on phones: keep the crowd in the band */

@@ -181,7 +181,7 @@ export function Invite() {
 }
 
 export function SignIn() {
-  const { inviteLabel, error, setError, busyAuth, onGoogleAuth, onEmailAuth, go } = useSession()
+  const { inviteCode, inviteLabel, error, setError, busyAuth, onGoogleAuth, onEmailAuth, go, loading, user } = useSession()
   useEffect(() => setError(''), [setError])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -189,6 +189,10 @@ export function SignIn() {
   const [mode, setMode] = useState(login ? 'signin' : 'signup')
   const signup = mode === 'signup'
   const back = () => (login ? go(-1) : go('/start/invite'))
+  // A new account needs a checked invite code first; without one, sign-up starts at the invite step.
+  useEffect(() => {
+    if (!loading && !user && signup && !inviteCode) go('/start/invite', { replace: true })
+  }, [loading, user, signup, inviteCode, go])
   return (
     <OnboardShell
       step={login ? undefined : 2}
@@ -254,7 +258,8 @@ export function SignIn() {
             </div>
             <p className="ob-switch">
               {signup ? 'Already have an account?' : 'New here?'}{' '}
-              <button type="button" onClick={() => setMode((m) => (m === 'signup' ? 'signin' : 'signup'))}>
+              {/* without a checked invite code, a new account starts at the invite step, so the code is asked once, up front */}
+            <button type="button" onClick={() => (signup ? setMode('signin') : inviteCode ? setMode('signup') : go('/start/invite'))}>
                 {signup ? 'Log in' : 'Make an account'}
               </button>
             </p>
@@ -325,7 +330,7 @@ export function ProfileSteps() {
   }
   const LABELS = { name: 'Name', college: 'College', department: 'Department', year: 'Passout year', mobile: 'Mobile' }
   const last = step === PROFILE_STEPS.length - 1
-  const reason = { name: 'Add a name to continue.', college: 'Pick your college to continue.', department: 'Pick your department to continue.', year: 'Pick your passout year to continue.', mobile: 'Enter your 10-digit mobile number to continue.' }[key]
+  const reason = { name: 'Add a name to continue.', college: 'Pick your college to continue.', department: 'Pick your department to continue.', year: 'Pick your passout year to continue.', mobile: s.mobile.replace(/\D/g, '').length >= 10 && needsInvite ? 'Enter your invite code to continue.' : 'Enter your 10-digit mobile number to continue.' }[key]
   // On the first question there is nothing to go back to: the sign-in page would send a
   // signed-in student straight back here. So Back becomes Sign out.
   const back = async () => {

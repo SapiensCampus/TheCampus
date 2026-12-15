@@ -121,7 +121,7 @@
 .pf-error p { margin-top: 4px; }
 
 /* actions */
-.pf-foot { margin-top: 40px; padding-top: 24px; border-top: 2px dashed #14141433; }
+.pf-foot { margin-top: 40px; }
 .pf-reason { margin-bottom: 14px; font-size: 15px; color: var(--ink-soft); }
 .pf-actions { display: flex; justify-content: space-between; gap: 14px; }
 .pf .ln-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none; }
