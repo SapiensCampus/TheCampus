@@ -36,6 +36,7 @@ export default function Activities() {
                 <p className="ln-when">{m.when}</p>
                 <h3>{m.name}</h3>
                 <p className="ln-where">{m.where}</p>
+                {m.desc && <p className="ln-desc">{m.desc}</p>}
               </li>
             ))}
           </ul>

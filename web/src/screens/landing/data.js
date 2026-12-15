@@ -25,8 +25,25 @@ import ash from '../../../Explore/assets/team/ash.jpg'
 import shebuilds from '../../../Explore/assets/partners/shebuilds.png'
 import dreamers from '../../../Explore/assets/partners/digital-dreamers-den.png'
 import jvm from '../../../Explore/assets/partners/code-on-jvm.png'
-import dakh from '../../../Explore/assets/partners/dakh.png'
+import dakh from '../../../Explore/assets/partners/dakh-trimmed.png'
 import deck from '../../../Explore/assets/Sapiens-Campus-Sponsorship-Deck-2026.pdf?url'
+import october2 from '../../../Explore/assets/meetups/hacktoberfest-meetup.jpg'
+import august from '../../../Explore/assets/meetups/august-meetup.jpg'
+import september from '../../../Explore/assets/meetups/september-meetup.jpg'
+import october from '../../../Explore/assets/meetups/october-meetup.jpg'
+import november from '../../../Explore/assets/meetups/november-meetup.jpg'
+import empowered from '../../../Explore/assets/partners/empowered-careers.jpg'
+import pickyourtrail from '../../../Explore/assets/partners/pickyourtrail.png'
+import notion from '../../../Explore/assets/partners/notion.png'
+import workday from '../../../Explore/assets/partners/workday.png'
+import weshine from '../../../Explore/assets/partners/we-shine-academy.png'
+import onem2p from '../../../Explore/assets/partners/one-m2p.png'
+import technovanam from '../../../Explore/assets/partners/technovanam.png'
+import actionpackd from '../../../Explore/assets/partners/actionpackd.png'
+import yuniq from '../../../Explore/assets/partners/yuniq.webp'
+import nammaflutter from '../../../Explore/assets/partners/nammaflutter.jpg'
+import tamilpreneur from '../../../Explore/assets/partners/tamilpreneur.png'
+import caratlane from '../../../Explore/assets/partners/caratlane.png'
 
 export { deck }
 
@@ -42,8 +59,7 @@ export const SOCIALS = {
   linkedin: 'https://www.linkedin.com/company/sapiens-campus',
   // TODO: community chat link (WhatsApp or Discord) for the footer "Join the chat" button.
   chat: null,
-  // TODO: public contact email.
-  email: null,
+  email: 'mailto:sapienscampus@gmail.com',
 }
 
 // Hero photo strip, left to right.
@@ -55,6 +71,14 @@ export const HERO_PHOTOS = [
 
 // Newest first. Source: codesapiens.in/events.html
 export const MEETUPS = [
+  { img: november, when: 'Nov 2026', name: 'Class 102: The Unwritten Manual', where: 'At EmpowerED Careers, Guindy',
+    desc: 'A half-day session on the college lessons no syllabus covers: talks with seniors, team games, and the launch of our mentorship programme.' },
+  { img: october, when: 'Oct 2026', name: 'Class 101: Out of Syllabus', where: 'With Notion, at Pickyourtrail',
+    desc: 'A first-year experience to meet people, find communities and try college life beyond the classroom, with games, industry talks and mentoring.' },
+  { img: october2, when: 'Oct 2026', name: 'Hacktoberfest 2026', where: 'With OSDev at Workday Chennai' },
+  { img: september, when: 'Sep 2026', name: 'TossConf 2K26', where: "St. Joseph's College of Engineering, OMR",
+    desc: 'We ran a stall at TossConf 2K26 and met students and the open source community.' },
+  { img: august, when: 'Aug 2026', name: 'Freedom Call', where: 'We Shine Academy, Anna Nagar' },
   { img: june, when: 'Jun 2026', name: 'Alumni Meetup', where: 'ONE M2P' },
   { img: may, when: 'May 2026', name: 'Summer Fest 2026', where: 'With Namma Flutter, Nexora and Google Student Ambassadors' },
   { img: april, when: 'Apr 2026', name: 'TamilPreneur collab', where: 'ONE M2P' },
@@ -65,9 +89,8 @@ export const MEETUPS = [
 
 // TODO: dates, places and outcomes for each job fair or hiring drive.
 export const JOB_FAIRS = [
-  { name: 'PYT', note: null },
-  { name: 'CaratLane', note: null },
-  { name: 'ActionPackd', note: null },
+  { name: 'CaratLane', logo: caratlane, note: null },
+  { name: 'ActionPackd', logo: actionpackd, note: null },
 ]
 
 // Photo, college and current work from each LinkedIn profile, November 2026.
@@ -100,8 +123,8 @@ export const PRODUCTS = [
 
 export const BRANDS = {
   Sponsors: [
-    { name: 'ActionPackd' },
-    { name: 'technovanam' },
+    { name: 'ActionPackd', logo: actionpackd, url: 'https://actionpackd.com' },
+    { name: 'technovanam', logo: technovanam, url: 'https://technovanam.in' },
     { name: 'Dakh Edu Solutions', logo: dakh, url: 'https://dakhedusolutions.in' },
   ],
   'Community partners': [
@@ -110,12 +133,16 @@ export const BRANDS = {
     { name: 'Code on JVM', logo: jvm, url: 'https://code-on-jvm.vercel.app' },
   ],
   'Hosts and collabs': [
-    { name: 'ONE M2P' },
-    { name: 'YUNIQ' },
+    { name: 'EmpowerED Careers', logo: empowered },
+    { name: 'Pickyourtrail', logo: pickyourtrail },
+    { name: 'Notion', logo: notion },
+    { name: 'Workday', logo: workday },
+    { name: 'We Shine Academy', logo: weshine },
+    { name: 'ONE M2P', logo: onem2p },
+    { name: 'YUNIQ', logo: yuniq },
+    { name: 'Namma Flutter', logo: nammaflutter },
+    { name: 'TamilPreneur', logo: tamilpreneur },
     { name: 'Mako IT Labs' },
-    { name: 'Namma Flutter' },
-    { name: 'Nexora' },
-    { name: 'TamilPreneur' },
   ],
 }
 
