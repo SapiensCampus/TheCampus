@@ -7,6 +7,7 @@ const express = require("express");
 const cors = require("cors");
 const { DEFAULT_ROLE_MAP, DEFAULT_BOOSTS } = require("./data/defaults");
 const template = require("./data/questions.template.json");
+const { AWARD_YEAR, normalizeNomination } = require("./nominations");
 
 setGlobalOptions({ region: "asia-south1" });
 
@@ -752,6 +753,46 @@ router.post("/admin/users/:uid/access", requireAdmin, async (req, res) => {
     await ADMINS.doc(email).delete();
   }
   res.json({ ok: true, access });
+});
+
+// ——— Student of the Year nominations ———
+
+const NOMINATIONS = db.collection("nominations");
+const nominationView = (doc) => {
+  const { createdAt, updatedAt, ...rest } = doc.data();
+  return { id: doc.id, ...rest, createdAt: iso(createdAt), updatedAt: iso(updatedAt) };
+};
+
+router.get("/me/nominations", requireStudent, async (req, res) => {
+  const snap = await NOMINATIONS.where("uid", "==", req.student.uid).get();
+  res.json({ ok: true, nominations: snap.docs.map(nominationView) });
+});
+
+/** One nomination per student per award: sending again edits it. */
+router.post("/me/nominations", requireStudent, async (req, res) => {
+  const input = normalizeNomination(req.body);
+  const { uid, email } = req.student;
+  const user = (await USERS.doc(uid).get()).data();
+  if (!user?.collegeId) fail("Finish your profile first", "profile_required", 403);
+  const ref = NOMINATIONS.doc(`${AWARD_YEAR}_${input.roleId}_${uid}`);
+  const prev = await ref.get();
+  await ref.set({
+    ...input,
+    year: AWARD_YEAR,
+    uid,
+    email: user.email || email,
+    displayName: user.displayName || "",
+    collegeName: user.collegeName || "",
+    createdAt: prev.exists ? prev.data().createdAt : now(),
+    updatedAt: now(),
+  });
+  res.json({ ok: true, nomination: nominationView(await ref.get()) });
+});
+
+router.get("/admin/nominations", requireAdmin, async (_req, res) => {
+  const { docs } = await NOMINATIONS.get();
+  const nominations = docs.map(nominationView).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  res.json({ ok: true, nominations });
 });
 
 // ——— Mentorship program ———

@@ -61,3 +61,6 @@ export const ROLES = [
     careers: 'Start as a junior analyst or operations engineer, grow into designing how whole teams work.',
   },
 ]
+
+/** "Best Builder of the Year" for the Builders role. */
+export const awardTitle = (role) => `Best ${role.name.slice(0, -1)} of the Year`

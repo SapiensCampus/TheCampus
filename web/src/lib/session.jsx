@@ -103,6 +103,7 @@ const PATHS = {
   quiz: '/quiz',
   result: '/result',
   home: '/home',
+  campus: '/campus',
 }
 // Opening these while signed in moves on to the student's page. The landing page (/) is for everyone.
 const ENTRY_PATHS = new Set([PATHS.invite, PATHS.signin])
@@ -163,9 +164,7 @@ export function SessionProvider({ children }) {
 
   /** Where a signed-in student belongs. */
   function homeFor(me) {
-    if (me?.selectedRole?.id) return PATHS.home
-    if (me?.hasAnswers && me?.roles?.length) return PATHS.result
-    if (me?.collegeId && me?.mobile) return wantsQuiz() ? PATHS.intro : PATHS.role
+    if (me?.collegeId && me?.mobile) return wantsQuiz() ? PATHS.intro : PATHS.campus
     return PATHS.profile
   }
 
@@ -526,11 +525,11 @@ export function SessionProvider({ children }) {
       : null
 
   /** Saves the role and opens the main page. Throws when the server refuses. */
-  async function chooseRole(roleId) {
+  async function chooseRole(roleId, to = PATHS.home) {
     const { selectedRole } = await saveRole({ roleId, animal: avatarForRole(roleId)?.animal || '' })
     setProfile((p) => (p ? { ...p, selectedRole } : p))
     track('role_selected', { selected_role: roleId, animal: selectedRole.animal })
-    go(PATHS.home)
+    go(to)
   }
 
   /** From the quiz result: keep the discovery, then take the picked role. */

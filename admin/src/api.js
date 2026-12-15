@@ -124,3 +124,5 @@ export async function downloadGoalFile(tribeId, uid, week, fileName) {
   }
   saveFile(await res.blob(), fileName)
 }
+
+export const listNominations = () => request('/api/admin/nominations')

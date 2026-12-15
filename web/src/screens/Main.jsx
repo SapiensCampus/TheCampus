@@ -9,7 +9,7 @@ import InviteFriends from '../components/InviteFriends'
 import RoleBrief from '../components/RoleBrief'
 import LufyLoader from '../components/LufyLoader'
 
-const STATUS = {
+export const STATUS = {
   open: 'Apply now',
   applied: 'Application sent',
   waiting: 'Approved',

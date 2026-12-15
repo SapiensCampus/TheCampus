@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useProgram } from '../lib/program'
 import { useSession } from '../lib/session'
 import { avatarForRole } from '../lib/roleAvatars'
@@ -10,6 +11,7 @@ import { LufySays } from '../components/Chrome'
 export default function Role() {
   const { pack, profile, chooseRole, go } = useSession()
   const { data, error: loadError } = useProgram()
+  const from = useLocation().state?.from
   const current = profile.selectedRole?.id || ''
   const [picked, setPicked] = useState(current)
   const [busy, setBusy] = useState(false)
@@ -24,11 +26,11 @@ export default function Role() {
   const tag = (id) => (current === id ? 'Your role' : suggested.includes(id) ? 'Suggested by your quiz' : '')
 
   async function submit() {
-    if (picked === current) return go('/home')
+    if (picked === current) return go(from || '/home')
     setBusy(true)
     setError('')
     try {
-      await chooseRole(picked)
+      await chooseRole(picked, from)
     } catch (err) {
       setError(err.message)
       setBusy(false)
@@ -38,7 +40,7 @@ export default function Role() {
   return (
     <div className="onboard role-screen">
       <div className="onboard-top">
-        <button type="button" className="lesson-x" onClick={() => go(current ? '/home' : '/start/profile')} aria-label="Back">
+        <button type="button" className="lesson-x" onClick={() => go(from || '/campus')} aria-label="Back">
           ←
         </button>
       </div>

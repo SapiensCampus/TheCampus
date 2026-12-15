@@ -1,0 +1,84 @@
+/* Campus hub, awards and programs. Same ink-border, hard-shadow look as the rest of the app. */
+.campus { min-height: 100dvh; background: var(--paper); }
+.campus-main { display: grid; gap: 16px; width: min(960px, 100%); margin: 0 auto; padding: 20px 16px 48px; }
+.campus-main.narrow { width: min(640px, 100%); }
+.campus-main h1, .campus-main h2 { margin: 0; font-family: var(--h); }
+.campus .lead { margin: 0; color: var(--muted); }
+.campus .back { font-weight: 700; color: var(--ink); text-decoration: none; justify-self: start; }
+.campus .back:hover { text-decoration: underline; }
+.campus .muted { color: var(--muted); margin: 0; }
+
+.doors, .award-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.door, .award {
+  display: grid; gap: 8px; height: 100%; padding: 20px; position: relative;
+  border: var(--b); box-shadow: var(--sh); background: var(--tone, #fff);
+  color: var(--ink); text-decoration: none;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.door:hover, .award:hover { transform: translate(-2px, -2px); box-shadow: var(--shl); }
+.door:active, .award:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
+.door:focus-visible, .award:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.door.sky { --tone: var(--sky); }
+.door.yellow { --tone: var(--y); }
+.door.mint { --tone: var(--mint); }
+.door h2 { font-size: 26px; }
+.door p, .award p { margin: 0; }
+.door em, .award em {
+  justify-self: start; font: 700 12px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.05em;
+  padding: 6px 8px; background: #fff; border: var(--b);
+}
+.door .go { position: absolute; top: 16px; right: 18px; font-size: 24px; font-weight: 800; }
+.campus-foot { text-align: center; margin: 0; }
+
+.award.builders { --tone: #ffc78f; }
+.award.hackers { --tone: var(--sky); }
+.award.creators { --tone: var(--lilac); }
+.award.connectors { --tone: var(--peach); }
+.award.leaders { --tone: var(--y); }
+.award.planners { --tone: var(--mint); }
+.award h2 { font-size: 20px; }
+.award .done { background: var(--ink); color: #fff; }
+.award .cta { font-weight: 800; margin-top: 4px; }
+.soon { justify-self: start; font: 600 12px/1 var(--mono); color: var(--muted); }
+
+.award-head { display: flex; align-items: center; gap: 14px; padding: 16px; border: var(--b); box-shadow: var(--sh); background: var(--tone, var(--y)); }
+.award-head p { margin: 4px 0 0; }
+.award-head.builders { --tone: #ffc78f; }
+.award-head.hackers { --tone: var(--sky); }
+.award-head.creators { --tone: var(--lilac); }
+.award-head.connectors { --tone: var(--peach); }
+.award-head.planners { --tone: var(--mint); }
+.award-head h1 { font-size: 24px; }
+
+.voting { display: grid; gap: 6px; padding: 14px 16px; border: 2px dashed var(--ink); background: #fff; }
+.voting p { margin: 0; color: var(--muted); }
+
+.nominate, .sent, .step { display: grid; gap: 12px; padding: 16px; border: var(--b); box-shadow: var(--sh); background: #fff; }
+.nominate label { display: grid; gap: 6px; font-weight: 700; }
+.nominate small { font-weight: 400; color: var(--muted); }
+.nominate input, .nominate textarea {
+  font: 400 16px/1.4 var(--body); padding: 12px; border: var(--b); background: var(--paper); width: 100%; box-sizing: border-box;
+}
+.nominate input:focus-visible, .nominate textarea:focus-visible { outline: 3px solid var(--y); outline-offset: 0; }
+.sent { background: var(--mint); }
+.sent p { margin: 0; }
+.sent .btn { justify-self: start; }
+
+.step h2 { font-size: 20px; display: flex; align-items: center; gap: 10px; }
+.step h2 b { display: grid; place-items: center; width: 28px; height: 28px; background: var(--y); border: var(--b); font-size: 14px; }
+.step p { margin: 0; }
+.role-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.role-line p { flex: 1; min-width: 160px; }
+.step .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+@media (min-width: 900px) {
+  .doors { grid-template-columns: repeat(3, 1fr); }
+  .door { padding: 28px 24px; min-height: 280px; align-content: start; }
+  .award-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-width: 560px) and (max-width: 899px) {
+  .award-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .door, .award { transition: none; }
+}

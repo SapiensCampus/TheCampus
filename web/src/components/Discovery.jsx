@@ -201,8 +201,8 @@ export default function Discovery() {
       <NavBar
         SectionLink={HomeSection}
         signedIn={signedIn}
-        join={() => (signedIn ? go(homeFor(profile)) : goDiscover(true))}
-        joinLabel={signedIn ? 'Go to my campus' : 'Take the quiz'}
+        join={() => (signedIn ? go(homeFor(profile)) : goDiscover(false))}
+        joinLabel={signedIn ? 'Go to my campus' : 'Join us'}
         goLogin={goLogin}
       />
 

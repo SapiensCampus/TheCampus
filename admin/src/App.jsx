@@ -4,6 +4,7 @@ import { auth, googleProvider } from './firebase'
 import { getMe } from './api'
 import DirectoryAdmin from './DirectoryAdmin'
 import InvitesAdmin from './InvitesAdmin'
+import NominationsAdmin from './NominationsAdmin'
 import ProgramAdmin from './ProgramAdmin'
 import QuestionsAdmin from './QuestionsAdmin'
 import SettingsAdmin from './SettingsAdmin'
@@ -32,6 +33,11 @@ const TABS = [
     id: 'programs', label: 'Programs', mono: 'Mentorship', title: 'Programs', sticker: '4 weeks ✳',
     desc: 'Create a 4-week mentorship program, then add a tribe for each role.',
     render: (isSuper) => <ProgramAdmin canCreate={isSuper} />,
+  },
+  {
+    id: 'awards', label: 'Awards', mono: 'Student of the Year', title: 'Award nominations', sticker: 'Self-nominated ✳', mint: true,
+    desc: 'Students who nominated themselves for each of the six awards, with their proof link and notes.',
+    render: () => <NominationsAdmin />,
   },
   {
     id: 'colleges', label: 'Colleges', mono: 'Directory', title: 'Colleges & departments', sticker: 'Campus map ✳',

@@ -121,3 +121,7 @@ export async function downloadAsMentor(tribeId, uid, week, fileName) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
+
+// Student of the Year
+export const fetchNominations = () => authRequest('/api/me/nominations')
+export const saveNomination = (body) => post('/api/me/nominations', body)

@@ -12,6 +12,9 @@ import Me from './screens/Me'
 import Main from './screens/Main'
 import Program from './screens/Program'
 import Role from './screens/Role'
+import Campus from './screens/Campus'
+import { AwardNominate, Awards } from './screens/Awards'
+import CampusPrograms from './screens/CampusPrograms'
 import Mentor from './screens/Mentor'
 import Verify from './screens/Verify'
 import BootScene from './components/BootScene'
@@ -73,6 +76,10 @@ function Screens() {
         <Route path="/mentor" element={<Mentor />} />
         <Route path="/verify/:id" element={<Verify />} />
         <Route element={<Require />}>
+          <Route path="/campus" element={<Campus />} />
+          <Route path="/campus/awards" element={<Awards />} />
+          <Route path="/campus/awards/:roleId" element={<AwardNominate />} />
+          <Route path="/campus/programs" element={<ProgramProvider key="campus"><CampusPrograms /></ProgramProvider>} />
           <Route path="/role" element={<ProgramProvider key="role"><Role /></ProgramProvider>} />
         </Route>
         <Route element={<Require role />}>
