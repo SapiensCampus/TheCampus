@@ -11,7 +11,7 @@ import { LufySays } from '../components/Chrome'
 export default function Role() {
   const { pack, profile, chooseRole, go } = useSession()
   const { data, error: loadError } = useProgram()
-  const from = useLocation().state?.from
+  const from = useLocation().state?.from || '/campus'
   const current = profile.selectedRole?.id || ''
   const [picked, setPicked] = useState(current)
   const [busy, setBusy] = useState(false)
@@ -26,7 +26,7 @@ export default function Role() {
   const tag = (id) => (current === id ? 'Your role' : suggested.includes(id) ? 'Suggested by your quiz' : '')
 
   async function submit() {
-    if (picked === current) return go(from || '/home')
+    if (picked === current) return go(from)
     setBusy(true)
     setError('')
     try {
@@ -40,7 +40,7 @@ export default function Role() {
   return (
     <div className="onboard role-screen">
       <div className="onboard-top">
-        <button type="button" className="lesson-x" onClick={() => go(from || '/campus')} aria-label="Back">
+        <button type="button" className="lesson-x" onClick={() => go(from)} aria-label="Back">
           ←
         </button>
       </div>

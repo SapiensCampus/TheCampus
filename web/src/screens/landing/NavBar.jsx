@@ -25,7 +25,7 @@ function MenuIcon({ open }) {
   )
 }
 
-export default function NavBar({ SectionLink, signedIn, join, joinLabel, goLogin }) {
+export default function NavBar({ SectionLink, signedIn, join, joinLabel, joinShort = 'Join', goLogin }) {
   const [open, setOpen] = useState(false)
   const bar = useRef(null)
   const toggle = useRef(null)
@@ -109,7 +109,7 @@ export default function NavBar({ SectionLink, signedIn, join, joinLabel, goLogin
 
         <button type="button" className="fn-cta" onClick={join}>
           <span className="fn-cta-label">{joinLabel}</span>
-          <span className="fn-cta-short" aria-hidden="true">Join</span>
+          <span className="fn-cta-short" aria-hidden="true">{joinShort}</span>
           <span className="fn-cta-face" aria-hidden="true">
             <img src="/mascots/lufy-varsity.webp?v=3" alt="" />
           </span>

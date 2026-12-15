@@ -525,7 +525,7 @@ export function SessionProvider({ children }) {
       : null
 
   /** Saves the role and opens the main page. Throws when the server refuses. */
-  async function chooseRole(roleId, to = PATHS.home) {
+  async function chooseRole(roleId, to = PATHS.campus) {
     const { selectedRole } = await saveRole({ roleId, animal: avatarForRole(roleId)?.animal || '' })
     setProfile((p) => (p ? { ...p, selectedRole } : p))
     track('role_selected', { selected_role: roleId, animal: selectedRole.animal })

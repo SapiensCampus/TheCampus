@@ -1,71 +1,72 @@
 import { Link } from 'react-router-dom'
 import { useSession } from '../lib/session'
-import { avatarForRole } from '../lib/roleAvatars'
-import { roleName } from '../lib/format'
-import { Header, LufySays } from '../components/Chrome'
+import { mascotFor } from '../lib/roleAvatars'
+import { ROLES } from '../lib/roles'
 import { useMentorship } from '../components/Mentorship'
-import './campus.css'
+import CampusShell from '../components/CampusShell'
+import { Cap, Compass, Trophy } from '../components/CampusIcons'
 
-/** Where a student lands after onboarding: three doors. */
+/** Where a student lands after onboarding: their role, and three doors. */
 export default function Campus() {
-  const { profile, user } = useSession()
+  const { profile, user, onSignOut } = useSession()
   const mentorship = useMentorship()
-  const role = profile.selectedRole
-  const avatar = avatarForRole(role)
+  const role = ROLES.find((r) => r.id === profile.selectedRole?.id)
+  const name = profile.displayName || user?.displayName || 'there'
 
-  const doors = [
+  const tiles = [
     {
-      to: '/role',
-      tone: 'sky',
-      icon: avatar?.src || '/lufy-icon.webp',
-      title: 'Discover',
+      to: '/role', tone: 'sky', Icon: Compass, title: 'Discover',
       text: 'Pick the role that fits you, or take the quiz to find it.',
-      chip: role ? `Your role: ${roleName(role.id)}` : 'Start here',
+      cta: role ? 'Change my role' : 'Find my role',
     },
     {
-      to: '/campus/awards',
-      tone: 'yellow',
-      icon: '/avatars/leaders-wolf.svg',
-      title: 'Awards',
-      text: 'Student of the Year. Nominate yourself in your role.',
-      chip: '6 awards · Nominations open',
+      to: '/campus/awards', tone: 'yellow', Icon: Trophy, title: 'Awards',
+      text: 'Student of the Year. Six awards, one for each role. Nominate yourself with proof of your work.',
+      cta: 'See the awards',
     },
     {
-      to: '/campus/programs',
-      tone: 'mint',
-      icon: '/avatars/planners-spider.svg',
-      title: 'Programs',
+      to: '/campus/programs', tone: 'mint', Icon: Cap, title: 'Programs',
       text: `${mentorship.name}: ${mentorship.tagline}`,
-      chip: 'Free · Apply with your role',
+      cta: 'See programs',
     },
   ]
 
   return (
-    <div className="campus">
-      <Header login={false} />
-      <main className="campus-main">
-        <LufySays>
-          Hi {profile.displayName || user?.displayName || 'there'}! <strong>Where to today?</strong>
-        </LufySays>
-        <ul className="doors">
-          {doors.map((d) => (
-            <li key={d.to}>
-              <Link to={d.to} className={`door ${d.tone}`}>
-                <img src={d.icon} alt="" width="72" height="72" />
-                <h2>{d.title}</h2>
-                <p>{d.text}</p>
-                <em>{d.chip}</em>
-                <span className="go" aria-hidden="true">→</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {role && (
-          <p className="campus-foot">
-            <Link to="/home">My role page</Link> · <Link to="/me">Profile</Link>
-          </p>
-        )}
-      </main>
-    </div>
+    <CampusShell>
+      <section className="cp-hero" aria-labelledby="cp-h">
+        <div>
+          <h1 id="cp-h">
+            Hi {name}, where to <span className="ln-hand-em ln-tagword ln-tagword--y">today?</span>
+          </h1>
+          <p className="ln-lead">Find your role, go for an award, or join a mentorship program.</p>
+        </div>
+        <div className={`cp-me ${role ? `r-${role.id}` : ''}`}>
+          <span className="cp-av"><img src={mascotFor(role?.id)} alt="" /></span>
+          <div>
+            <p className="cp-me-name">{role ? role.name : 'No role yet'}</p>
+            <p className="cp-me-text">{role ? role.text : 'Pick one to get started.'}</p>
+          </div>
+          <Link className="ln-btn sm" to="/role">{role ? 'Change role' : 'Pick a role'}</Link>
+        </div>
+      </section>
+
+      <ul className="cp-tiles">
+        {tiles.map(({ to, tone, Icon, title, text, cta }) => (
+          <li key={to} className={`cp-tile ${tone}`}>
+            <div className="cp-tile-top">
+              <span className="cp-icon"><Icon /></span>
+              <h2>{title}</h2>
+            </div>
+            <p>{text}</p>
+            <Link to={to} className="ln-btn dark sm cp-go">{cta}</Link>
+          </li>
+        ))}
+      </ul>
+
+      <p className="cp-foot">
+        {role && <><Link to="/me">Profile</Link> <span aria-hidden="true">·</span> </>}
+        <button type="button" onClick={onSignOut}>Sign out</button>
+      </p>
+    </CampusShell>
   )
 }

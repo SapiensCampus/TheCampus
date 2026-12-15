@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { fetchNominations, saveNomination } from '../lib/api'
 import { ROLES, awardTitle } from '../lib/roles'
-import { avatarForRole } from '../lib/roleAvatars'
-import { Header } from '../components/Chrome'
-import './campus.css'
+import { mascotFor } from '../lib/roleAvatars'
+import CampusShell from '../components/CampusShell'
 
-const Soon = () => <span className="soon">Voting · coming soon</span>
+const Soon = () => <span className="cp-soon">Voting opens soon</span>
 
 /** The student's own nominations, by role id. */
 function useMine() {
@@ -23,28 +22,33 @@ function useMine() {
 export function Awards() {
   const [mine] = useMine()
   return (
-    <div className="campus">
-      <Header login={false} />
-      <main className="campus-main">
-        <Link className="back" to="/campus">← Campus</Link>
-        <h1>Student of the Year</h1>
-        <p className="lead">Six roles, six awards. Nominate yourself with a link to your work and a few words on why.</p>
-        <ul className="award-grid">
-          {ROLES.map((role) => (
-            <li key={role.id}>
-              <Link to={`/campus/awards/${role.id}`} className={`award ${role.id}`}>
-                <img src={avatarForRole(role.id).src} alt="" width="64" height="64" />
-                <h2>{awardTitle(role)}</h2>
-                <p>{role.text}</p>
-                {mine?.[role.id] && <em className="done">Nominated ✓</em>}
+    <CampusShell>
+      <Link className="cp-back" to="/campus">← Campus</Link>
+      <header className="cp-head">
+        <h1>Student of the <span className="ln-hand-em ln-tagword ln-tagword--y">Year</span></h1>
+        <p className="ln-lead">Six roles, six awards. Nominate yourself with a link to your work and a few words on why.</p>
+      </header>
+      <ul className="cp-grid">
+        {ROLES.map((role) => (
+          <li key={role.id} className={`cp-card r-${role.id}`}>
+            <div className="cp-card-top">
+              <span className="cp-av"><img src={mascotFor(role.id)} alt="" /></span>
+              <h2>{awardTitle(role)}</h2>
+            </div>
+            <div className="cp-card-body">
+              <p>{role.text}</p>
+              <p className="cp-chips">
+                {mine?.[role.id] && <span className="cp-chip dark">Nominated ✓</span>}
                 <Soon />
-                <span className="cta">{mine?.[role.id] ? 'Edit nomination' : 'Nominate yourself'} →</span>
+              </p>
+              <Link to={`/campus/awards/${role.id}`} className="ln-btn dark sm">
+                {mine?.[role.id] ? 'Edit nomination' : 'Nominate yourself'}
               </Link>
-            </li>
-          ))}
-        </ul>
-      </main>
-    </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </CampusShell>
   )
 }
 
@@ -86,32 +90,32 @@ export function AwardNominate() {
   }
 
   return (
-    <div className="campus">
-      <Header login={false} />
-      <main className="campus-main narrow">
-        <Link className="back" to="/campus/awards">← All awards</Link>
-        <div className={`award-head ${role.id}`}>
-          <img src={avatarForRole(role.id).src} alt="" width="80" height="80" />
-          <div>
+    <CampusShell>
+      <Link className="cp-back" to="/campus/awards">← All awards</Link>
+      <div className="cp-cols">
+        <aside className={`cp-card r-${role.id}`}>
+          <div className="cp-card-top">
+            <span className="cp-av"><img src={mascotFor(role.id)} alt="" /></span>
             <h1>{awardTitle(role)}</h1>
-            <p>{role.text}</p>
           </div>
-        </div>
-
-        <section className="voting" aria-label="Voting">
-          <strong>Voting</strong>
-          <Soon />
-          <p>You’ll be able to vote for your favourite nominees here once voting opens.</p>
-        </section>
+          <div className="cp-card-body">
+            <p>{role.text}</p>
+            <div className="cp-voting">
+              <strong>Voting</strong>
+              <Soon />
+              <p>You’ll vote for your favourite nominees here once voting opens.</p>
+            </div>
+          </div>
+        </aside>
 
         {sent ? (
-          <section className="sent" role="status">
+          <section className="cp-panel cp-sent" role="status">
             <h2>You’re nominated ✓</h2>
-            <p>The campus team will review your nomination. You can edit it any time before voting opens.</p>
-            <button type="button" className="btn dark" onClick={() => setSent(false)}>Edit nomination</button>
+            <p>The campus team will review your nomination. You can edit it until voting opens.</p>
+            <button type="button" className="ln-btn dark sm" onClick={() => setSent(false)}>Edit nomination</button>
           </section>
         ) : (
-          <form className="nominate" onSubmit={submit}>
+          <form className="cp-panel cp-form" onSubmit={submit}>
             <h2>{saved ? 'Your nomination' : 'Nominate yourself'}</h2>
             <label>
               <span>Link to your profile or proof</span>
@@ -123,7 +127,7 @@ export function AwardNominate() {
                 onChange={(e) => setLink(e.target.value)}
                 placeholder="https://github.com/you"
               />
-              <small>LinkedIn, GitHub, Behance, Instagram, a project demo, a certificate.</small>
+              <small>LinkedIn, GitHub, Behance, Instagram, a project demo or a certificate.</small>
             </label>
             <label>
               <span>Why you?</span>
@@ -138,13 +142,13 @@ export function AwardNominate() {
               />
               <small>{notes.length}/500</small>
             </label>
-            {error && <p className="form-error" role="alert">{error}</p>}
-            <button type="submit" className="btn dark lg block" disabled={busy || !mine}>
+            {error && <p className="cp-error" role="alert">{error}</p>}
+            <button type="submit" className="ln-btn dark" disabled={busy || !mine}>
               {busy ? 'Saving…' : saved ? 'Update nomination' : 'Nominate me'}
             </button>
           </form>
         )}
-      </main>
-    </div>
+      </div>
+    </CampusShell>
   )
 }

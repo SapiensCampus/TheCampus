@@ -7,3 +7,6 @@ export function avatarForRole(roleOrId) {
   if (!animal) return null
   return { animal, src: `/avatars/${id}-${animal.toLowerCase()}.svg`, alt: `${animal} — ${roleOrId.name || id}` }
 }
+
+/** The round-friendly mascot photo the home page uses for a role. */
+export const mascotFor = (id) => (ANIMALS[id] ? `/mascots/${id}-${ANIMALS[id].toLowerCase()}.webp` : '/mascots/codesapiens-lufy.webp')
