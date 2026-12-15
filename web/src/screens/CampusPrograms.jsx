@@ -6,7 +6,15 @@ import { day, roleName } from '../lib/format'
 import { Journey, MentorshipFaq, useMentorship } from '../components/Mentorship'
 import CampusShell from '../components/CampusShell'
 import LufyLoader from '../components/LufyLoader'
-import { STATUS } from './Main'
+
+const STATUS = {
+  open: 'Apply now',
+  applied: 'Application sent',
+  waiting: 'Approved',
+  enrolled: 'You’re in',
+  declined: 'Not selected',
+  closed: 'Applications closed',
+}
 
 /** Programs: your role first, then the programs you can apply to. */
 export default function CampusPrograms() {

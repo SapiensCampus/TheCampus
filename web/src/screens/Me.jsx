@@ -6,6 +6,7 @@ import { avatarForRole } from '../lib/roleAvatars'
 import { roleName } from '../lib/format'
 import { Combobox } from '../components/Combobox'
 import { Earned } from '../components/Recognition'
+import InviteFriends from '../components/InviteFriends'
 
 export default function Me() {
   const { profile, user, colleges, departments, onSignOut } = useSession()
@@ -40,6 +41,7 @@ export default function Me() {
       </div>
 
       <Earned data={data} />
+      <InviteFriends />
 
       <section aria-labelledby="details-h">
         <div className="details-head">

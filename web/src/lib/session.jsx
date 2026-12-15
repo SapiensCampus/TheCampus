@@ -102,7 +102,6 @@ const PATHS = {
   intro: '/start/intro',
   quiz: '/quiz',
   result: '/result',
-  home: '/home',
   campus: '/campus',
 }
 // Opening these while signed in moves on to the student's page. The landing page (/) is for everyone.

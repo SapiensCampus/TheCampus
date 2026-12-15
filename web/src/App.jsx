@@ -9,7 +9,6 @@ import { Intro, Invite, ProfileSteps, SignIn } from './screens/Start'
 import Quiz from './screens/Quiz'
 import Result from './screens/Result'
 import Me from './screens/Me'
-import Main from './screens/Main'
 import Program from './screens/Program'
 import Role from './screens/Role'
 import Campus from './screens/Campus'
@@ -66,6 +65,7 @@ function Screens() {
         <Route path="/" element={<Landing />} />
         <Route path="/activities" element={<Activities />} />
         <Route path="/about" element={<Navigate to="/" replace />} />
+        <Route path="/home" element={<Navigate to="/campus" replace />} />
         <Route path="/discover" element={<Discovery />} />
         <Route path="/start/invite" element={<Invite />} />
         <Route path="/start/signin" element={<SignIn />} />
@@ -84,7 +84,6 @@ function Screens() {
         </Route>
         <Route element={<Require role />}>
           <Route element={<AppShell />}>
-            <Route path="/home" element={<ProgramProvider key="home"><Main /></ProgramProvider>} />
             <Route path="/programs/:id" element={<Program />} />
             <Route path="/me" element={<ProgramProvider key="me"><Me /></ProgramProvider>} />
           </Route>

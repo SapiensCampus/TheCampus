@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import { useSession } from '../lib/session'
-import { roleName } from '../lib/format'
 import NavBar from '../screens/landing/NavBar'
 import '../screens/landing/landing.css'
 import './discovery.css'
@@ -24,9 +23,9 @@ export default function CampusShell({ children, band }) {
       <NavBar
         SectionLink={HomeSection}
         signedIn
-        join={() => go(role ? '/home' : '/role')}
-        joinLabel={role ? `${roleName(role.id)} home` : 'Pick a role'}
-        joinShort={role ? 'Home' : 'Role'}
+        join={() => go(role ? '/me' : '/role')}
+        joinLabel={role ? 'My profile' : 'Pick a role'}
+        joinShort={role ? 'Me' : 'Role'}
         goLogin={() => {}}
       />
       <main className="ln-wrap cp-main">{children}</main>

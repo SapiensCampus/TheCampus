@@ -344,7 +344,7 @@ function ProgramView() {
   if (!data) {
     return (
       <div className="pad">
-        <Link to="/home">← My programs</Link>
+        <Link to="/campus/programs">← My programs</Link>
         {error ? (
           <>
             <p className="form-error" role="alert">{error}</p>
@@ -370,7 +370,7 @@ function ProgramView() {
   )
   return (
     <div className="pad program">
-      <Link to="/home">← My programs</Link>
+      <Link to="/campus/programs">← My programs</Link>
       {error && <p className="form-error" role="alert">Couldn’t refresh. {error}</p>}
       {state === 'open' && (
         <>
