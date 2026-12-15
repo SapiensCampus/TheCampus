@@ -143,6 +143,7 @@ export function SessionProvider({ children }) {
   const pendingAuthEvent = useRef(null)
   const appliedUserRef = useRef(null)
   const profileRef = useRef(profile)
+  const prevUid = useRef(null)
   profileRef.current = profile
 
   const boosts = pack?.boosts || []
@@ -186,6 +187,13 @@ export function SessionProvider({ children }) {
 
   useEffect(() => {
     return onAuthStateChanged(auth, (next) => {
+      const uid = next?.uid || null
+      // A different account signed in on the same device: drop the previous
+      // user's onboarding draft so it can't leak to the new account.
+      if (prevUid.current !== null && prevUid.current !== uid) {
+        clearState()
+      }
+      prevUid.current = uid
       setUser(next)
       if (next?.uid) {
         identifyUser(next.uid, { auth_provider: next.providerData?.[0]?.providerId || 'unknown' })
