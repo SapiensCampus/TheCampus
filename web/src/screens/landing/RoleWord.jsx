@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 // The hero's highlighted word cycles through the six community roles. The block
 // takes the role's colour and carries that role's mascot beside the word.
 const WORDS = [
-  { word: 'people', role: '', tone: '#ffd23f', av: '/lufy-icon.webp' },
+  { word: 'people', role: '', tone: '#ffd23f', av: '/mascots/codesapiens-lufy.webp' },
   { word: 'builders', role: 'builders', tone: '#ffc59e', av: '/mascots/builders-beaver.webp' },
   { word: 'hackers', role: 'hackers', tone: '#ffb347', av: '/mascots/hackers-fox.webp' },
   { word: 'creators', role: 'creators', tone: '#b8f0a6', av: '/mascots/creators-peacock.webp' },
@@ -67,7 +67,7 @@ export default function RoleWord() {
   return (
     <span className="rw">
       <span className="rw-sr">people</span>
-      <span ref={block} className="nb-block rw-block" style={{ background: cur.tone }} aria-hidden="true">
+      <span ref={block} className="nb-block rw-block" style={{ background: cur.tone, '--tone': cur.tone }} aria-hidden="true">
         <span key={`av-${cur.word}`} className="rw-av"><img src={cur.av} alt="" /></span>
         <span key={cur.word} className="rw-word">{cur.word}</span>
       </span>

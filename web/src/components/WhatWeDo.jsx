@@ -21,6 +21,18 @@ const ROLES = [
   ['planners', 'spider'],
 ]
 
+const LINEUP = [...ROLES.slice(0, 3), ['codesapiens', 'lufy'], ...ROLES.slice(3)]
+
+// Each picture is a square around a differently shaped head (the spider is wide
+// and short, the peacock tall), so each gets its own scale to look the same
+// size; Lufy in the middle is drawn bigger and the row falls away to the ends.
+const FIT = { builders: 1.08, hackers: 1, creators: 0.9, codesapiens: 1.05, connectors: 1, leaders: 1, planners: 1.36 }
+// the spider's picture is mostly legs, so it also sits lower to put its face
+// on the same line as the others
+const DROP = { planners: '17%' }
+const DEPTH = [1, 1.02, 1.06, 1.22, 1.06, 1.02, 1]
+const LABEL = { codesapiens: 'CodeSapiens' }
+
 const NOTES = ['idea', 'team', 'demo!']
 
 export default function WhatWeDo() {
@@ -64,10 +76,23 @@ export default function WhatWeDo() {
               <p>Pick one of six roles, meet a mentor, send weekly goals and earn a certificate.</p>
             </div>
             <span className="wwd-pill">4 weeks</span>
+            {/* the six role mascots shoulder to shoulder along the bottom edge,
+                Lufy (CodeSapiens) in the middle of them */}
             <ul className="wwd-roles" aria-label="The six roles">
-              {ROLES.map(([role, animal], i) => (
-                <li key={role} style={{ '--i': i }}>
-                  <img src={`/mascots/${role}-${animal}.webp`} alt={`${role[0].toUpperCase()}${role.slice(1)}`} loading="lazy" />
+              {LINEUP.map(([role, animal], i) => (
+                <li
+                  key={role}
+                  data-label={LABEL[role] || `${role[0].toUpperCase()}${role.slice(1)}`}
+                  style={{ '--i': i, '--z': 4 - Math.abs(i - 3), '--s': (FIT[role] * DEPTH[i]).toFixed(3), '--y': DROP[role] || '0%' }}
+                  aria-hidden={role === 'codesapiens' || undefined}
+                >
+                  <span className="wwd-face">
+                    <img
+                      src={`/mascots/${role}-${animal}.webp`}
+                      alt={role === 'codesapiens' ? '' : `${role[0].toUpperCase()}${role.slice(1)}`}
+                      loading="lazy"
+                    />
+                  </span>
                 </li>
               ))}
             </ul>

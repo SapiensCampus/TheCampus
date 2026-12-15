@@ -4,6 +4,7 @@ import { auth, googleProvider, signInWithPopup } from '../firebase'
 import { useSession } from '../lib/session'
 import { day, roleName } from '../lib/format'
 import { Header } from '../components/Chrome'
+import LufyLoader from '../components/LufyLoader'
 
 const STATUS = { pending: 'Waiting for review', approved: 'Approved', changes: 'Needs changes' }
 const MENTOR_WEEKS = [3, 4]
@@ -177,7 +178,12 @@ function Home({ email }) {
           <button type="button" className="btn dark" onClick={load}>Try again</button>
         </>
       )}
-      {!tribes && !error && <p className="muted" aria-busy="true">Loading your students…</p>}
+      {!tribes && !error && (
+        <div className="inline-loading" aria-busy="true">
+          <LufyLoader size={88} label="Loading your students" />
+          <p className="muted" aria-hidden="true">Loading your students…</p>
+        </div>
+      )}
       {tribes && !tribes.length && (
         <p>No tribe lists {email} as a mentor. Ask your tribe admin to add this email.</p>
       )}

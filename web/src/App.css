@@ -951,12 +951,157 @@ h3 {
   background: var(--cream);
 }
 
-.boot .pulse {
-  width: 64px;
-  height: 64px;
-  border: var(--b);
+/* ——— Boot (startup loading) ——— */
+.boot {
+  position: relative;
   background: var(--y);
-  box-shadow: var(--sh);
+  overflow: hidden;
+  isolation: isolate;
+  /* quick refreshes never flash it: it only shows if loading takes a moment */
+  animation: boot-appear 0.25s ease 0.45s both;
+}
+/* first-visit intro: pinned over the page, shown at once */
+.boot.is-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  min-height: 0;
+  background: none;
+  animation: none;
+}
+html.splash-lock,
+html.splash-lock body {
+  overflow: hidden;
+}
+/* hold the landing hero's entrance (headline and the meetup photo deck)
+   until the intro uncovers it */
+html.splash-hold :is(.sd-hero, .hp-row),
+html.splash-hold :is(.sd-hero, .hp-row) *,
+html.splash-hold :is(.sd-hero, .hp-row) *::before,
+html.splash-hold :is(.sd-hero, .hp-row) *::after {
+  animation-play-state: paused !important;
+}
+.boot-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--y);
+}
+/* fine paper grain over the whole screen, like a printed poster */
+.boot-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  mix-blend-mode: multiply;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.4 0 0 0 0 0.1 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* retro sunburst centred on Lufy, turning slowly and fading out to the edges */
+.boot-rays {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 24px);
+  width: 190vmax;
+  height: 190vmax;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #ffe28f 0deg 9deg, #ffd966 9deg 16deg, #f9cc4f 16deg 28deg, #ffd966 28deg 33deg, #ffe28f 33deg 38deg, #ffd966 38deg 53deg, #f9cc4f 53deg 58deg, #ffd966 58deg 67deg, #ffe28f 67deg 82deg, #ffd966 82deg 87deg, #f9cc4f 87deg 102deg, #ffd966 102deg 109deg, #ffe28f 109deg 114deg, #ffd966 114deg 119deg, #f9cc4f 119deg 131deg, #ffd966 131deg 143deg, #ffe28f 143deg 148deg, #ffd966 148deg 155deg, #f9cc4f 155deg 160deg, #ffd966 160deg 175deg, #ffe28f 175deg 187deg, #ffd966 187deg 192deg, #f9cc4f 192deg 207deg, #ffd966 207deg 212deg, #ffe28f 212deg 219deg, #ffd966 219deg 234deg, #f9cc4f 234deg 239deg, #ffd966 239deg 254deg, #ffe28f 254deg 269deg, #ffd966 269deg 281deg, #f9cc4f 281deg 286deg, #ffd966 286deg 293deg, #ffe28f 293deg 298deg, #ffd966 298deg 313deg, #f9cc4f 313deg 320deg, #ffd966 320deg 329deg, #ffe28f 329deg 341deg, #ffd966 341deg 348deg, #f9cc4f 348deg 360deg);
+  -webkit-mask: radial-gradient(circle, #000 0, #000 8%, rgb(0 0 0 / 0.35) 30%, transparent 48%);
+  mask: radial-gradient(circle, #000 0, #000 8%, rgb(0 0 0 / 0.35) 30%, transparent 48%);
+  transform: translate(-50%, -50%);
+  filter: blur(16px);
+  opacity: 0.75;
+  will-change: transform;
+  animation: boot-rays 120s linear infinite;
+}
+@keyframes boot-rays {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+@keyframes boot-appear {
+  from { opacity: 0; }
+}
+.boot-card {
+  position: relative;
+  z-index: 2;
+}
+.boot-hero {
+  position: relative;
+}
+.boot-card {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  animation: rise-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* chunky bar: inked track, striped fill that grows and eases back, with a gloss */
+.boot-bar {
+  position: relative;
+  width: 240px;
+  height: 18px;
+  margin-top: 22px;
+  padding: 3px;
+  border: var(--b);
+  border-radius: 99px;
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.boot-bar span {
+  position: relative;
+  display: block;
+  height: 100%;
+  width: 12%;
+  border-radius: 99px;
+  background: repeating-linear-gradient(-45deg, var(--ink) 0 7px, #34312c 7px 14px);
+  background-size: 19.8px 100%;
+  animation:
+    boot-fill 2.6s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate,
+    boot-stripes 0.6s linear infinite;
+}
+.boot-bar span::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 2px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.28);
+}
+.is-splash .boot-bar span {
+  animation:
+    splash-fill 1.9s cubic-bezier(0.2, 0.7, 0.2, 1) forwards,
+    boot-stripes 0.6s linear infinite;
+}
+@keyframes splash-fill {
+  from { width: 6%; }
+  to { width: 86%; }
+}
+@keyframes boot-fill {
+  from { width: 12%; }
+  to { width: 100%; }
+}
+@keyframes boot-stripes {
+  to { background-position: 19.8px 0; }
+}
+/* bigger on wide screens */
+@media (min-width: 900px) {
+  .boot-card { zoom: 1.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-bar span,
+  .boot-rays,
+  .boot-card { animation: none; }
+}
+
+/* small animated Lufy beside an inline "Loading…" line */
+.inline-loading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.inline-loading p {
+  margin: 0;
 }
 
 /* ——— Intro ——— */
@@ -1462,8 +1607,7 @@ h3 {
   }
 
   .screen,
-  .q-card,
-  .boot .pulse {
+  .q-card {
     animation: none;
   }
 

@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import {
   getAuth,
+  connectAuthEmulator,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -19,8 +20,16 @@ const firebaseConfig = {
   measurementId: 'G-W6RB06V7GZ',
 }
 
-export const app = initializeApp(firebaseConfig)
+// Local mode runs as its own named app, so its sign-in is stored apart from the
+// live one: a live session left in the browser never reaches the emulator.
+export const app = initializeApp(firebaseConfig, import.meta.env.VITE_EMULATORS ? 'local' : undefined)
 export const auth = getAuth(app)
+
+// `npm run dev:local`: sign-in goes to the Auth emulator on this machine, so test
+// accounts never reach the live project.
+if (import.meta.env.VITE_EMULATORS) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+}
 
 export const googleProvider = new GoogleAuthProvider()
 googleProvider.setCustomParameters({ prompt: 'select_account' })

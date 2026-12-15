@@ -10,6 +10,9 @@ firebase-debug.*.log*
 # Firebase cache
 .firebase/
 
+# Local emulator data (fake students, invites; see scripts/emulators.sh)
+.emulator-data/
+
 # Firebase config
 
 # Uncomment this if you'd like others to create their own Firebase project.

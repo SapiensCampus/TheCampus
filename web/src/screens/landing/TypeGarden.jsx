@@ -9,7 +9,7 @@ const PALETTES = [
   { name: 'Mint', bg: '#B8F0C8', flower: '#C8102E', stem: '#274690', line: '#FFE3E6', text: '#141414' },
 ]
 
-const SEED_WORD = 'college sapien'
+const SEED_WORD = 'SapiensCampus'
 
 export default function TypeGarden() {
   const wrap = useRef(null)

@@ -151,6 +151,20 @@ cd admin && npm install && npm run dev    # http://localhost:5174
 
 Set `VITE_API_BASE` to send API calls somewhere else.
 
+### Local mode (Firebase emulators)
+
+Runs sign-in, Firestore and the `api` function on your machine, so test accounts and saves never touch live data. Needs Java (`brew install openjdk@21`) and the Firebase CLI (`npm i -g firebase-tools`).
+
+```bash
+cd web && npm run emulators   # Auth, Firestore, api; dashboard at http://localhost:4000
+```
+
+```bash
+cd web && npm run dev:local   # the student app, pointed at the emulators
+```
+
+The first run seeds three colleges, five departments and the invite code `LOCAL01`. Data is kept in `.emulator-data/` (not committed) and saved when you stop the emulators with Ctrl+C; delete that folder to start fresh. Google sign-in shows the emulator's fake account picker. File uploads (mentorship weeks) are not emulated and fail in local mode.
+
 ### Tests and lint
 
 The backend tests use an in-memory database, so they need no Firebase access.
