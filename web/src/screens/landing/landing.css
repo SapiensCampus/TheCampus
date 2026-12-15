@@ -3326,3 +3326,35 @@
 /* role word mascot: a plain solid white circle, the head sitting in it */
 .rw-av { background: #fff; }
 .rw-av img { width: 88%; height: 88%; }
+
+/* phones: the role word always gets a line of its own, so short words (people,
+   leaders) no longer jump up beside "Find your" and change the line count; the
+   headline is sized so the longest word (connectors) plus its mascot still fits.
+   The hero, its photo deck and the ticker under it fill exactly one screen,
+   with the copy centred in the space above the photos. */
+@media (max-width: 639px) {
+  .ln .sd-copy h1 { font-size: min(44px, calc((100vw - 44px) / 7.8)); }
+  .ln .sd-copy h1 .hw:has(.rw) { display: block; }
+  .ln .sd-copy h1 .hw:has(.rw) + br { display: none; }
+  .ln .rw-block { white-space: nowrap; }
+  .ln .sd-hero {
+    min-height: calc(100svh - 24px);
+    align-content: center;
+    padding-top: 96px;
+  }
+}
+/* shorter phones (SE, small Androids): tighter copy so the hero still ends on
+   the first screen */
+@media (max-width: 639px) and (max-height: 760px) {
+  .ln .sd-hero { padding-top: 84px; }
+  .ln .sd-sub { font-size: 15.5px; margin-top: 14px; }
+  .ln .sd-hero .nb-cta { margin-top: 20px; }
+}
+
+/* footer: the runner's canvas takes its pixel width from its frame, so a plain
+   1fr column grew to fit the old canvas and never shrank back (the card ran off
+   the right edge on phones). minmax(0, …) lets the column follow the screen,
+   and the frame then resizes the canvas down. */
+.ln-foot-top { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .ln-foot-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); } }
+.ln-game-stage canvas { max-width: 100%; }

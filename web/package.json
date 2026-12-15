@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:local": "vite --mode emulator",
+    "emulators": "bash ../scripts/emulators.sh",
     "build": "vite build && node ./scripts/copy-static-sites.mjs",
     "lint": "oxlint",
     "preview": "vite preview"

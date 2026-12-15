@@ -1,0 +1,482 @@
+/* Invite and sign-in: one card floating on the page, split in two.
+   Left: a coloured panel with the mascot crowd spilling up from the bottom edge.
+   Right: a quiet, centred form. Phones: the crowd is a band on top, the form below. */
+
+.au {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: clamp(16px, 3vw, 40px);
+  background:
+    radial-gradient(circle, #14141418 1.3px, transparent 1.4px) 0 0 / 22px 22px,
+    var(--bg);
+  color: var(--ink);
+  font-family: var(--f);
+}
+
+.au-card {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  width: min(1180px, 100%);
+  height: min(760px, calc(100svh - 2 * clamp(16px, 3vw, 40px)));
+  min-height: 600px;
+  overflow: hidden;
+  border: var(--bw) solid var(--ink);
+  border-radius: 32px;
+  background: #fff;
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+/* ——— the art panel ——— */
+.au-art {
+  position: relative;
+  overflow: hidden;
+  margin: 12px 0 12px 12px;
+  border: var(--bw) solid var(--ink);
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 70% at 50% 100%, #fff6c9 0%, transparent 60%),
+    var(--yb);
+}
+.au-art-tag {
+  position: absolute;
+  top: 22px;
+  left: 22px;
+  z-index: 9;
+  padding: 8px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  font: 700 17px var(--hand);
+  rotate: -3deg;
+}
+
+/* the crowd: heads placed on a square stage pinned to the bottom, so they crop at the edge */
+.au-crowd {
+  position: absolute;
+  left: 50%;
+  bottom: -14%;
+  width: min(118%, 640px);
+  aspect-ratio: 1;
+  translate: -50% 0;
+}
+.au-crowd img {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  rotate: var(--r);
+  filter: drop-shadow(0 4px 2px #0000002e) drop-shadow(0 18px 22px #00000038);
+  transform-origin: 50% 100%;
+  transition: translate 260ms var(--ease);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .au-crowd img {
+    animation:
+      au-up 760ms cubic-bezier(0.34, 1.45, 0.64, 1) calc(120ms + var(--i) * 80ms) both,
+      au-sway calc(3.4s + var(--i) * 0.23s) ease-in-out calc(1.2s + var(--i) * -0.4s) infinite alternate;
+  }
+  .au-art:hover .au-crowd img { translate: 0 -10px; }
+}
+@keyframes au-up { from { translate: 0 70%; opacity: 0; } }
+@keyframes au-sway { to { rotate: calc(var(--r) + 3deg); } }
+
+/* ——— the form ——— */
+.au-main {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 40px clamp(28px, 4vw, 64px);
+}
+.au-back {
+  position: absolute;
+  top: 22px;
+  left: 22px;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 160ms ease, translate 160ms var(--ease);
+}
+.au-back:hover { background: var(--yb); translate: -2px 0; }
+.au-back svg { width: 18px; height: 18px; }
+
+.au-form { width: min(380px, 100%); text-align: center; }
+.au-form form { text-align: left; }
+.au-mark { display: block; margin: 0 auto; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.au-dots { display: flex; justify-content: center; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.au-dots li { width: 8px; height: 8px; border-radius: 999px; background: #14141426; }
+.au-dots li.is-done { background: var(--ink); }
+.au-dots li.is-now { width: 26px; background: var(--ink); }
+
+.au-title { margin: 20px 0 0; font-size: clamp(32px, 2.8vw, 42px); font-weight: 800; line-height: 1.05; letter-spacing: -0.04em; }
+.au-lead { margin: 10px 0 0; font-size: 16px; line-height: 1.45; color: var(--ink-soft); }
+
+/* fields: a label and an underlined input, quiet until focused */
+.au-field { display: grid; gap: 4px; margin-top: 26px; }
+.au-field + .au-field { margin-top: 18px; }
+.au-field > span:first-child { font-size: 14px; font-weight: 700; }
+.au-field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid #14141433;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 17px var(--f);
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.au-field input::placeholder { color: #14141459; }
+.au-field input:focus { border-bottom-color: var(--ink); box-shadow: 0 3px 0 var(--yb); }
+.au-pass { position: relative; display: block; }
+.au-pass input { padding-right: 56px; }
+.au-eye {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  font: 700 13px var(--f);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.au-eye:hover { color: var(--ink); }
+.au-code { font-weight: 800 !important; letter-spacing: 0.16em; text-transform: uppercase; }
+
+.au-error {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #ffe1e6;
+  color: #8c1d2f;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* buttons: solid ink first, soft grey second */
+.au-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 26px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  font: 700 16px var(--f);
+  cursor: pointer;
+  transition: translate 160ms var(--ease), box-shadow 160ms var(--ease), background-color 160ms ease;
+}
+.au-btn.is-ink { background: var(--ink); color: #fff; }
+.au-btn.is-ink:hover:not(:disabled) { translate: 0 -2px; box-shadow: 0 4px 0 var(--yb), 0 4px 0 2px var(--ink); }
+.au-btn.is-soft { margin-top: 12px; border-color: transparent; background: #f1efe9; color: var(--ink); }
+.au-btn.is-soft:hover:not(:disabled) { background: #e8e5dc; }
+.au-btn:active:not(:disabled) { translate: 0 1px; box-shadow: none; }
+.au-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.au-btn svg { width: 20px; height: 20px; }
+
+.au-switch { margin: 26px 0 0; font-size: 15px; color: var(--ink-soft); }
+.au-switch button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--yb);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 3px;
+}
+.au-switch button:hover { text-decoration-color: var(--ink); }
+
+/* ——— phones and tablets: the crowd is a band on top, the form below ——— */
+@media (max-width: 859px) {
+  .au { padding: 0; place-items: stretch; background: #fff; }
+  .au-card {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    height: auto;
+    min-height: 100svh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .au-art { height: clamp(230px, 62vw, 340px); margin: 10px 10px 0; }
+  .au-art-tag { top: 14px; left: auto; right: 14px; font-size: 15px; }
+  .au-crowd { width: min(100%, 420px); bottom: -46%; }
+  .au-main { position: static; place-items: start center; padding: 26px 22px 40px; overflow: visible; }
+  .au-card { position: relative; }
+  .au-back { top: 24px; left: 24px; }
+  .au-title { font-size: 32px; }
+}
+
+/* the crowd fills more of the panel: up off the bottom, a touch narrower */
+@media (min-width: 860px) {
+  .au-crowd { width: min(104%, 600px); bottom: -4%; }
+}
+
+/* ——— onboarding steps 1 and 2 (invite, sign-up): the profile frame from start-profile.css ——— */
+.ob-crowd { position: relative; flex: 1; overflow: hidden; }
+.ob-code { font-weight: 800 !important; letter-spacing: 0.14em; text-transform: uppercase; }
+.ob-google { width: 100%; margin-top: 28px; min-height: 56px; font-size: 17px; }
+.ob-google svg { width: 22px; height: 22px; }
+.ob-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 22px 0 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.ob-or::before, .ob-or::after { content: ''; flex: 1; border-top: 2px dashed #14141433; }
+.ob-fields { margin-top: 18px; }
+.ob-switch { margin: 16px 0 0; text-align: center; font-size: 15px; color: var(--ink-soft); }
+.ob-switch button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--yb);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 3px;
+}
+@media (min-width: 900px) {
+  /* the sign-up card holds more than a profile question: keep it on one screen */
+  .ob .pf-stage { padding: 20px 0; }
+  .ob .pf-title { margin-bottom: 18px; }
+  .ob-card.pf-card { padding-top: 34px; padding-bottom: 30px; }
+  .ob-card .pf-foot { margin-top: 26px; padding-top: 18px; }
+}
+
+/* log-in card on phones: keep the crowd in the band */
+@media (max-width: 859px) {
+  .au-crowd { width: min(98%, 400px); bottom: -30%; }
+}
+@media (max-width: 859px) { .au-art-tag { display: none; } }
+
+
+/* ——— Lufy peeking up from the bottom of the onboarding panel (invite, sign-up) ——— */
+.ob-panel { overflow: hidden; }
+.lp { --lw: min(95%, 620px); position: absolute; inset: 0; pointer-events: none; }
+.lp-head {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--lw);
+  aspect-ratio: 900 / 697;
+  translate: -50% 8%;
+}
+.lp-head img { display: block; width: 100%; height: 100%; user-select: none; }
+.lp-eye { position: absolute; aspect-ratio: 1; }
+.lp-eye i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 30%, #fff 0 11%, transparent 12%),
+    radial-gradient(circle at 62% 66%, rgba(255, 255, 255, 0.35) 0 5%, transparent 6%),
+    radial-gradient(circle at 45% 40%, #2b2b2b, #050505 72%);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.25);
+  animation: lp-blink 5.2s infinite;
+}
+.lp-eye + .lp-eye i { animation-delay: 0.02s; }
+@keyframes lp-blink { 0%, 95%, 100% { scale: 1 1; } 97% { scale: 1 0.08; } }
+
+/* what Lufy says, in a speech bubble above the head */
+.lp-say {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--lw) * 697 / 900 * 0.92 + 22px);
+  z-index: 2;
+  translate: -50% 0;
+  margin: 0;
+  padding: 14px 22px;
+  border: var(--bw, 3px) solid var(--ink);
+  border-radius: 20px;
+  background: #fffdf7;
+  color: var(--ink);
+  font: 600 clamp(20px, 1.8vw, 26px)/1.15 var(--hand);
+  white-space: nowrap;
+  box-shadow: 5px 5px 0 var(--yb);
+  rotate: -2deg;
+}
+.lp-say::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -13px;
+  width: 20px;
+  height: 20px;
+  border-right: var(--bw, 3px) solid var(--ink);
+  border-bottom: var(--bw, 3px) solid var(--ink);
+  background: #fffdf7;
+  translate: -50% 0;
+  rotate: 45deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lp-head { animation: lp-rise 900ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+  .lp-say { animation: lp-pop 480ms 500ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+}
+@keyframes lp-rise { from { translate: -50% 100%; } }
+.ob-band .lp-head { animation-name: lp-rise-band; }
+@keyframes lp-rise-band { from { translate: -50% 100%; } to { translate: -50% 34%; } }
+@keyframes lp-pop { from { scale: 0.4; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lp-eye i { animation: none; } }
+
+/* phones: the same peek in the dark band above the question */
+.ob-band { overflow: hidden; }
+@media (max-width: 899px) {
+  .ob-band { height: clamp(220px, 32svh, 280px); }
+  .ob-band .lp { --lw: min(100vw, 420px); }
+  .ob-band .lp-head { translate: -50% 34%; }
+  .ob-band .lp-say { bottom: calc(var(--lw) * 697 / 900 * 0.66 + 14px); font-size: 19px; padding: 10px 16px; }
+}
+
+
+
+
+/* the role rows behind Lufy: tilted, outlined, drifting in turns */
+.lp-rows {
+  position: absolute;
+  inset: -12% -30%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  rotate: -8deg;
+}
+.lp-row { overflow: hidden; font: 900 clamp(64px, 7vw, 108px)/1.3 Figtree, system-ui, sans-serif; letter-spacing: -0.03em; text-transform: uppercase; }
+.lp-track { display: flex; width: max-content; }
+.lp-track span { padding-right: 0.5em; }
+.lp-track span { display: inline-flex; align-items: center; gap: 0.18em; }
+.lp-track img { height: 1.1em; width: auto; }
+.lp-say, .lp-head { z-index: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .lp-track { animation: lp-drift var(--dur) linear infinite var(--dir); }
+}
+@keyframes lp-drift { to { translate: -50% 0; } }
+@media (max-width: 899px) { .ob-band .lp-row { font-size: 40px; } }
+
+
+/* the logo and step count sit on solid dark pills so the mascots behind never muddy them */
+.ob-panel .pf-panel-top { z-index: 3; }
+.ob-panel .pf-logo {
+  padding: 6px 16px 6px 6px;
+  border: 2px solid #fffdf7;
+  border-radius: 999px;
+  background: #17171a;
+  box-shadow: 3px 3px 0 var(--yb);
+}
+.ob-panel .pf-panel-count { background: #17171a; color: #fffdf7; box-shadow: 3px 3px 0 var(--yb); }
+
+/* phones: a short, tidy strip of mascots (two straight rows) so the form starts high */
+@media (max-width: 899px) {
+  .ob-band { height: 124px; }
+  .ob-band .lp-rows { inset: 0 -10%; rotate: 0deg; justify-content: center; gap: 6px; }
+  .ob-band .lp-row { font-size: 44px; }
+  .ob-band .lp-row:nth-child(n + 3) { display: none; }
+  .ob-band .lp-track span { padding-right: 0.7em; }
+}
+@media (max-width: 899px) {
+  /* keep the last field clear of the pinned action bar */
+  .ob .pf-card > form > :nth-last-child(2), .ob .ob-fields, .ob .ob-code { margin-bottom: 22px; }
+}
+
+/* phones: a small Lufy peeks up from the right corner of the mascot strip, eyes showing */
+@media (max-width: 899px) {
+  .ob-band { height: 124px; }
+  .ob-band .lp { --lw: 150px; }
+  .ob-band .lp-head { left: auto; right: 6px; translate: 0 24%; animation-name: lp-rise-corner; }
+  .ob-band .lp-say { display: none; }
+}
+@keyframes lp-rise-corner { from { translate: 0 100%; } to { translate: 0 24%; } }
+
+/* the mascot rows stay a backdrop: faded so Lufy and the bubble lead */
+.lp-rows { opacity: 0.16; }
+
+/* desktop panel: Lufy sits whole in the middle, the bubble just above his head */
+.ob-panel .lp-head { bottom: 50%; translate: -50% 50%; animation-name: lp-rise-mid; }
+.ob-panel .lp-say { bottom: calc(50% + var(--lw) * 697 / 900 / 2 + 18px); }
+@keyframes lp-rise-mid { from { translate: -50% 120%; opacity: 0; } }
+
+/* invite, sign-up, log-in: a plain dark panel (no dot grid) */
+.ob-panel, .ob-band { background: #17171a; }
+
+/* desktop: the bubble sits under Lufy, its tail pointing up at him */
+.ob-panel .lp-say { bottom: auto; top: calc(50% + var(--lw) * 697 / 900 / 2 + 22px); }
+.ob-panel .lp-say::after { bottom: auto; top: -13px; rotate: 225deg; }
+
+/* phones: the mascot strip runs up behind the top bar, and Lufy's line sits beside him */
+@media (max-width: 899px) {
+  .ob .pf-top { position: relative; z-index: 2; background: transparent; }
+  .ob .pf-band.ob-band { height: 196px; margin-top: -72px; background: #17171a; }
+  .ob-band .lp-rows { padding-top: 0; justify-content: space-evenly; }
+  .ob-band .lp-row:nth-child(n + 3) { display: flex; }
+  .ob-band .lp-row:nth-child(n + 4) { display: none; }
+  .ob-band .lp-say {
+    display: block;
+    left: 20px;
+    right: auto;
+    top: auto;
+    bottom: 18px;
+    translate: 0 0;
+    max-width: calc(100% - 190px);
+    padding: 9px 14px;
+    font-size: 17px;
+    white-space: normal;
+    box-shadow: 4px 4px 0 var(--yb);
+    animation-name: lp-pop;
+  }
+  .ob-band .lp-say::after { left: auto; right: -12px; top: 50%; bottom: auto; translate: 0 -50%; rotate: -45deg; }
+}
+
+/* Lufy's line as plain text, not a speech bubble */
+.ob .lp-say {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #fffdf7;
+  rotate: 0deg;
+}
+.ob .lp-say::after { display: none; }
+@media (max-width: 899px) {
+  .ob .ob-band .lp-say { padding: 0; box-shadow: none; font-size: 19px; line-height: 1.2; }
+}
+
+/* Lufy's line on a yellow tag, like the "pass." highlight in the title */
+.ob .lp-say {
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: var(--yb);
+  color: var(--ink);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+@media (max-width: 899px) {
+  .ob .ob-band .lp-say { padding: 6px 12px; font-size: 17px; }
+}

@@ -1,4 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
+import LufyPeek from './start/LufyPeek'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { PASSOUT_YEARS, useSession } from '../lib/session'
 import { LufySays } from '../components/Chrome'
@@ -6,6 +7,7 @@ import { Combobox } from '../components/Combobox'
 import { Arrow } from './landing/icons'
 import './landing/landing.css'
 import './start-profile.css'
+import './start-auth.css'
 
 const Badge3D = lazy(() => import('./start/Badge3D'))
 
@@ -56,40 +58,6 @@ function Frame({ step, of, onBack, children, cta, ctaDisabled, onCta, ctaBusy, s
   )
 }
 
-export function Invite() {
-  const { onCheckInvite, submitting, error, go } = useSession()
-  const [params] = useSearchParams()
-  const [code, setCode] = useState(() => (params.get('code') || '').toUpperCase()) // a friend's share link
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        onCheckInvite(code)
-      }}
-    >
-      <Frame step={1} of={5} onBack={() => go('/discover')} cta="Unlock" ctaDisabled={!code.trim()} reason="Type your invite code to continue." ctaBusy={submitting}>
-        <LufySays>Got a code from your campus group? Type it in.</LufySays>
-        <label className="field">
-          <span className="field-label">Invite code</span>
-          <input
-            required
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="CAMPUS26"
-            autoComplete="off"
-            aria-invalid={error ? 'true' : undefined}
-          />
-        </label>
-        {error && (
-          <p className="form-error" role="alert">
-            {error} Check the code and try again.
-          </p>
-        )}
-      </Frame>
-    </form>
-  )
-}
-
 /** Google's four-colour "G". */
 function GoogleLogo() {
   return (
@@ -102,72 +70,198 @@ function GoogleLogo() {
   )
 }
 
+/** Invite, sign-up and log-in: the mascot panel on the left (a strip on phones), the form in a card. */
+function OnboardShell({ step, title, say, onBack, children }) {
+  return (
+    <div className="ln pf ob">
+      <aside className="pf-panel ob-panel" aria-hidden="true">
+        <div className="pf-panel-top">
+          <span className="pf-logo">
+            <img src="/lufy-icon.webp" alt="" width="30" height="30" />
+            SapiensCampus
+          </span>
+          {step && <span className="pf-panel-count">{step} / 5</span>}
+        </div>
+        <LufyPeek say={say} />
+      </aside>
+
+      <div className="pf-main">
+        <header className="pf-top">
+          <button type="button" className="pf-back" onClick={onBack} aria-label="Back">
+            <Arrow dir="left" />
+          </button>
+          {step && (
+            <>
+              <div className="pf-bar" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={step} aria-label="Setup progress">
+                <b style={{ width: `${(step / 5) * 100}%` }} />
+              </div>
+              <span className="pf-top-count" aria-hidden="true">
+                {step}/5
+              </span>
+            </>
+          )}
+        </header>
+
+        <div className="pf-band ob-band" aria-hidden="true">
+          <LufyPeek say={say} />
+        </div>
+
+        <div className="pf-stage">
+          <h1 className="pf-title">
+            {title || (
+              <>
+                Your campus <span className="ln-hand-em ln-tagword ln-tagword--y">pass.</span>
+              </>
+            )}
+          </h1>
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function Invite() {
+  const { onCheckInvite, submitting, error, setError, go } = useSession()
+  // an error left over from another screen doesn't belong here
+  useEffect(() => setError(''), [setError])
+  const [params] = useSearchParams()
+  const [code, setCode] = useState(() => (params.get('code') || '').toUpperCase()) // a friend's share link
+  const ready = Boolean(code.trim())
+  const back = () => go('/discover')
+  return (
+    <OnboardShell step={1} onBack={back} say="Psst. Got the code?">
+      <form
+        className="pf-card"
+        aria-labelledby="ob-q"
+        onSubmit={(e) => {
+          e.preventDefault()
+          onCheckInvite(code)
+        }}
+      >
+        <p className="pf-count">Step 1 of 5</p>
+        <h2 id="ob-q">Got an invite code?</h2>
+        <p className="pf-sub">Your campus group or a friend shares it.</p>
+        <div className="pf-fields">
+          <label className="field">
+            <span className="field-label">Invite code</span>
+            <input
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              placeholder="CAMPUS26"
+              autoComplete="off"
+              autoFocus
+              spellCheck="false"
+              className="ob-code"
+              aria-invalid={error ? 'true' : undefined}
+            />
+          </label>
+        </div>
+        {error && (
+          <div className="pf-error" role="alert">
+            <strong>That code didn’t work</strong>
+            <p>{String(error).replace(/\.?$/, '.')} Check the code and try again.</p>
+          </div>
+        )}
+        <div className="pf-foot">
+          {!ready && <p className="pf-reason" role="status">Type your invite code to continue.</p>}
+          <div className="pf-actions">
+            <button type="button" className="ln-btn light" onClick={back}>
+              <Arrow dir="left" /> Back
+            </button>
+            <button type="submit" className="ln-btn yellow" disabled={!ready || submitting}>
+              {submitting ? 'Checking…' : 'Unlock'} <Arrow />
+            </button>
+          </div>
+        </div>
+      </form>
+    </OnboardShell>
+  )
+}
+
 export function SignIn() {
-  const { inviteLabel, error, busyAuth, onGoogleAuth, onEmailAuth, go } = useSession()
+  const { inviteLabel, error, setError, busyAuth, onGoogleAuth, onEmailAuth, go } = useSession()
+  useEffect(() => setError(''), [setError])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const login = useLocation().state?.login
   const [mode, setMode] = useState(login ? 'signin' : 'signup')
+  const signup = mode === 'signup'
+  const back = () => (login ? go(-1) : go('/start/invite'))
   return (
-    <div className="onboard">
-      <div className="onboard-top">
-        <button type="button" className="lesson-x" onClick={() => go(login ? -1 : '/start/invite')} aria-label="Back">
-          ←
-        </button>
-        {!login && (
-          <div className="lesson-bar" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={2} aria-label="Setup progress">
-            <b style={{ width: '40%' }} />
-          </div>
-        )}
-      </div>
-      <div className="onboard-body">
-        <LufySays>
-          {login
-            ? 'Log in to start or pick up your path.'
-            : `You’re unlocked${inviteLabel ? ` · ${inviteLabel}` : ''}. Sign in to save your path.`}
-        </LufySays>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="button" className="btn lg block" disabled={busyAuth} onClick={onGoogleAuth}>
+    <OnboardShell
+      step={login ? undefined : 2}
+      say={login ? 'Oh hey, welcome back.' : signup ? 'You’re in! Now save your spot.' : 'Welcome back!'}
+      title={
+        login ? (
+          <>
+            Welcome <span className="ln-hand-em ln-tagword ln-tagword--y">back.</span>
+          </>
+        ) : undefined
+      }
+      onBack={back}
+    >
+      <section className="pf-card ob-card" aria-labelledby="ob-q">
+        <p className="pf-count">{login ? 'Log in' : `Step 2 of 5${inviteLabel ? ` · ${inviteLabel}` : ''}`}</p>
+        <h2 id="ob-q">{signup ? 'Make your account.' : 'Log in to carry on.'}</h2>
+        <p className="pf-sub">{signup ? 'It keeps your role and progress safe.' : 'Use the account you made before.'}</p>
+
+        <button type="button" className="ln-btn light ob-google" disabled={busyAuth} onClick={onGoogleAuth}>
           <GoogleLogo />
-          {busyAuth ? 'Opening…' : 'Sign in with Google'}
+          {signup ? 'Sign up with Google' : 'Log in with Google'}
         </button>
-        <p className="or">or use email</p>
+        <p className="ob-or"><span>or with email</span></p>
+
         <form
-          className="stack"
           onSubmit={(e) => {
             e.preventDefault()
             onEmailAuth({ mode, email, password })
           }}
         >
-          <label className="field">
-            <span className="field-label">Email</span>
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@college.edu" />
-          </label>
-          <label className="field">
-            <span className="field-label">Password</span>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-              placeholder="At least 6 characters"
-            />
-          </label>
-          <button type="submit" className="btn dark lg block" disabled={busyAuth}>
-            {busyAuth ? 'Working…' : mode === 'signup' ? 'Create account' : 'Sign in'}
-          </button>
-          <button type="button" className="linkish email-auth-link" onClick={() => setMode((m) => (m === 'signup' ? 'signin' : 'signup'))}>
-            {mode === 'signup' ? 'Already have an account? Sign in' : 'Need an account? Sign up'}
-          </button>
+          <div className="pf-fields ob-fields">
+            <label className="field">
+              <span className="field-label">Email</span>
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@college.edu" />
+            </label>
+            <label className="field">
+              <span className="field-label">Password</span>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete={signup ? 'new-password' : 'current-password'}
+                placeholder={signup ? 'At least 6 characters' : 'Your password'}
+              />
+            </label>
+          </div>
+          {error && (
+            <div className="pf-error" role="alert">
+              <strong>Couldn’t {signup ? 'make your account' : 'log you in'}</strong>
+              <p>{error}</p>
+            </div>
+          )}
+          <div className="pf-foot">
+            <div className="pf-actions">
+              <button type="button" className="ln-btn light" onClick={back}>
+                <Arrow dir="left" /> Back
+              </button>
+              <button type="submit" className="ln-btn yellow" disabled={busyAuth}>
+                {busyAuth ? 'Working…' : signup ? 'Create account' : 'Log in'} <Arrow />
+              </button>
+            </div>
+            <p className="ob-switch">
+              {signup ? 'Already have an account?' : 'New here?'}{' '}
+              <button type="button" onClick={() => setMode((m) => (m === 'signup' ? 'signin' : 'signup'))}>
+                {signup ? 'Log in' : 'Make an account'}
+              </button>
+            </p>
+          </div>
         </form>
-      </div>
-    </div>
+      </section>
+    </OnboardShell>
   )
 }
 
@@ -232,7 +326,13 @@ export function ProfileSteps() {
   const LABELS = { name: 'Name', college: 'College', department: 'Department', year: 'Passout year', mobile: 'Mobile' }
   const last = step === PROFILE_STEPS.length - 1
   const reason = { name: 'Add a name to continue.', college: 'Pick your college to continue.', department: 'Pick your department to continue.', year: 'Pick your passout year to continue.', mobile: 'Enter your 10-digit mobile number to continue.' }[key]
-  const back = () => (step ? setStep(step - 1) : s.go('/start/signin'))
+  // On the first question there is nothing to go back to: the sign-in page would send a
+  // signed-in student straight back here. So Back becomes Sign out.
+  const back = async () => {
+    if (step) return setStep(step - 1)
+    await s.onSignOut() // clears the session and returns to the landing page
+  }
+  const backLabel = step ? 'Back' : 'Sign out'
 
   // the pass swings on its lanyard whenever you move to another question
   const pass = useRef(null)
@@ -371,7 +471,7 @@ export function ProfileSteps() {
 
       <div className="pf-main">
         <header className="pf-top">
-          <button type="button" className="pf-back" onClick={back} aria-label="Back">
+          <button type="button" className="pf-back" onClick={back} aria-label={backLabel} title={backLabel}>
             <Arrow dir="left" />
           </button>
           <div className="pf-bar" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={3 + step / PROFILE_STEPS.length} aria-label="Setup progress">
@@ -484,7 +584,7 @@ export function ProfileSteps() {
             {!ready && <p className="pf-reason" role="status">{reason}</p>}
             <div className="pf-actions">
               <button type="button" className="ln-btn light" onClick={back}>
-                <Arrow dir="left" /> Back
+                <Arrow dir="left" /> {backLabel}
               </button>
               <button type="submit" className="ln-btn yellow" disabled={!ready || s.submitting}>
                 {s.submitting ? 'Working…' : last ? 'Save and continue' : 'Continue'} <Arrow />
