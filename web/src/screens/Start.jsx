@@ -1,7 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import LufyPeek from './start/LufyPeek'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { PASSOUT_YEARS, useSession } from '../lib/session'
+import { PASSOUT_YEARS, INVITE_REQUIRED, useSession } from '../lib/session'
 import { LufySays } from '../components/Chrome'
 import { Combobox } from '../components/Combobox'
 import { Arrow } from './landing/icons'
@@ -70,6 +70,10 @@ function GoogleLogo() {
   )
 }
 
+// step numbers below count the invite step; drop it from the count while it is skipped
+const SKIPPED = INVITE_REQUIRED ? 0 : 1
+const TOTAL = 5 - SKIPPED
+
 /** Invite, sign-up and log-in: the mascot panel on the left (a strip on phones), the form in a card. */
 function OnboardShell({ step, title, say, onBack, children }) {
   return (
@@ -80,7 +84,7 @@ function OnboardShell({ step, title, say, onBack, children }) {
             <img src="/lufy-icon.webp" alt="" width="30" height="30" />
             SapiensCampus
           </span>
-          {step && <span className="pf-panel-count">{step} / 5</span>}
+          {step && <span className="pf-panel-count">{step - SKIPPED} / {TOTAL}</span>}
         </div>
         <LufyPeek say={say} />
       </aside>
@@ -92,11 +96,11 @@ function OnboardShell({ step, title, say, onBack, children }) {
           </button>
           {step && (
             <>
-              <div className="pf-bar" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={step} aria-label="Setup progress">
-                <b style={{ width: `${(step / 5) * 100}%` }} />
+              <div className="pf-bar" role="progressbar" aria-valuemin={0} aria-valuemax={TOTAL} aria-valuenow={step - SKIPPED} aria-label="Setup progress">
+                <b style={{ width: `${((step - SKIPPED) / TOTAL) * 100}%` }} />
               </div>
               <span className="pf-top-count" aria-hidden="true">
-                {step}/5
+                {step - SKIPPED}/{TOTAL}
               </span>
             </>
           )}
@@ -122,6 +126,22 @@ function OnboardShell({ step, title, say, onBack, children }) {
 }
 
 export function Invite() {
+  return INVITE_REQUIRED ? <InviteForm /> : <SkipInvite />
+}
+
+/** Straight to sign-up, still remembering the code from a friend's share link so they get the credit. */
+function SkipInvite() {
+  const { setInviteCode, go } = useSession()
+  const [params] = useSearchParams()
+  useEffect(() => {
+    const code = (params.get('code') || '').trim().toUpperCase()
+    if (code) setInviteCode(code)
+    go('/start/signin', { replace: true })
+  }, [params, setInviteCode, go])
+  return null
+}
+
+function InviteForm() {
   const { onCheckInvite, submitting, error, setError, go } = useSession()
   // an error left over from another screen doesn't belong here
   useEffect(() => setError(''), [setError])
@@ -188,10 +208,10 @@ export function SignIn() {
   const login = useLocation().state?.login
   const [mode, setMode] = useState(login ? 'signin' : 'signup')
   const signup = mode === 'signup'
-  const back = () => (login ? go(-1) : go('/start/invite'))
+  const back = () => (login ? go(-1) : go(INVITE_REQUIRED ? '/start/invite' : '/discover'))
   // A new account needs a checked invite code first; without one, sign-up starts at the invite step.
   useEffect(() => {
-    if (!loading && !user && signup && !inviteCode) go('/start/invite', { replace: true })
+    if (INVITE_REQUIRED && !loading && !user && signup && !inviteCode) go('/start/invite', { replace: true })
   }, [loading, user, signup, inviteCode, go])
   return (
     <OnboardShell
@@ -207,7 +227,7 @@ export function SignIn() {
       onBack={back}
     >
       <section className="pf-card ob-card" aria-labelledby="ob-q">
-        <p className="pf-count">{login ? 'Log in' : `Step 2 of 5${inviteLabel ? ` · ${inviteLabel}` : ''}`}</p>
+        <p className="pf-count">{login ? 'Log in' : `Step ${2 - SKIPPED} of ${TOTAL}${inviteLabel ? ` · ${inviteLabel}` : ''}`}</p>
         <h2 id="ob-q">{signup ? 'Make your account.' : 'Log in to carry on.'}</h2>
         <p className="pf-sub">{signup ? 'It keeps your role and progress safe.' : 'Use the account you made before.'}</p>
 
@@ -259,7 +279,7 @@ export function SignIn() {
             <p className="ob-switch">
               {signup ? 'Already have an account?' : 'New here?'}{' '}
               {/* without a checked invite code, a new account starts at the invite step, so the code is asked once, up front */}
-            <button type="button" onClick={() => (signup ? setMode('signin') : inviteCode ? setMode('signup') : go('/start/invite'))}>
+            <button type="button" onClick={() => (signup ? setMode('signin') : inviteCode || !INVITE_REQUIRED ? setMode('signup') : go('/start/invite'))}>
                 {signup ? 'Log in' : 'Make an account'}
               </button>
             </p>
@@ -283,7 +303,7 @@ export function ProfileSteps() {
   const s = useSession()
   const [step, setStep] = useState(0)
   const [inviteInput, setInviteInput] = useState('')
-  const needsInvite = !(s.inviteCode || s.profile?.inviteCode)
+  const needsInvite = INVITE_REQUIRED && !(s.inviteCode || s.profile?.inviteCode)
   const key = PROFILE_STEPS[step]
 
   // Errors from a failed save belong to the last screen; clear them when moving back.
@@ -479,8 +499,8 @@ export function ProfileSteps() {
           <button type="button" className="pf-back" onClick={back} aria-label={backLabel} title={backLabel}>
             <Arrow dir="left" />
           </button>
-          <div className="pf-bar" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={3 + step / PROFILE_STEPS.length} aria-label="Setup progress">
-            <b style={{ width: `${((3 + step / PROFILE_STEPS.length) / 5) * 100}%` }} />
+          <div className="pf-bar" role="progressbar" aria-valuemin={0} aria-valuemax={TOTAL} aria-valuenow={3 - SKIPPED + step / PROFILE_STEPS.length} aria-label="Setup progress">
+            <b style={{ width: `${((3 - SKIPPED + step / PROFILE_STEPS.length) / TOTAL) * 100}%` }} />
           </div>
           <span className="pf-top-count" aria-hidden="true">{step + 1}/{PROFILE_STEPS.length}</span>
         </header>

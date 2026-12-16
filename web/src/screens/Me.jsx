@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PASSOUT_YEARS, isValidMobile, useSession } from '../lib/session'
 import { useProgram } from '../lib/program'
-import { avatarForRole } from '../lib/roleAvatars'
+import { mascotFor } from '../lib/roleAvatars'
 import { roleName } from '../lib/format'
 import { Combobox } from '../components/Combobox'
 import { Earned } from '../components/Recognition'
 import InviteFriends from '../components/InviteFriends'
+import CampusShell from '../components/CampusShell'
 
 export default function Me() {
   const { profile, user, colleges, departments, onSignOut } = useSession()
@@ -14,7 +15,6 @@ export default function Me() {
   const [mode, setMode] = useState('view') // view | edit | saved
   const [returned, setReturned] = useState(false) // give focus back to Edit after the form closes
   const role = profile.selectedRole
-  const avatar = avatarForRole(role)
 
   const details = [
     ['Mobile', profile.mobile],
@@ -30,45 +30,54 @@ export default function Me() {
   }
 
   return (
-    <div className="pad profile">
-      <div className="id-card">
-        {avatar && <img className="mascot" src={avatar.src} alt={avatar.alt} width="96" height="96" />}
-        <div>
-          <h1 className="wrap-name">{profile.displayName || user.displayName || 'You'}</h1>
-          {role && <p>{roleName(role.id)}</p>}
-          <Link to="/role">{role ? 'Change role' : 'Pick a role'}</Link>
+    <CampusShell>
+      <header className="cp-head">
+        <h1>Your <span className="ln-hand-em ln-tagword ln-tagword--y">profile</span></h1>
+      </header>
+
+      <div className="cp-cols">
+        <div className="cp-stack">
+          <div className={`cp-me ${role ? `r-${role.id}` : ''}`}>
+            <span className="cp-av"><img src={mascotFor(role?.id)} alt="" /></span>
+            <div>
+              <p className="cp-me-name">{profile.displayName || user.displayName || 'You'}</p>
+              <p className="cp-me-text">{role ? roleName(role.id) : 'No role yet'}</p>
+            </div>
+            <Link className="ln-btn sm" to="/role" state={{ from: '/me' }}>{role ? 'Change role' : 'Pick a role'}</Link>
+          </div>
+          <Earned data={data} />
+          <InviteFriends />
         </div>
+
+        <section className="cp-panel" aria-labelledby="details-h">
+          <div className="details-head">
+            <h2 id="details-h">Your details</h2>
+            {mode !== 'edit' && (
+              <button type="button" className="ln-btn sm" autoFocus={returned} onClick={() => setMode('edit')}>
+                Edit details
+              </button>
+            )}
+          </div>
+          {mode === 'saved' && <p className="saved" role="status">Changes saved.</p>}
+          {mode === 'edit' ? (
+            <EditDetails onSaved={() => close('saved')} onCancel={() => close('view')} />
+          ) : (
+            <dl className="details">
+              {details.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value || <span className="cp-muted">Not added</span>}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
       </div>
 
-      <Earned data={data} />
-      <InviteFriends />
-
-      <section aria-labelledby="details-h">
-        <div className="details-head">
-          <h2 id="details-h">Your details</h2>
-          {mode !== 'edit' && (
-            <button type="button" className="btn sm" autoFocus={returned} onClick={() => setMode('edit')}>
-              Edit details
-            </button>
-          )}
-        </div>
-        {mode === 'saved' && <p className="saved" role="status">Changes saved.</p>}
-        {mode === 'edit' ? (
-          <EditDetails onSaved={() => close('saved')} onCancel={() => close('view')} />
-        ) : (
-          <dl className="details">
-            {details.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value || <span className="muted">Not added</span>}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </section>
-
-      <button type="button" className="linkish sign-out" onClick={onSignOut}>Sign out</button>
-    </div>
+      <p className="cp-foot">
+        <button type="button" onClick={onSignOut}>Sign out</button>
+      </p>
+    </CampusShell>
   )
 }
 

@@ -155,6 +155,13 @@
   transition: translate 300ms var(--ease), box-shadow 300ms var(--ease);
 }
 .dv-role:hover { translate: 0 -4px; box-shadow: 8px 10px 0 var(--ink); }
+.dv-role.is-on { outline: 5px solid var(--yb); outline-offset: 4px; }
+.dv-role-act { margin-top: auto; padding: 0 22px 22px; }
+.dv-role-act .ln-btn { width: 100%; justify-content: center; }
+.dv-role-act .ln-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.dv-tag { margin: 6px 0 0; font-size: 13px; font-weight: 800; }
+.dv-why { padding: 10px 22px 0; font-size: 14px; font-weight: 600; line-height: 1.45; }
+.dv-jobs ul + h4 { margin-top: 16px; }
 .dv-role.r-builders { --tone: var(--t-y); }
 .dv-role.r-hackers { --tone: var(--t-sky); }
 .dv-role.r-creators { --tone: var(--t-peach); }
@@ -193,7 +200,7 @@
   font-size: 12px;
 }
 .dv-what { padding: 18px 22px 0; font-size: 17px; line-height: 1.5; color: var(--ink-soft); }
-.dv-jobs { margin-top: auto; padding: 18px 22px 22px; }
+.dv-jobs { padding: 18px 22px 22px; }
 .dv-jobs h4 {
   margin: 0 0 10px;
   font-size: 12px;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { Arrow } from './icons'
 import { deck } from './data'
 
@@ -25,7 +25,7 @@ function MenuIcon({ open }) {
   )
 }
 
-export default function NavBar({ SectionLink, signedIn, join, joinLabel, joinShort = 'Join', goLogin }) {
+export default function NavBar({ SectionLink, signedIn, join, joinLabel, joinShort = signedIn ? 'Campus' : 'Join', goLogin, links }) {
   const [open, setOpen] = useState(false)
   const bar = useRef(null)
   const toggle = useRef(null)
@@ -52,8 +52,13 @@ export default function NavBar({ SectionLink, signedIn, join, joinLabel, joinSho
 
   const close = () => setOpen(false)
 
+  // Signed-in campus screens pass their own page links; the public pages list the landing sections.
+  const items = links
+    ? links.map(([label, to]) => [to, <NavLink to={to} end>{label}</NavLink>])
+    : SECTIONS.map(([label, id]) => [id, <SectionLink to={id}>{label}</SectionLink>])
+
   return (
-    <header className="fn">
+    <header className={signedIn ? 'fn is-in' : 'fn'}>
       <div className="fn-in">
         <div className="fn-bar" ref={bar}>
           <Link to="/" className="fn-logo" aria-label="SapiensCampus home">
@@ -63,10 +68,8 @@ export default function NavBar({ SectionLink, signedIn, join, joinLabel, joinSho
 
           <nav className="fn-links" aria-label="Sections">
             <ul>
-              {SECTIONS.map(([label, id]) => (
-                <li key={id}>
-                  <SectionLink to={id}>{label}</SectionLink>
-                </li>
+              {items.map(([key, link]) => (
+                <li key={key}>{link}</li>
               ))}
             </ul>
           </nav>
@@ -85,25 +88,31 @@ export default function NavBar({ SectionLink, signedIn, join, joinLabel, joinSho
 
           <div id="fn-menu" className="fn-menu" hidden={!open}>
             <ul className="fn-menu-sections">
-              {SECTIONS.map(([label, id]) => (
-                <li key={id} onClick={close}>
-                  <SectionLink to={id}>{label}</SectionLink>
-                </li>
+              {items.map(([key, link]) => (
+                <li key={key} onClick={close}>{link}</li>
               ))}
             </ul>
-            <ul className="fn-menu-more">
-              <li><Link to="/activities" onClick={close}>All activities</Link></li>
-              <li>
-                <a href={deck} download="Sapiens-Campus-Sponsorship-Deck-2026.pdf" onClick={close}>
-                  Sponsorship deck
-                </a>
-              </li>
-              {!signedIn && (
+            {!links && (
+              <ul className="fn-menu-more">
+                {signedIn && (
+                  <>
+                    <li><Link to="/campus" onClick={close}>Campus</Link></li>
+                    <li><Link to="/me" onClick={close}>Profile</Link></li>
+                  </>
+                )}
+                <li><Link to="/activities" onClick={close}>All activities</Link></li>
                 <li>
-                  <button type="button" onClick={() => { close(); goLogin() }}>Log in</button>
+                  <a href={deck} download="Sapiens-Campus-Sponsorship-Deck-2026.pdf" onClick={close}>
+                    Sponsorship deck
+                  </a>
                 </li>
-              )}
-            </ul>
+                {!signedIn && (
+                  <li>
+                    <button type="button" onClick={() => { close(); goLogin() }}>Log in</button>
+                  </li>
+                )}
+              </ul>
+            )}
           </div>
         </div>
 

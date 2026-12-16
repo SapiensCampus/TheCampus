@@ -1,11 +1,10 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { avatarForRole } from '../lib/roleAvatars'
-import { ROLES } from '../lib/roles'
 import { useSession } from '../lib/session'
 import NavBar from '../screens/landing/NavBar'
 import { Arrow } from '../screens/landing/icons'
 import { Journey, MentorshipFaq, useMentorship } from './Mentorship'
+import RoleCards from './RoleCards'
 import '../screens/landing/landing.css'
 import './discovery.css'
 
@@ -43,16 +42,13 @@ function HomeSection({ to, className, children }) {
   )
 }
 
-/** The next step after reading: the quiz, or straight to picking a role. */
+/** For anyone who can't pick from the cards yet. */
 function Next({ dark = false }) {
   const { goDiscover } = useSession()
   return (
     <div className="dv-next">
-      <button type="button" className="ln-btn yellow" onClick={() => goDiscover(true)}>
-        Find your role: take the quiz <Arrow />
-      </button>
-      <button type="button" className={`ln-btn ${dark ? 'ghost' : 'light'}`} onClick={() => goDiscover(false)}>
-        I already know my role
+      <button type="button" className={`ln-btn ${dark ? 'ghost' : 'yellow'}`} onClick={() => goDiscover('quiz')}>
+        Not sure? Take the quiz <Arrow />
       </button>
     </div>
   )
@@ -201,7 +197,7 @@ export default function Discovery() {
       <NavBar
         SectionLink={HomeSection}
         signedIn={signedIn}
-        join={() => (signedIn ? go(homeFor(profile)) : goDiscover(false))}
+        join={() => (signedIn ? go(homeFor(profile)) : goDiscover())}
         joinLabel={signedIn ? 'Go to my campus' : 'Join us'}
         goLogin={goLogin}
       />
@@ -244,38 +240,18 @@ export default function Discovery() {
               </h2>
               <p className="ln-lead">
                 RIASEC, also called Holland Codes, is a standard for career interests. Psychologist John Holland created
-                it, and career guidance uses it worldwide. Each of our roles matches one of its six types.
+                it, and career guidance uses it worldwide. Each of our roles matches one of its six types. Choose the one that
+                fits you.
               </p>
             </div>
-            <ul className="dv-role-grid">
-              {ROLES.map((role) => {
-                const animal = avatarForRole(role.id)?.animal?.toLowerCase()
-                return (
-                  <li key={role.id} className={`dv-role r-${role.id}`}>
-                    <div className="dv-role-top">
-                      <span className="dv-role-av">
-                        <img src={`/mascots/${role.id}-${animal}.webp`} alt="" width="72" height="72" loading="lazy" />
-                      </span>
-                      <div>
-                        <h3>{role.name}</h3>
-                        <p className="dv-type">
-                          <b>{role.type[0]}</b> {role.type}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="dv-what">{role.text}</p>
-                    <div className="dv-jobs">
-                      <h4>Jobs it can lead to</h4>
-                      <ul>
-                        {role.jobs.map((job) => (
-                          <li key={job}>{job}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
+            <RoleCards
+              current={profile?.selectedRole?.id}
+              action={(role) => (
+                <button type="button" className="ln-btn dark sm" onClick={() => goDiscover(role.id)}>
+                  Choose {role.name}
+                </button>
+              )}
+            />
             <p className="dv-fine">
               Paths to explore as of 2026, not job guarantees. Some, like forward deployed engineer or AI red teamer,
               usually need experience first.

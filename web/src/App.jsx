@@ -1,7 +1,8 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { SessionProvider, useSession } from './lib/session'
 import { ProgramProvider } from './lib/program'
-import { AppShell, Header } from './components/Chrome'
+import { Header } from './components/Chrome'
+import CampusShell from './components/CampusShell'
 import Landing from './screens/Landing'
 import Activities from './screens/Activities'
 import Discovery from './components/Discovery'
@@ -81,12 +82,10 @@ function Screens() {
           <Route path="/campus/awards/:roleId" element={<AwardNominate />} />
           <Route path="/campus/programs" element={<ProgramProvider key="campus"><CampusPrograms /></ProgramProvider>} />
           <Route path="/role" element={<ProgramProvider key="role"><Role /></ProgramProvider>} />
+          <Route path="/me" element={<ProgramProvider key="me"><Me /></ProgramProvider>} />
         </Route>
         <Route element={<Require role />}>
-          <Route element={<AppShell />}>
-            <Route path="/programs/:id" element={<Program />} />
-            <Route path="/me" element={<ProgramProvider key="me"><Me /></ProgramProvider>} />
-          </Route>
+          <Route path="/programs/:id" element={<CampusShell><Program /></CampusShell>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

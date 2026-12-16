@@ -1,15 +1,18 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSession } from '../lib/session'
-import { avatarForRole } from '../lib/roleAvatars'
+import { ROLES } from '../lib/roles'
 import { trackOnce } from '../lib/analytics'
-import { LufySays } from '../components/Chrome'
 import { MentorshipFaq, useMentorship } from '../components/Mentorship'
+import CampusShell from '../components/CampusShell'
+import RoleCards from '../components/RoleCards'
 
-/** Role reveal. Pick one starting role (never preselected for a blend), then go to the path. */
+/** Role reveal: the quiz's matches on the same cards as everywhere else, the other roles one tap away. */
 export default function Result() {
   const s = useSession()
   const mentorship = useMentorship()
-  const { roleProfile, selectedRoleId, confirmingRole, error, chosenRole, quiz, answers } = s
+  const { roleProfile, confirmingRole, error, quiz, answers } = s
+  const [all, setAll] = useState(false)
+  const [choosing, setChoosing] = useState('')
 
   useEffect(() => {
     if (!roleProfile) return
@@ -27,76 +30,56 @@ export default function Result() {
   }, [roleProfile])
   if (!roleProfile) return null
 
-  const two = roleProfile.roles.length === 2
-  const loved = chosenRole?.key
-    ? (quiz || []).filter((q) => q.area === chosenRole.key && answers?.[q.id] === 2).slice(0, 2).map((q) => q.title)
-    : []
+  const matched = roleProfile.roles.map((r) => r.id)
+  const others = ROLES.map((r) => r.id).filter((id) => !matched.includes(id))
+  const why = (id) => {
+    const area = roleProfile.roles.find((r) => r.id === id)?.key
+    const loved = area ? (quiz || []).filter((q) => q.area === area && answers?.[q.id] === 2).slice(0, 2).map((q) => q.title.replace(/\.$/, '')) : []
+    return loved.length ? `Because you said “I’d love it” to: ${loved.join('; ')}.` : ''
+  }
+
   return (
-    <div className="onboard reveal">
-      <div className="onboard-body">
-        <LufySays>
-          {two ? 'You’re a blend! Pick the one you want to try first. You can switch until you join a program.' : 'Here’s where your curiosity points.'}
-        </LufySays>
-        <p className="eyebrow">Your discovery</p>
-        <h1>{roleProfile.title}</h1>
-        <fieldset className="role-pick">
-          <legend className="role-pick-legend">{two ? 'Choose one to start' : 'Your starting role'}</legend>
-          <div className={`role-pick-grid${two ? '' : ' one'}`}>
-            {roleProfile.roles.map((role) => {
-              const avatar = avatarForRole(role)
-              const checked = selectedRoleId === role.id
-              return (
-                <label key={role.id} className={`role-avatar-card${checked ? ' selected' : ''}`}>
-                  <input
-                    type="radio"
-                    name="selected-campus-role"
-                    value={role.id}
-                    checked={checked}
-                    onChange={() => s.setSelectedRoleId(role.id)}
-                  />
-                  {avatar ? (
-                    <img className="mascot" src={avatar.src} alt={avatar.alt} width={160} height={160} />
-                  ) : (
-                    <div className="role-avatar-fallback" aria-hidden="true">
-                      {role.name.slice(0, 1)}
-                    </div>
-                  )}
-                  <strong>{role.name}</strong>
-                  {avatar && <span className="role-animal">{avatar.animal}</span>}
-                  <span className="role-blurb">{role.blurb}</span>
-                </label>
-              )
-            })}
-          </div>
-        </fieldset>
-        {chosenRole && (
-          <>
-            <p className="desc">{chosenRole.blurb}</p>
-            {loved.length > 0 && <p className="muted">Because you said “I’d love it” to: {loved.join('; ')}.</p>}
-          </>
-        )}
-        <h2 className="faq-h">What’s next: {mentorship.name}</h2>
-        <p className="muted">{mentorship.tagline}</p>
+    <CampusShell
+      band={<>
+        <h2 className="cp-way-h">What’s next: {mentorship.name}</h2>
+        <p className="ln-lead">{mentorship.tagline}</p>
         <MentorshipFaq />
-        {error && (
-          <div className="form-error" role="alert">
-            <strong>Couldn’t save</strong>
-            <p>{error}</p>
-          </div>
+      </>}
+    >
+      <header className="cp-head">
+        <h1>{roleProfile.title}</h1>
+        <p className="ln-lead">
+          {matched.length === 2
+            ? 'You’re a blend! Pick the one you want to try first. You can switch until you join a program.'
+            : 'Here’s where your curiosity points. You can switch until you join a program.'}
+        </p>
+        <button type="button" className="ln-btn" onClick={() => s.go('/start/intro')}>Take the quiz again</button>
+      </header>
+
+      {error && <p className="cp-error" role="alert">{error}</p>}
+      <RoleCards
+        only={all ? [...matched, ...others] : matched}
+        tag={(id) => (matched.includes(id) ? 'Your match' : '')}
+        why={why}
+        action={({ id, name }) => (
+          <button
+            type="button"
+            className="ln-btn dark sm"
+            disabled={confirmingRole}
+            onClick={() => {
+              setChoosing(id)
+              s.confirmSelectedRole(id)
+            }}
+          >
+            {confirmingRole && choosing === id ? 'Saving…' : `Choose ${name}`}
+          </button>
         )}
-      </div>
-      <div className="lesson-foot">
-        {!chosenRole && <p className="muted" role="status">Pick one role to continue.</p>}
-        <button type="button" className="btn dark lg block" disabled={!chosenRole || confirmingRole} onClick={s.confirmSelectedRole}>
-          {confirmingRole ? 'Saving…' : 'Continue with this role'}
-        </button>
-        <button type="button" className="linkish" onClick={() => s.go('/role')}>
-          See all six roles
-        </button>
-        <button type="button" className="linkish" onClick={() => s.go('/start/intro')}>
-          Take the quiz again
-        </button>
-      </div>
-    </div>
+      />
+      {!all && (
+        <p className="cp-foot">
+          <button type="button" onClick={() => setAll(true)}>See all six roles</button>
+        </p>
+      )}
+    </CampusShell>
   )
 }

@@ -4,9 +4,9 @@ import { mascotFor } from '../lib/roleAvatars'
 import { ROLES } from '../lib/roles'
 import { useMentorship } from '../components/Mentorship'
 import CampusShell from '../components/CampusShell'
-import { Cap, Compass, Trophy } from '../components/CampusIcons'
+import { Cap, Trophy } from '../components/CampusIcons'
 
-/** Where a student lands after onboarding: their role, and three doors. */
+/** Where a student lands after onboarding: their role, and two doors. */
 export default function Campus() {
   const { profile, user, onSignOut } = useSession()
   const mentorship = useMentorship()
@@ -14,11 +14,6 @@ export default function Campus() {
   const name = profile.displayName || user?.displayName || 'there'
 
   const tiles = [
-    {
-      to: '/role', tone: 'sky', Icon: Compass, title: 'Discover',
-      text: 'Pick the role that fits you, or take the quiz to find it.',
-      cta: role ? 'Change my role' : 'Find my role',
-    },
     {
       to: '/campus/awards', tone: 'yellow', Icon: Trophy, title: 'Awards',
       text: 'Student of the Year. Six awards, one for each role. Nominate yourself with proof of your work.',
@@ -64,7 +59,6 @@ export default function Campus() {
       </ul>
 
       <p className="cp-foot">
-        {role && <><Link to="/me">Profile</Link> <span aria-hidden="true">·</span> </>}
         <button type="button" onClick={onSignOut}>Sign out</button>
       </p>
     </CampusShell>

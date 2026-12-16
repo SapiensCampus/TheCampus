@@ -1,33 +1,24 @@
-import { Link } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useSession } from '../lib/session'
 import NavBar from '../screens/landing/NavBar'
 import '../screens/landing/landing.css'
 import './discovery.css'
 import '../screens/campus.css'
 
-// Section links in the nav lead back to the landing page, as on /discover.
-function HomeSection({ to, className, children }) {
-  return (
-    <Link to={`/?s=${to}`} className={className}>
-      {children}
-    </Link>
-  )
-}
+const LINKS = [
+  ['Home', '/'],
+  ['Campus', '/campus'],
+  ['Profile', '/me'],
+]
 
 /** The home page's floating nav and paper, around every screen of the signed-in campus. */
 export default function CampusShell({ children, band }) {
-  const { profile, go } = useSession()
-  const role = profile?.selectedRole
+  const { go } = useSession()
+  const onProfile = useLocation().pathname === '/me'
+  const label = onProfile ? 'Campus' : 'Profile'
   return (
     <div className="ln dv cp">
-      <NavBar
-        SectionLink={HomeSection}
-        signedIn
-        join={() => go(role ? '/me' : '/role')}
-        joinLabel={role ? 'My profile' : 'Pick a role'}
-        joinShort={role ? 'Me' : 'Role'}
-        goLogin={() => {}}
-      />
+      <NavBar links={LINKS} signedIn join={() => go(onProfile ? '/campus' : '/me')} joinLabel={label} joinShort={label} />
       <main className="ln-wrap cp-main">{children}</main>
       {band && (
         <section className="ln-sec dv-way cp-way">

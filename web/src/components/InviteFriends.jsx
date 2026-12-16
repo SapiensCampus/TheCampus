@@ -27,7 +27,7 @@ export default function InviteFriends() {
   }
 
   return (
-    <section className="invite-card" aria-labelledby="invite-h">
+    <section className="cp-panel" aria-labelledby="invite-h">
       <h2 id="invite-h">Invite your friends</h2>
       <p>College is better explored together. {invite.joined} of {invite.maxLimit} friends joined with your code <strong>{invite.code}</strong>.</p>
       {!invite.active ? (
@@ -35,11 +35,11 @@ export default function InviteFriends() {
       ) : !left ? (
         <p className="muted">All your invites are used. Ask the campus team if more friends want to join.</p>
       ) : (
-        <div className="hero-actions">
-          <a className="btn dark" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
+        <div className="cp-actions">
+          <a className="ln-btn dark sm" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
             Share on WhatsApp
           </a>
-          <button type="button" className="btn" onClick={copy}>
+          <button type="button" className="ln-btn sm" onClick={copy}>
             {copied ? 'Link copied' : 'Copy link'}
           </button>
         </div>

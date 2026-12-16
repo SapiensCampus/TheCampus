@@ -97,6 +97,10 @@ const STUDENT_INVITE_LIMIT = 5;
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I
 const randomCode = () => [...require("node:crypto").randomBytes(6)].map((b) => CODE_LETTERS[b % 32]).join("");
 
+// Sign-up without an invite code for now; a friend's code still counts when it is usable.
+// Keep in step with INVITE_REQUIRED in web/src/lib/session.jsx.
+const INVITE_REQUIRED = false;
+
 /** Why this invite cannot take another student, or nothing when it can. */
 function checkInviteUsable(invite) {
   if (invite.active === false) fail("This invite code is inactive", "invite_inactive");
@@ -356,7 +360,7 @@ router.post("/me/profile", requireStudent, async (req, res) => {
   const displayName = text(req.body?.displayName || req.student.name).slice(0, 30);
   const mobile = normalizeMobile(req.body?.mobile);
 
-  if (!inviteCode) fail("Invite code missing — enter the code you unlocked with", "invite_required");
+  if (INVITE_REQUIRED && !inviteCode) fail("Invite code missing — enter the code you unlocked with", "invite_required");
   if (!collegeId) fail("College required", "college_required");
   if (!departmentId) fail("Department required", "department_required");
   if (!Number.isFinite(passoutYear) || passoutYear < 2027 || passoutYear > 2032) {
@@ -373,7 +377,6 @@ router.post("/me/profile", requireStudent, async (req, res) => {
   const saved = {
     email: req.student.email,
     displayName,
-    inviteCode,
     collegeId,
     collegeName: college.data().name || "",
     departmentId,
@@ -381,18 +384,24 @@ router.post("/me/profile", requireStudent, async (req, res) => {
     mobile,
   };
   const userRef = USERS.doc(req.student.uid);
-  const inviteRef = INVITE_CODES.doc(inviteCode);
+  const inviteRef = inviteCode ? INVITE_CODES.doc(inviteCode) : null;
   const prior = await db.runTransaction(async (tx) => {
     const userSnap = await tx.get(userRef);
-    const inviteSnap = await tx.get(inviteRef);
+    const inviteSnap = inviteRef && (await tx.get(inviteRef));
     const user = userSnap.data();
     // An invite is used once per student; later profile edits keep it.
-    if (String(user?.inviteCode || "").toUpperCase() !== inviteCode) {
-      if (!inviteSnap.exists) fail("Invalid invite code — unlock again with a valid code", "invite_invalid", 404);
-      const invite = inviteSnap.data();
-      checkInviteUsable(invite);
-      tx.set(inviteRef, { consumption: (Number(invite.consumption) || 0) + 1, updatedAt: now() }, { merge: true });
-      if (invite.ownerUid) saved.invitedBy = invite.ownerUid;
+    if (inviteRef && String(user?.inviteCode || "").toUpperCase() !== inviteCode) {
+      try {
+        if (!inviteSnap.exists) fail("Invalid invite code — unlock again with a valid code", "invite_invalid", 404);
+        const invite = inviteSnap.data();
+        checkInviteUsable(invite);
+        tx.set(inviteRef, { consumption: (Number(invite.consumption) || 0) + 1, updatedAt: now() }, { merge: true });
+        saved.inviteCode = inviteCode;
+        if (invite.ownerUid) saved.invitedBy = invite.ownerUid;
+      } catch (err) {
+        // Without the invite step there is nowhere to fix a bad code, so sign-up goes ahead without it.
+        if (INVITE_REQUIRED) throw err;
+      }
     }
     tx.set(
       userRef,

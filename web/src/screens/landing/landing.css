@@ -3392,3 +3392,6 @@
 .ln-foot-top { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .ln-foot-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); } }
 .ln-game-stage canvas { max-width: 100%; }
+
+/* signed in on a phone: the logo mark alone, so the menu and the wider button don't collide */
+@media (max-width: 430px) { .fn.is-in .fn-logo span { display: none; } }

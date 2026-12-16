@@ -1,39 +1,38 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useProgram } from '../lib/program'
-import { useSession } from '../lib/session'
-import { mascotFor } from '../lib/roleAvatars'
-import { ROLES } from '../lib/roles'
+import { pickedRole, clearNext, useSession } from '../lib/session'
 import { roleName } from '../lib/format'
+import RoleCards from '../components/RoleCards'
 import CampusShell from '../components/CampusShell'
 
-/** Six roles to pick from, with one panel showing the picked one. Used after signup and to change role. */
+/** The six role cards inside the campus. Used to pick a first role and to change it. */
 export default function Role() {
-  const { pack, profile, chooseRole, go } = useSession()
+  const { profile, chooseRole, go } = useSession()
   const { data, error: loadError } = useProgram()
   const from = useLocation().state?.from || '/campus'
   const current = profile.selectedRole?.id || ''
-  const [picked, setPicked] = useState(current)
-  const [busy, setBusy] = useState(false)
+  // a role chosen on /discover before signing in, waiting to be confirmed
+  const [picked] = useState(pickedRole)
+  const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  useEffect(clearNext, [])
   // While a program holds the student, only its role can be chosen.
   const lock = data?.lock
-  const blocked = Boolean(lock && picked !== lock.roleId)
   const checking = Boolean(current) && !data && !loadError
   const suggested = (profile.roles || []).map((r) => r.id)
-  const role = ROLES.find((r) => r.id === picked)
-  const skills = Object.values(pack?.roleMap || {}).find((r) => r.id === picked)?.skills || []
-  const tag = (id) => (current === id ? 'Your role' : suggested.includes(id) ? 'Quiz pick' : '')
+  const tag = (id) =>
+    current === id ? 'Your role' : picked === id ? 'Your pick' : suggested.includes(id) ? 'Quiz pick' : ''
 
-  async function submit() {
-    if (picked === current) return go(from)
-    setBusy(true)
+  async function choose(id) {
+    if (id === current) return go(from)
+    setBusy(id)
     setError('')
     try {
-      await chooseRole(picked, from)
+      await chooseRole(id, from)
     } catch (err) {
       setError(err.message)
-      setBusy(false)
+      setBusy('')
     }
   }
 
@@ -45,64 +44,29 @@ export default function Role() {
         <p className="ln-lead">
           {lock
             ? `You’re in ${lock.title || 'a program'} as a ${roleName(lock.roleId)} learner. You can switch once it ends.`
-            : 'Tap a role to see the jobs and skills it leads to. You can switch until you join a program, then it stays fixed until the program ends.'}
+            : 'You can switch until you join a program, then it stays fixed until the program ends.'}
         </p>
+        {!lock && !checking && (
+          <button type="button" className="ln-btn yellow" onClick={() => go('/start/intro')}>Not sure? Take the quiz</button>
+        )}
       </header>
 
-      <div className="cp-role">
-        <ul className="cp-picks">
-          {ROLES.map(({ id, name, type }) => (
-            <li key={id}>
-              <button type="button" className={`cp-pick r-${id}`} aria-pressed={picked === id} onClick={() => setPicked(id)}>
-                <span className="cp-av"><img src={mascotFor(id)} alt="" /></span>
-                <span>
-                  <strong>{name}</strong>
-                  <small>{tag(id) || type}</small>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-
-        <section className={`cp-card cp-detail ${role ? `r-${role.id}` : ''}`} aria-live="polite">
-          {role ? (
-            <>
-              <div className="cp-card-top">
-                <span className="cp-av big"><img src={mascotFor(role.id)} alt="" /></span>
-                <div>
-                  <h2>{role.name}</h2>
-                  <p className="cp-type">{role.type}{tag(role.id) && ` · ${tag(role.id)}`}</p>
-                </div>
-              </div>
-              <div className="cp-card-body">
-                <p>{role.text}</p>
-                <h3>Jobs it can lead to</h3>
-                <ul className="cp-tags">{role.jobs.map((job) => <li key={job}>{job}</li>)}</ul>
-                {skills.length > 0 && (
-                  <>
-                    <h3>Skills you’ll need</h3>
-                    <ul className="cp-tags">{skills.map((skill) => <li key={skill}>{skill}</li>)}</ul>
-                  </>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="cp-card-body cp-empty">
-              <p>Tap a role to see its jobs and skills.</p>
-            </div>
-          )}
-        </section>
-      </div>
-
       {error && <p className="cp-error" role="alert">{error}</p>}
-      <div className="cp-actions cp-role-actions">
-        <button type="button" className="ln-btn dark" disabled={!picked || busy || checking || blocked} onClick={submit}>
-          {busy ? 'Saving…' : !picked ? 'Pick a role' : picked === current ? `Keep ${roleName(picked)}` : `Choose ${roleName(picked)}`}
-        </button>
-        {!lock && !checking && (
-          <button type="button" className="ln-btn" onClick={() => go('/start/intro')}>Help me choose: take the quiz</button>
+      <RoleCards
+        current={current}
+        picked={picked}
+        tag={tag}
+        action={({ id, name }) => (
+          <button
+            type="button"
+            className={`ln-btn sm${id === current ? '' : ' dark'}`}
+            disabled={Boolean(busy) || checking || Boolean(lock && id !== lock.roleId)}
+            onClick={() => choose(id)}
+          >
+            {busy === id ? 'Saving…' : id === current ? `Keep ${name}` : `Choose ${name}`}
+          </button>
         )}
-      </div>
+      />
     </CampusShell>
   )
 }

@@ -1,4 +1,3 @@
-import { NavLink, Outlet } from 'react-router-dom'
 import { useSession } from '../lib/session'
 
 export function Header({ login = true }) {
@@ -57,40 +56,6 @@ export function LufySays({ children }) {
     <div className="lufy-says">
       <img src="/lufy-standing.webp" alt="" width="72" height="96" />
       <div className="bubble">{children}</div>
-    </div>
-  )
-}
-
-const svg = (children) => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="square">
-    {children}
-  </svg>
-)
-const TABS = [
-  { to: '/campus', label: 'Campus', icon: svg(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" fill="currentColor" /></>) },
-  { to: '/me', label: 'Profile', icon: svg(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1-5 15-5 16 0" /></>) },
-  { to: '/', label: 'About', icon: svg(<><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /></>) },
-]
-
-/** Signed-in shell: bottom tabs on phones, left rail on wide screens. */
-export function AppShell() {
-  return (
-    <div className="shell">
-      <nav className="tabbar three" aria-label="Main">
-        <a className="rail-brand" href="#/campus">
-          <img src="/lufy-icon.webp" alt="" />
-          <span>SapiensCampus</span>
-        </a>
-        {TABS.map((t) => (
-          <NavLink key={t.to} to={t.to} end className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>
-            <span aria-hidden="true">{t.icon}</span>
-            <b>{t.label}</b>
-          </NavLink>
-        ))}
-      </nav>
-      <main className="shell-main">
-        <Outlet />
-      </main>
     </div>
   )
 }

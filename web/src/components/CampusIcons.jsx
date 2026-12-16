@@ -5,10 +5,6 @@ const svg = (children) => (
   </svg>
 )
 
-/** Discover: find your direction. */
-export const Compass = () =>
-  svg(<><circle cx="12" cy="12" r="9" /><path d="M15.8 8.2 13.6 13.6 8.2 15.8 10.4 10.4Z" fill="currentColor" /></>)
-
 /** Awards: a trophy. */
 export const Trophy = () =>
   svg(<><path d="M8 4h8v5a4 4 0 0 1-8 0Z" /><path d="M8 6H5.5a2.5 2.5 0 0 0 2.9 3.6M16 6h2.5a2.5 2.5 0 0 1-2.9 3.6" /><path d="M12 13v4M9.5 20h5M10 17h4" /></>)
