@@ -229,3 +229,27 @@
   .qf-answers { padding: 46px 0 calc(22px + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 900px) and (min-height: 801px) { .qf-deck { margin-top: 48px; } }
+
+/* the encouragement note floats in the empty space above the card, out of the layout, and fades away */
+.qf .pf-stage { position: relative; }
+.qf .qf-note {
+  position: absolute; z-index: 3; top: 12px; left: 0; right: 0; width: fit-content; max-width: min(520px, 100%); margin: 0 auto;
+  padding: 10px 16px; border-width: 2px; border-radius: 14px; box-shadow: 3px 3px 0 var(--ink);
+  font-size: 14px; line-height: 1.4; rotate: -0.6deg; pointer-events: none;
+  animation: qf-note 7s ease both;
+}
+@keyframes qf-note {
+  0% { opacity: 0; translate: 0 -10px; }
+  6%, 85% { opacity: 1; translate: 0 0; }
+  100% { opacity: 0; translate: 0 -6px; }
+}
+@media (max-width: 899px) { .qf .qf-note { top: 10px; font-size: 13px; padding: 8px 12px; } }
+@media (prefers-reduced-motion: reduce) { .qf .qf-note { animation: none; } }
+/* desktop: the note sits on the dark Lufy panel, under the logo, never over the card */
+@media (min-width: 900px) {
+  .qf .qf-note {
+    position: fixed; top: 96px; left: 28px; right: auto; width: auto; max-width: calc(max(380px, 42vw) - 56px); margin: 0;
+    border-color: var(--ink); box-shadow: 4px 4px 0 var(--yb); background: #fffdf7; font-size: 15px;
+  }
+}
+@media (min-width: 900px) { .qf .pf-main { position: relative; z-index: 2; } }
