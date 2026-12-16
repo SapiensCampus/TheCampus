@@ -9,4 +9,4 @@ export function avatarForRole(roleOrId) {
 }
 
 /** The round-friendly mascot photo the home page uses for a role. */
-export const mascotFor = (id) => (ANIMALS[id] ? `/mascots/${id}-${ANIMALS[id].toLowerCase()}.webp` : '/mascots/codesapiens-lufy.webp')
+export const mascotFor = (id) => (ANIMALS[id] ? `/mascots/${id}-${ANIMALS[id].toLowerCase()}.webp?v=2` : '/mascots/codesapiens-lufy.webp')

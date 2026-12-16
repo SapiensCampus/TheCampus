@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../lib/session'
 import { ROLES } from '../lib/roles'
+import { mascotFor } from '../lib/roleAvatars'
+import { QUESTIONS_PER_AREA, scoreAnswers } from '../lib/scoring'
 import { trackOnce } from '../lib/analytics'
 import { MentorshipFaq, useMentorship } from '../components/Mentorship'
 import CampusShell from '../components/CampusShell'
 import RoleCards from '../components/RoleCards'
+import './result.css'
 
 /** Role reveal: the quiz's matches on the same cards as everywhere else, the other roles one tap away. */
 export default function Result() {
   const s = useSession()
   const mentorship = useMentorship()
-  const { roleProfile, confirmingRole, error, quiz, answers } = s
+  const { roleProfile, confirmingRole, error, quiz, answers, pack } = s
   const [all, setAll] = useState(false)
   const [choosing, setChoosing] = useState('')
 
@@ -38,6 +41,16 @@ export default function Result() {
     return loved.length ? `Because you said “I’d love it” to: ${loved.join('; ')}.` : ''
   }
 
+  // The full six-way mix, when this visit has the answers behind it (a saved profile doesn't).
+  const finished = quiz?.length > 0 && quiz.every((q) => answers?.[q.id] !== undefined)
+  const mix = finished
+    ? Object.entries(scoreAnswers(quiz, answers))
+        .map(([area, score]) => ({ role: ROLES.find((r) => r.id === pack?.roleMap?.[area]?.id), share: score / (QUESTIONS_PER_AREA * 2) }))
+        .filter((m) => m.role)
+        .sort((a, b) => b.share - a.share)
+    : []
+  const names = roleProfile.roles.map((r) => r.name)
+
   return (
     <CampusShell
       band={<>
@@ -46,15 +59,43 @@ export default function Result() {
         <MentorshipFaq />
       </>}
     >
-      <header className="cp-head">
-        <h1>{roleProfile.title}</h1>
-        <p className="ln-lead">
-          {matched.length === 2
-            ? 'You’re a blend! Pick the one you want to try first. You can switch until you join a program.'
-            : 'Here’s where your curiosity points. You can switch until you join a program.'}
-        </p>
-        <button type="button" className="ln-btn" onClick={() => s.go('/start/intro')}>Take the quiz again</button>
-      </header>
+      <div className={`rs-top${mix.length ? ' has-mix' : ''}`}>
+        <header className="rs-hero">
+          <span className="rs-confetti" aria-hidden="true">
+            {Array.from({ length: 18 }, (_, i) => <i key={i} style={{ '--n': i }} />)}
+          </span>
+          <div className="rs-faces" aria-hidden="true">
+            {matched.map((id) => <img key={id} src={mascotFor(id)} alt="" width="320" height="320" />)}
+          </div>
+          <p className="rs-eyebrow">{matched.length === 2 ? 'You’re a blend of' : 'You’re one of the'}</p>
+          <h1>
+            {names.map((name, i) => (
+              <span key={name}>{i > 0 && <em>+</em>}<mark>{name}</mark></span>
+            ))}
+          </h1>
+          <p className="rs-lead">
+            {matched.length === 2
+              ? 'Pick the one you want to try first. You can switch until you join a program.'
+              : 'Here’s where your curiosity points. You can switch until you join a program.'}
+          </p>
+          <button type="button" className="rs-again" onClick={() => s.go('/start/intro')}>Take the quiz again</button>
+        </header>
+
+        {mix.length > 0 && (
+          <section className="rs-mix" aria-labelledby="rs-mix-h">
+            <h2 id="rs-mix-h">Your interest mix</h2>
+            <ul>
+              {mix.map(({ role, share }, i) => (
+                <li key={role.id} className={matched.includes(role.id) ? 'is-match' : ''} style={{ '--i': i }}>
+                  <span>{role.name}</span>
+                  <span className="rs-track" aria-hidden="true"><i style={{ width: `${share * 100}%` }} /></span>
+                  <b>{Math.round(share * 100)}%</b>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
 
       {error && <p className="cp-error" role="alert">{error}</p>}
       <RoleCards
@@ -64,7 +105,7 @@ export default function Result() {
         action={({ id, name }) => (
           <button
             type="button"
-            className="ln-btn dark sm"
+            className="ln-btn rs-choose"
             disabled={confirmingRole}
             onClick={() => {
               setChoosing(id)

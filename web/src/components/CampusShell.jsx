@@ -11,15 +11,15 @@ const LINKS = [
   ['Profile', '/me'],
 ]
 
-/** The home page's floating nav and paper, around every screen of the signed-in campus. */
-export default function CampusShell({ children, band }) {
+/** The home page's floating nav and paper, around every screen of the signed-in campus. `wide` lets full-width sections run edge to edge; `back` is [path, label] for the nav's back button. */
+export default function CampusShell({ children, band, wide = false, back }) {
   const { go } = useSession()
   const onProfile = useLocation().pathname === '/me'
   const label = onProfile ? 'Campus' : 'Profile'
   return (
     <div className="ln dv cp">
-      <NavBar links={LINKS} signedIn join={() => go(onProfile ? '/campus' : '/me')} joinLabel={label} joinShort={label} />
-      <main className="ln-wrap cp-main">{children}</main>
+      <NavBar back={back} links={LINKS} signedIn join={() => go(onProfile ? '/campus' : '/me')} joinLabel={label} joinShort={label} />
+      {wide ? <main className="cp-wide">{children}</main> : <main className="ln-wrap cp-main">{children}</main>}
       {band && (
         <section className="ln-sec dv-way cp-way">
           <div className="ln-wrap">{band}</div>

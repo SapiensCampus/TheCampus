@@ -25,7 +25,7 @@ function MenuIcon({ open }) {
   )
 }
 
-export default function NavBar({ SectionLink, signedIn, join, joinLabel, joinShort = signedIn ? 'Campus' : 'Join', goLogin, links }) {
+export default function NavBar({ SectionLink, signedIn, join, joinLabel, joinShort = signedIn ? 'Campus' : 'Join', goLogin, links, back }) {
   const [open, setOpen] = useState(false)
   const bar = useRef(null)
   const toggle = useRef(null)
@@ -60,6 +60,11 @@ export default function NavBar({ SectionLink, signedIn, join, joinLabel, joinSho
   return (
     <header className={signedIn ? 'fn is-in' : 'fn'}>
       <div className="fn-in">
+        {back && (
+          <Link to={back[0]} className="fn-back" aria-label={`Back to ${back[1]}`} title={`Back to ${back[1]}`}>
+            <Arrow dir="left" />
+          </Link>
+        )}
         <div className="fn-bar" ref={bar}>
           <Link to="/" className="fn-logo" aria-label="SapiensCampus home">
             <img src="/lufy-icon.webp" alt="" width="34" height="34" />

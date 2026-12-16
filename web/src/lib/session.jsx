@@ -53,12 +53,11 @@ function saveState(payload) {
   }
 }
 
-// Set by Discover's "take the quiz" button so sign-up ends at the quiz, not the role picker.
+// A role chosen on Discover, for the role page to confirm.
 const NEXT_KEY = 'sapiens-campus-next'
-const wantsQuiz = () => sessionStorage.getItem(NEXT_KEY) === 'quiz'
 export const clearNext = () => sessionStorage.removeItem(NEXT_KEY)
-/** A role chosen on /discover, kept through sign-up. */
-export const pickedRole = () => (wantsQuiz() ? '' : sessionStorage.getItem(NEXT_KEY) || '')
+/** A role chosen on /discover, waiting on the role page. */
+export const pickedRole = () => sessionStorage.getItem(NEXT_KEY) || ''
 
 function clearState() {
   try {
@@ -165,19 +164,24 @@ export function SessionProvider({ children }) {
     }
   }
 
-  /** Where a signed-in student belongs. */
+  /** Where a signed-in student belongs: the campus hub once the profile is done. */
   function homeFor(me) {
-    if (me?.collegeId && me?.mobile) return wantsQuiz() ? PATHS.intro : pickedRole() ? PATHS.role : PATHS.campus
-    return PATHS.profile
+    return me?.collegeId && me?.mobile ? PATHS.campus : PATHS.profile
   }
 
-  /** Discover's buttons: `next` is 'quiz' or a role id, carried through sign-in and the profile when needed. */
+  /** The landing page's Join: straight to sign-up. Discover, awards and programs come after, in any order. */
+  function goJoin() {
+    setError('')
+    clearNext()
+    track('join_click')
+    go(INVITE_REQUIRED ? PATHS.invite : PATHS.signin)
+  }
+
+  /** Discover's buttons, signed in: `next` is 'quiz', or a role id the role page asks to confirm. */
   function goDiscover(next) {
-    if (next) sessionStorage.setItem(NEXT_KEY, next)
+    if (next && next !== 'quiz') sessionStorage.setItem(NEXT_KEY, next)
     else clearNext()
-    // someone choosing a role or the quiz is most likely new, so they get sign-up rather than log-in
-    if (!user) return next ? go(PATHS.signin) : goLogin()
-    if (!profile?.collegeId) return go(homeFor(profile))
+    if (!user || !profile?.collegeId) return go(homeFor(profile))
     go(next === 'quiz' ? PATHS.intro : PATHS.role)
   }
 
@@ -446,9 +450,7 @@ export function SessionProvider({ children }) {
       setProfile(data.user)
       if (data.user?.inviteCode) setInviteCode(data.user.inviteCode)
       track('profile_completed', { college_id: collegeId, department_id: departmentId, passout_year: Number(passoutYear) })
-      // a new student who already chose on /discover isn't asked again
-      const pick = pickedRole()
-      if (pick && !data.user?.selectedRole?.id) return await chooseRole(pick)
+      clearNext()
       go(homeFor(data.user))
     } catch (err) {
       showProfileError(err.message || 'Couldn’t save your profile. Please try again.', err.code || 'profile_save_failed')
@@ -574,7 +576,7 @@ export function SessionProvider({ children }) {
     // setters for form fields
     setError, setCollegeId, setDepartmentId, setPassoutYear, setMobile, setNickname,
     // actions
-    go, goLogin, goDiscover, homeFor, setInviteCode, onCheckInvite, onGoogleAuth, onEmailAuth, onSaveProfile, startQuiz, answer, quizBack,
+    go, goLogin, goJoin, goDiscover, homeFor, setInviteCode, onCheckInvite, onGoogleAuth, onEmailAuth, onSaveProfile, startQuiz, answer, quizBack,
     chooseRole, confirmSelectedRole, updateProfile, onSignOut,
   }
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

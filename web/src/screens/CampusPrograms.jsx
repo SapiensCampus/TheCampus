@@ -3,7 +3,7 @@ import { useProgram } from '../lib/program'
 import { useSession } from '../lib/session'
 import { mascotFor } from '../lib/roleAvatars'
 import { day, roleName } from '../lib/format'
-import { Journey, MentorshipFaq, useMentorship } from '../components/Mentorship'
+import { FaqSection, Journey, useMentorship } from '../components/Mentorship'
 import CampusShell from '../components/CampusShell'
 import LufyLoader from '../components/LufyLoader'
 
@@ -28,10 +28,8 @@ export default function CampusPrograms() {
     <CampusShell band={<>
         <h2 className="cp-way-h">How it works</h2>
         <Journey />
-        <h3 className="dv-faq-h">Common questions</h3>
-        <MentorshipFaq />
-      </>}>
-      <Link className="cp-back" to="/campus">← Campus</Link>
+        <FaqSection title="Common questions" />
+      </>} back={['/campus', 'Campus']}>
       <header className="cp-head">
         <h1><span className="ln-hand-em ln-tagword">{mentorship.name}</span></h1>
         <p className="ln-lead">{mentorship.tagline}</p>

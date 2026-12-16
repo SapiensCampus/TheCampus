@@ -30,21 +30,29 @@ export default function Me() {
   }
 
   return (
-    <CampusShell>
-      <header className="cp-head">
+    <CampusShell back={['/campus', 'Campus']}>
+      <header className="cp-head cp-head-row">
         <h1>Your <span className="ln-hand-em ln-tagword ln-tagword--y">profile</span></h1>
+        <button type="button" className="cp-signout" onClick={onSignOut}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" />
+          </svg>
+          Sign out
+        </button>
       </header>
 
-      <div className="cp-cols">
+      <div className="cp-cols cp-profile">
         <div className="cp-stack">
-          <div className={`cp-me ${role ? `r-${role.id}` : ''}`}>
-            <span className="cp-av"><img src={mascotFor(role?.id)} alt="" /></span>
-            <div>
-              <p className="cp-me-name">{profile.displayName || user.displayName || 'You'}</p>
-              <p className="cp-me-text">{role ? roleName(role.id) : 'No role yet'}</p>
+          <section className={`cp-panel cp-role ${role ? `r-${role.id}` : ''}`} aria-label="You">
+            <div className="cp-role-head">
+              <span className="cp-av"><img src={mascotFor(role?.id)} alt="" /></span>
+              <div>
+                <h2>{profile.displayName || user.displayName || 'You'}</h2>
+                <p>{role ? roleName(role.id) : 'No role yet'}</p>
+              </div>
+              <Link className="cp-cta light sm" to="/role" state={{ from: '/me' }}>{role ? 'Change role' : 'Pick a role'}</Link>
             </div>
-            <Link className="ln-btn sm" to="/role" state={{ from: '/me' }}>{role ? 'Change role' : 'Pick a role'}</Link>
-          </div>
+          </section>
           <Earned data={data} />
           <InviteFriends />
         </div>
@@ -53,7 +61,7 @@ export default function Me() {
           <div className="details-head">
             <h2 id="details-h">Your details</h2>
             {mode !== 'edit' && (
-              <button type="button" className="ln-btn sm" autoFocus={returned} onClick={() => setMode('edit')}>
+              <button type="button" className="cp-cta sm" autoFocus={returned} onClick={() => setMode('edit')}>
                 Edit details
               </button>
             )}
@@ -74,9 +82,6 @@ export default function Me() {
         </section>
       </div>
 
-      <p className="cp-foot">
-        <button type="button" onClick={onSignOut}>Sign out</button>
-      </p>
     </CampusShell>
   )
 }

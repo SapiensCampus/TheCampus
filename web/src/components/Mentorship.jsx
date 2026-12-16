@@ -10,12 +10,13 @@ const DEFAULTS = {
   tagline: 'A free 4-week mentorship for your role: two weeks at your own pace, then two with a mentor.',
 }
 
+// [when, title, text, picture]
 const JOURNEY = (name) => [
-  ['Take the quiz', 'Find the role that fits your interests. About 5 minutes.'],
-  [`Apply to ${name}`, 'Join your role’s tribe with a short reason, before the start date.'],
-  ['Weeks 1–2: foundation', 'One goal a week, at your own pace. Our team reviews what you send.'],
-  ['Weeks 3–4: with a mentor', 'Shortlisted students get a mentor and finish a portfolio piece.'],
-  ['Closer to your ikigai', 'Certificate, goodies and a place in the campus community.'],
+  ['5 minutes', 'Take the quiz', 'Find the role that fits your interests.', '/campus/compass.webp'],
+  ['Before the start', `Apply to ${name}`, 'Join your role’s tribe with a short reason.', '/lufy-head.webp'],
+  ['Weeks 1–2', 'Build the foundation', 'One goal a week, at your own pace. Our team reviews what you send.', '/campus/cap.webp'],
+  ['Weeks 3–4', 'Work with a mentor', 'Shortlisted students get a mentor and finish a portfolio piece.', '/mascots/lufy-varsity.webp'],
+  ['The finish', 'Closer to your ikigai', 'Certificate, goodies and a place in the campus community.', '/campus/award.webp'],
 ]
 
 const FAQ = [
@@ -65,13 +66,16 @@ export function useMentorship() {
 export function Journey() {
   const { name } = useMentorship()
   return (
-    <ol className="about-steps journey">
-      {JOURNEY(name).map(([title, text]) => (
-        <li key={title}>
-          <div>
-            <strong>{title}</strong>
-            <span>{text}</span>
-          </div>
+    <ol className="mj">
+      {JOURNEY(name).map(([when, title, text, picture], i) => (
+        <li key={title} style={{ '--i': i }}>
+          <span className="mj-art" aria-hidden="true">
+            <img src={picture} alt="" loading="lazy" />
+          </span>
+          <span className="mj-when">{when}</span>
+          <strong>{title}</strong>
+          <p>{text}</p>
+          <span className="mj-num" aria-hidden="true">{i + 1}</span>
         </li>
       ))}
     </ol>
@@ -82,12 +86,26 @@ export function MentorshipFaq() {
   const { faq } = useMentorship()
   return (
     <div className="faq">
-      {faq.map(({ q, a }) => (
-        <details key={q}>
+      {faq.map(({ q, a }, i) => (
+        <details key={q} name="mentorship-faq" open={i === 0 || undefined}>
           <summary>{q}</summary>
           <p>{a}</p>
         </details>
       ))}
+    </div>
+  )
+}
+
+/** The FAQ beside its own heading, so wide screens are not left half empty. */
+export function FaqSection({ title }) {
+  return (
+    <div className="mfaq">
+      <div className="mfaq-side">
+        <h3 className="dv-faq-h">{title}</h3>
+        <p>The things students ask before they apply.</p>
+        <img src="/lufy-head.webp" alt="" loading="lazy" />
+      </div>
+      <MentorshipFaq />
     </div>
   )
 }
