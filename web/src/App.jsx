@@ -67,7 +67,6 @@ function Screens() {
         <Route path="/activities" element={<Activities />} />
         <Route path="/about" element={<Navigate to="/" replace />} />
         <Route path="/home" element={<Navigate to="/campus" replace />} />
-        <Route path="/discover" element={<Discovery />} />
         <Route path="/start/invite" element={<Invite />} />
         <Route path="/start/signin" element={<SignIn />} />
         <Route path="/start/profile" element={<ProfileSteps />} />
@@ -78,6 +77,7 @@ function Screens() {
         <Route path="/verify/:id" element={<Verify />} />
         <Route element={<Require />}>
           <Route path="/campus" element={<Campus />} />
+          <Route path="/discover" element={<Discovery />} />
           <Route path="/campus/awards" element={<Awards />} />
           <Route path="/campus/awards/:roleId" element={<AwardNominate />} />
           <Route path="/campus/programs" element={<ProgramProvider key="campus"><CampusPrograms /></ProgramProvider>} />

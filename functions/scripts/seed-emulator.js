@@ -1,5 +1,5 @@
 // Seeds the local Firestore emulator with what sign-up needs: a college, a few
-// departments and an invite code. Refuses to run against the live database.
+// departments and an invite code, plus one sample program. Refuses to run against the live database.
 if (!process.env.FIRESTORE_EMULATOR_HOST) {
   console.error("FIRESTORE_EMULATOR_HOST is not set: this only runs against the emulator.");
   process.exit(1);
@@ -32,6 +32,12 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g
   batch.set(db.collection("inviteCodes").doc("LOCAL01"), {
     code: "LOCAL01", label: "Local testing", maxLimit: 1000, consumption: 0, active: true, createdAt: now, updatedAt: now,
   });
+  // A sample four-week program starting in three weeks, so the Programs page has something to apply to.
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  batch.set(db.collection("programs").doc("local-sample"), {
+    title: "MentorSapiens (local sample)", startDate: day(21), endDate: day(48),
+    name: "", tagline: "", faq: [], questions: [], createdAt: now, updatedAt: now,
+  });
   await batch.commit();
-  console.log("Seeded: 3 colleges, 5 departments, invite code LOCAL01");
+  console.log("Seeded: 3 colleges, 5 departments, invite code LOCAL01, a sample program");
 })();

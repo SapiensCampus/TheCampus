@@ -1,0 +1,49 @@
+/* The reveal: who you are, how the six compare, then the cards to choose from. */
+.cp-main .rs-top { display: grid; gap: 24px; align-items: stretch; }
+@media (min-width: 900px) { .cp-main .rs-top.has-mix { grid-template-columns: 1.15fr 1fr; } }
+
+.rs-hero { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 24px 32px; text-align: center; color: #fffdf7; border: var(--bw) solid var(--ink); border-radius: 28px; background: #18181b; box-shadow: 8px 8px 0 var(--yb); }
+.rs-faces { position: relative; display: flex; justify-content: center; }
+.rs-faces img { width: clamp(130px, 17vw, 190px); height: auto; aspect-ratio: 1; object-fit: cover; border: var(--bw) solid #fffdf7; border-radius: 50%; background: #fff; animation: rs-pop 620ms cubic-bezier(.3, 1.7, .5, 1) 120ms both; }
+.rs-faces img + img { margin-left: -28px; animation-delay: 260ms; }
+.rs-eyebrow { margin: 22px 0 0; font-size: 14px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #fffdf7a6; }
+.rs-hero h1 { margin: 10px 0 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; font: 700 clamp(40px, 5vw, 60px)/1.05 var(--hand); }
+.rs-hero h1 span { display: inline-flex; align-items: center; gap: 10px; }
+.rs-hero h1 em { font-style: normal; }
+.rs-hero mark { padding: 2px 16px 6px; color: var(--ink); background: var(--yb); border-radius: 16px; rotate: -2deg; animation: rs-pop 520ms cubic-bezier(.3, 1.7, .5, 1) 340ms both; }
+.rs-hero span + span mark { rotate: 2deg; animation-delay: 440ms; }
+.rs-lead { max-width: 40ch; margin: 18px 0 0; font-size: 16px; line-height: 1.5; color: #fffdf7cc; }
+.rs-again { margin-top: 18px; padding: 8px 4px; font: 800 14px var(--f); color: #fffdf7; background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+@keyframes rs-pop { from { opacity: 0; scale: 0.4; } }
+
+.rs-confetti i { position: absolute; top: -20px; left: calc(var(--n) * 5.6% + 2%); width: 10px; height: 16px; border-radius: 3px; background: var(--yb); animation: rs-fall 2.6s cubic-bezier(.3, .5, .6, 1) calc(var(--n) * 70ms) both; }
+.rs-confetti i:nth-child(3n) { background: var(--t-sky); width: 12px; height: 12px; border-radius: 50%; }
+.rs-confetti i:nth-child(3n + 1) { background: #ffc4dd; }
+.rs-confetti i:nth-child(even) { animation-duration: 3.2s; }
+@keyframes rs-fall { from { translate: 0 0; rotate: 0deg; opacity: 1; } to { translate: 20px 520px; rotate: 540deg; opacity: 0; } }
+
+.rs-mix { display: flex; flex-direction: column; justify-content: center; padding: 28px clamp(20px, 3vw, 32px); border: var(--bw) solid var(--ink); border-radius: 28px; background: #fff; box-shadow: 8px 8px 0 var(--ink); }
+.rs-mix h2 { margin: 0 0 20px; font: 800 22px var(--f); letter-spacing: -0.02em; }
+.rs-mix ul { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.rs-mix li { display: grid; grid-template-columns: 92px minmax(0, 1fr) 42px; align-items: center; gap: 12px; font-size: 14px; font-weight: 700; color: #14141499; }
+.rs-mix li b { text-align: right; font-variant-numeric: tabular-nums; }
+.rs-mix li.is-match { color: var(--ink); font-weight: 800; }
+.rs-track { height: 20px; overflow: hidden; border: 2px solid var(--ink); border-radius: 999px; background: #1414140d; }
+.rs-track i { display: block; height: 100%; background: #14141438; transform-origin: left; animation: rs-grow 700ms cubic-bezier(.2, .8, .2, 1) calc(300ms + var(--i) * 90ms) both; }
+.is-match .rs-track i { background: var(--yb); }
+@keyframes rs-grow { from { transform: scaleX(0); } }
+
+.cp-main:has(.rs-top) .dv-role-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px; }
+@media (min-width: 900px) {
+  /* one match gets the whole row, read side by side */
+  .cp-main:has(.rs-top) .dv-role:only-child { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr auto; }
+  .cp-main:has(.rs-top) .dv-role:only-child > .dv-role-top, .cp-main:has(.rs-top) .dv-role:only-child > .dv-role-act { grid-column: 1 / -1; }
+  .cp-main:has(.rs-top) .dv-role:only-child > .dv-what, .cp-main:has(.rs-top) .dv-role:only-child > .dv-why { grid-column: 1; }
+  .cp-main:has(.rs-top) .dv-role:only-child > .dv-jobs { grid-column: 2; grid-row: 2 / span 2; }
+}
+.ln .ln-btn.rs-choose { background: var(--yb); color: var(--ink); border-color: var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-faces img, .rs-hero mark, .rs-track i { animation: none; }
+  .rs-confetti { display: none; }
+}

@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { fetchNominations, saveNomination } from '../lib/api'
 import { ROLES, awardTitle } from '../lib/roles'
 import { mascotFor } from '../lib/roleAvatars'
+import { useSession } from '../lib/session'
 import CampusShell from '../components/CampusShell'
 
 const Soon = () => <span className="cp-soon">Voting opens soon</span>
@@ -18,18 +19,19 @@ function useMine() {
   return [mine, setMine]
 }
 
-/** Six awards, one per role. */
+/** Six awards, one per role. The student's own role comes first. */
 export function Awards() {
   const [mine] = useMine()
+  const ownRole = useSession().profile?.selectedRole?.id
+  const roles = [...ROLES].sort((a, b) => (b.id === ownRole) - (a.id === ownRole))
   return (
-    <CampusShell>
-      <Link className="cp-back" to="/campus">← Campus</Link>
+    <CampusShell back={['/campus', 'Campus']}>
       <header className="cp-head">
         <h1>Student of the <span className="ln-hand-em ln-tagword ln-tagword--y">Year</span></h1>
         <p className="ln-lead">Six roles, six awards. Nominate yourself with a link to your work and a few words on why.</p>
       </header>
       <ul className="cp-grid">
-        {ROLES.map((role) => (
+        {roles.map((role) => (
           <li key={role.id} className={`cp-card r-${role.id}`}>
             <div className="cp-card-top">
               <span className="cp-av"><img src={mascotFor(role.id)} alt="" /></span>
@@ -38,6 +40,7 @@ export function Awards() {
             <div className="cp-card-body">
               <p>{role.text}</p>
               <p className="cp-chips">
+                {role.id === ownRole && <span className="cp-chip">Your role</span>}
                 {mine?.[role.id] && <span className="cp-chip dark">Nominated ✓</span>}
                 <Soon />
               </p>
@@ -90,8 +93,7 @@ export function AwardNominate() {
   }
 
   return (
-    <CampusShell>
-      <Link className="cp-back" to="/campus/awards">← All awards</Link>
+    <CampusShell back={['/campus/awards', 'all awards']}>
       <div className="cp-cols">
         <aside className={`cp-card r-${role.id}`}>
           <div className="cp-card-top">

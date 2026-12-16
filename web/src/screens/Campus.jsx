@@ -3,24 +3,33 @@ import { useSession } from '../lib/session'
 import { mascotFor } from '../lib/roleAvatars'
 import { ROLES } from '../lib/roles'
 import { useMentorship } from '../components/Mentorship'
+import IkigaiInvite from '../components/IkigaiInvite'
 import CampusShell from '../components/CampusShell'
-import { Cap, Trophy } from '../components/CampusIcons'
+import { Arrow } from './landing/icons'
 
-/** Where a student lands after onboarding: their role, and two doors. */
+/** Where a student lands after sign-up: their role, and three doors to open in any order. */
 export default function Campus() {
-  const { profile, user, onSignOut } = useSession()
+  const { profile, user, goDiscover } = useSession()
   const mentorship = useMentorship()
   const role = ROLES.find((r) => r.id === profile.selectedRole?.id)
   const name = profile.displayName || user?.displayName || 'there'
+  // the quiz's best match, when the student took it
+  const match = profile.hasAnswers && [...(profile.roles || [])].sort((a, b) => (b.score || 0) - (a.score || 0))[0]?.id
+  const source = role ? (match === role.id ? 'Your quiz match' : 'You picked this') : ''
 
   const tiles = [
     {
-      to: '/campus/awards', tone: 'yellow', Icon: Trophy, title: 'Awards',
-      text: 'Student of the Year. Six awards, one for each role. Nominate yourself with proof of your work.',
+      to: '/discover', tone: 'sky', img: '/campus/compass.webp', kicker: 'Find your fit', title: 'Discover',
+      text: 'Ikigai, the six roles and a short quiz to find where you fit.',
+      cta: 'Explore roles',
+    },
+    {
+      to: '/campus/awards', tone: 'yellow', img: '/campus/award.webp', kicker: 'Student of the Year', title: 'Awards',
+      text: 'Six awards, one for each role. Nominate yourself with proof of your work.',
       cta: 'See the awards',
     },
     {
-      to: '/campus/programs', tone: 'mint', Icon: Cap, title: 'Programs',
+      to: '/campus/programs', tone: 'mint', img: '/campus/cap.webp', kicker: 'Free mentorship', title: 'Programs',
       text: `${mentorship.name}: ${mentorship.tagline}`,
       cta: 'See programs',
     },
@@ -38,29 +47,31 @@ export default function Campus() {
         <div className={`cp-me ${role ? `r-${role.id}` : ''}`}>
           <span className="cp-av"><img src={mascotFor(role?.id)} alt="" /></span>
           <div>
+            {source && <p className="cp-me-src">{source}</p>}
             <p className="cp-me-name">{role ? role.name : 'No role yet'}</p>
-            <p className="cp-me-text">{role ? role.text : 'Pick one to get started.'}</p>
+            <p className="cp-me-text">{role ? role.text : 'Pick one, or take the quiz to find it.'}</p>
           </div>
-          <Link className="ln-btn sm" to="/role">{role ? 'Change role' : 'Pick a role'}</Link>
+          <Link className="cp-cta light sm cp-me-change" to="/role">{role ? 'Change role' : 'Pick a role'}</Link>
+          <IkigaiInvite className="cp-me-quiz" retake={profile.hasAnswers} onClick={() => goDiscover('quiz')} />
         </div>
       </section>
 
       <ul className="cp-tiles">
-        {tiles.map(({ to, tone, Icon, title, text, cta }) => (
+        {tiles.map(({ to, tone, img, kicker, title, text, cta }, i) => (
           <li key={to} className={`cp-tile ${tone}`}>
-            <div className="cp-tile-top">
-              <span className="cp-icon"><Icon /></span>
-              <h2>{title}</h2>
+            <div className="cp-tile-art">
+              <span className="cp-tile-no" aria-hidden="true">0{i + 1}</span>
+              <img src={img} alt="" />
             </div>
-            <p>{text}</p>
-            <Link to={to} className="ln-btn dark sm cp-go">{cta}</Link>
+            <div className="cp-tile-body">
+              <p className="cp-tile-kicker">{kicker}</p>
+              <h2>{title}</h2>
+              <p>{text}</p>
+              <Link to={to} className="cp-cta cp-go">{cta} <Arrow /></Link>
+            </div>
           </li>
         ))}
       </ul>
-
-      <p className="cp-foot">
-        <button type="button" onClick={onSignOut}>Sign out</button>
-      </p>
     </CampusShell>
   )
 }

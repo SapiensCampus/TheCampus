@@ -1,8 +1,8 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import LufyPeek from './start/LufyPeek'
+import QuizShell from './QuizShell'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { PASSOUT_YEARS, INVITE_REQUIRED, useSession } from '../lib/session'
-import { LufySays } from '../components/Chrome'
 import { Combobox } from '../components/Combobox'
 import { Arrow } from './landing/icons'
 import './landing/landing.css'
@@ -32,30 +32,6 @@ function canWebGL() {
   } catch {
     return false
   }
-}
-
-/** Duolingo-style onboarding frame: back + progress on top, one thing in the middle, CTA at the bottom. */
-function Frame({ step, of, onBack, children, cta, ctaDisabled, onCta, ctaBusy, secondary, reason }) {
-  return (
-    <div className="onboard">
-      <div className="onboard-top">
-        <button type="button" className="lesson-x" onClick={onBack} aria-label="Back">
-          ←
-        </button>
-        <div className="lesson-bar" role="progressbar" aria-valuemin={0} aria-valuemax={of} aria-valuenow={step} aria-label="Setup progress">
-          <b style={{ width: `${(step / of) * 100}%` }} />
-        </div>
-      </div>
-      <div className="onboard-body">{children}</div>
-      <div className="lesson-foot">
-        {secondary}
-        {ctaDisabled && reason && <p className="muted" role="status">{reason}</p>}
-        <button type="submit" className="btn dark lg block" disabled={ctaDisabled || ctaBusy} onClick={onCta}>
-          {ctaBusy ? 'Working…' : cta}
-        </button>
-      </div>
-    </div>
-  )
 }
 
 /** Google's four-colour "G". */
@@ -148,7 +124,7 @@ function InviteForm() {
   const [params] = useSearchParams()
   const [code, setCode] = useState(() => (params.get('code') || '').toUpperCase()) // a friend's share link
   const ready = Boolean(code.trim())
-  const back = () => go('/discover')
+  const back = () => go('/')
   return (
     <OnboardShell step={1} onBack={back} say="Psst. Got the code?">
       <form
@@ -208,7 +184,7 @@ export function SignIn() {
   const login = useLocation().state?.login
   const [mode, setMode] = useState(login ? 'signin' : 'signup')
   const signup = mode === 'signup'
-  const back = () => (login ? go(-1) : go(INVITE_REQUIRED ? '/start/invite' : '/discover'))
+  const back = () => (login ? go(-1) : go(INVITE_REQUIRED ? '/start/invite' : '/'))
   // A new account needs a checked invite code first; without one, sign-up starts at the invite step.
   useEffect(() => {
     if (INVITE_REQUIRED && !loading && !user && signup && !inviteCode) go('/start/invite', { replace: true })
@@ -627,20 +603,22 @@ export function ProfileSteps() {
 export function Intro() {
   const s = useSession()
   return (
-    <Frame
-      step={5}
-      of={5}
-      onBack={() => s.go('/role')}
-      cta={s.resumable ? 'Continue your quiz' : 'Start the quiz'}
-      onCta={s.startQuiz}
-    >
-      <LufySays>{s.introText}</LufySays>
-      <p className="muted">30 quick cards, about 5 minutes. No right answers.</p>
-      {s.error && (
-        <p className="form-error" role="alert">
-          {s.error}
-        </p>
-      )}
-    </Frame>
+    <QuizShell say="Let's find yours!" onBack={() => s.go('/role')} band>
+      <h1 className="pf-title">
+        Find your <span className="ln-hand-em ln-tagword ln-tagword--y">ikigai.</span>
+      </h1>
+      <div className="pf-card qf-intro">
+        <p className="pf-sub">{s.introText}</p>
+        <ul className="qf-facts">
+          <li><b>30</b> quick cards</li>
+          <li><b>~5</b> minutes</li>
+          <li><b>0</b> wrong answers</li>
+        </ul>
+        {s.error && <p className="pf-error" role="alert">{s.error}</p>}
+        <button type="button" className="ln-btn dark qf-start" onClick={s.startQuiz}>
+          {s.resumable ? 'Continue your quiz' : 'Start the quiz'} <Arrow />
+        </button>
+      </div>
+    </QuizShell>
   )
 }

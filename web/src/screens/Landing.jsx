@@ -156,9 +156,9 @@ function TeamLine({ members }) {
 }
 
 export default function Landing() {
-  const { go, goLogin, user, profile, homeFor } = useSession()
+  const { go, goLogin, goJoin, user, profile, homeFor } = useSession()
   const signedIn = Boolean(user && profile)
-  const join = () => (signedIn ? go(homeFor(profile)) : go('/discover'))
+  const join = () => (signedIn ? go(homeFor(profile)) : goJoin())
   const joinLabel = signedIn ? 'Go to my campus' : 'Join the campus'
 
   // other pages link here as /?s=<section id>; scroll to that section once the page has drawn

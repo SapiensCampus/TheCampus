@@ -1,14 +1,14 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useSession } from '../lib/session'
-import NavBar from '../screens/landing/NavBar'
+import CampusShell from './CampusShell'
 import { Arrow } from '../screens/landing/icons'
-import { Journey, MentorshipFaq, useMentorship } from './Mentorship'
+import { FaqSection, Journey, useMentorship } from './Mentorship'
 import RoleCards from './RoleCards'
 import '../screens/landing/landing.css'
 import './discovery.css'
 
-/** Self-discovery page: why it matters, the six roles and how it works. Uses the landing page's look. */
+/** Self-discovery, one of the campus hub's doors: why it matters, the six roles and how it works. */
 
 const CIRCLES = [
   { id: 'love', fill: '#f0505e', rim: '#ff9aa3', cx: 280, cy: 155, x: 280, y: 70, lines: ['What you', 'love'] },
@@ -32,15 +32,6 @@ const SPARKS = [
   [240, 318, 2], [324, 326, 1.6], [272, 350, 1.4], [298, 196, 1.2], [200, 296, 1.2], [364, 298, 1.4],
   [262, 230, 1.6], [330, 290, 1.2], [226, 340, 1.2], [288, 168, 1.8],
 ]
-
-// section links in the nav lead back to the landing page, which scrolls to the section
-function HomeSection({ to, className, children }) {
-  return (
-    <Link to={`/?s=${to}`} className={className}>
-      {children}
-    </Link>
-  )
-}
 
 /** For anyone who can't pick from the cards yet. */
 function Next({ dark = false }) {
@@ -186,23 +177,13 @@ function Ikigai() {
 
 export default function Discovery() {
   const mentorship = useMentorship()
-  const { goDiscover, goLogin, user, profile, go, homeFor } = useSession()
-  const signedIn = Boolean(user && profile)
+  const { goDiscover, profile } = useSession()
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [])
 
   return (
-    <div className="ln dv">
-      <NavBar
-        SectionLink={HomeSection}
-        signedIn={signedIn}
-        join={() => (signedIn ? go(homeFor(profile)) : goDiscover())}
-        joinLabel={signedIn ? 'Go to my campus' : 'Join us'}
-        goLogin={goLogin}
-      />
-
-      <main>
+    <CampusShell wide back={['/campus', 'Campus']}>
         <section className="dv-hero" aria-labelledby="why-h">
           <div className="ln-wrap dv-hero-in">
             <div>
@@ -269,22 +250,10 @@ export default function Discovery() {
               <p className="ln-lead">{mentorship.tagline}</p>
             </div>
             <Journey />
-            <h3 className="dv-faq-h">Before you sign up</h3>
-            <MentorshipFaq />
+            <FaqSection title="Before you apply" />
             <Next dark />
           </div>
         </section>
-      </main>
-
-      <footer className="dv-foot">
-        <div className="ln-wrap dv-foot-in">
-          <Link to="/" className="dv-foot-logo">
-            <img src="/lufy-icon.webp" alt="" width="28" height="28" />
-            SapiensCampus
-          </Link>
-          <span>Explore. Evelve. Engineer.</span>
-        </div>
-      </footer>
-    </div>
+    </CampusShell>
   )
 }
