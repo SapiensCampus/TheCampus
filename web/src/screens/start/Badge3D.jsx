@@ -234,7 +234,7 @@ function strapImage() {
   return c.toDataURL('image/png')
 }
 
-export default function Badge3D({ face, label, step = 0, steps = 1, compact = false }) {
+export default function Badge3D({ face, label, step = 0, steps = 1, compact = false, strapLength, size, anchor }) {
   const [ready, setReady] = useState(0)
   const [lufy, mark] = useMemo(() => {
     const load = (src) => {
@@ -276,11 +276,12 @@ export default function Badge3D({ face, label, step = 0, steps = 1, compact = fa
         frontImage={front}
         backImage={back}
         strapImage={strap}
+        anchor={anchor}
         cardColor="#fffdf7"
         finish="glossy"
         cornerRadius={0.25}
-        size={compact ? 0.66 : 0.52}
-        strapLength={compact ? 0.22 : 0.5}
+        size={size ?? (compact ? 0.66 : 0.52)}
+        strapLength={strapLength ?? (compact ? 0.22 : 0.5)}
         strapWidth={0.8}
         metal="silver"
         breeze={0.25}

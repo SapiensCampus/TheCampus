@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Component, Suspense, lazy, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PASSOUT_YEARS, isValidMobile, useSession } from '../lib/session'
 import { useProgram } from '../lib/program'
@@ -9,12 +9,40 @@ import { Earned } from '../components/Recognition'
 import InviteFriends from '../components/InviteFriends'
 import CampusShell from '../components/CampusShell'
 
+// The same 3D student badge as sign-up: grab it, throw it, click to flip it.
+const Badge3D = lazy(() => import('./start/Badge3D'))
+
+/** Shows `fallback` if the 3D badge fails (no WebGL, a lost context). */
+class Fallback extends Component {
+  constructor(props) {
+    super(props)
+    this.state = { failed: false }
+  }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children
+  }
+}
+
+function canWebGL() {
+  try {
+    const c = document.createElement('canvas')
+    return Boolean(c.getContext('webgl2') || c.getContext('webgl'))
+  } catch {
+    return false
+  }
+}
+
 export default function Me() {
   const { profile, user, colleges, departments, onSignOut } = useSession()
   const { data } = useProgram()
   const [mode, setMode] = useState('view') // view | edit | saved
   const [returned, setReturned] = useState(false) // give focus back to Edit after the form closes
   const role = profile.selectedRole
+  const [gl] = useState(canWebGL)
+  const [phone] = useState(() => window.matchMedia('(max-width: 960px)').matches)
 
   const details = [
     ['Mobile', profile.mobile],
@@ -24,6 +52,23 @@ export default function Me() {
     ['Passout year', profile.passoutYear],
   ]
 
+  const name = profile.displayName || user.displayName || 'You'
+  const face = {
+    name: profile.displayName || user.displayName || '',
+    college: colleges.find((c) => c.id === profile.collegeId)?.name || profile.collegeName || '',
+    department: departments.find((d) => d.id === profile.departmentId)?.name || '',
+    year: profile.passoutYear ? String(profile.passoutYear) : '',
+    ready: true,
+  }
+  const badgeLabel = `Your student badge: ${[face.name, face.college, face.department, face.year && `batch of ${face.year}`].filter(Boolean).join(', ')}.`
+  const flatBadge = (
+    <div className="me-flat" role="img" aria-label={badgeLabel}>
+      <img src={mascotFor(role?.id)} alt="" />
+      <b>{name}</b>
+      <span>{[face.college, face.year && `Batch of ${face.year}`].filter(Boolean).join(' · ')}</span>
+    </div>
+  )
+
   function close(next) {
     setReturned(true)
     setMode(next)
@@ -31,33 +76,41 @@ export default function Me() {
 
   return (
     <CampusShell back={['/campus', 'Campus']}>
-      <header className="cp-head cp-head-row">
-        <h1>Your <span className="ln-hand-em ln-tagword ln-tagword--y">profile</span></h1>
-        <button type="button" className="cp-signout" onClick={onSignOut}>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" />
-          </svg>
-          Sign out
-        </button>
-      </header>
 
-      <div className="cp-cols cp-profile">
+      <div className="cp-cols cp-profile me-layout">
+        <div className="me-hang">
+          {gl ? (
+            <Fallback fallback={flatBadge}>
+              <Suspense fallback={null}>
+                <Badge3D face={face} label={badgeLabel} step={0} steps={1} strapLength={phone ? 0.45 : 0.6} size={phone ? 0.6 : 0.5} />
+              </Suspense>
+            </Fallback>
+          ) : (
+            flatBadge
+          )}
+        </div>
+
         <div className="cp-stack">
+          <header className="cp-head cp-head-row">
+            <h1>Your <span className="ln-hand-em ln-tagword ln-tagword--y">profile</span></h1>
+            <button type="button" className="cp-signout" onClick={onSignOut}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" />
+              </svg>
+              Sign out
+            </button>
+          </header>
           <section className={`cp-panel cp-role ${role ? `r-${role.id}` : ''}`} aria-label="You">
             <div className="cp-role-head">
               <span className="cp-av"><img src={mascotFor(role?.id)} alt="" /></span>
               <div>
-                <h2>{profile.displayName || user.displayName || 'You'}</h2>
+                <h2>{name}</h2>
                 <p>{role ? roleName(role.id) : 'No role yet'}</p>
               </div>
               <Link className="cp-cta light sm" to="/role" state={{ from: '/me' }}>{role ? 'Change role' : 'Pick a role'}</Link>
             </div>
           </section>
-          <Earned data={data} />
-          <InviteFriends />
-        </div>
-
-        <section className="cp-panel" aria-labelledby="details-h">
+        <section className="cp-panel cp-details" aria-labelledby="details-h">
           <div className="details-head">
             <h2 id="details-h">Your details</h2>
             {mode !== 'edit' && (
@@ -80,6 +133,9 @@ export default function Me() {
             </dl>
           )}
         </section>
+        <Earned data={data} />
+        <InviteFriends />
+        </div>
       </div>
 
     </CampusShell>
