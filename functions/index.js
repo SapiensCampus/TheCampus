@@ -7,7 +7,7 @@ const express = require("express");
 const cors = require("cors");
 const { DEFAULT_ROLE_MAP, DEFAULT_BOOSTS } = require("./data/defaults");
 const template = require("./data/questions.template.json");
-const { AWARD_YEAR, normalizeNomination } = require("./nominations");
+const { AWARD_YEAR, normalizeNomination, normalizeReview, statusOf } = require("./nominations");
 
 setGlobalOptions({ region: "asia-south1" });
 
@@ -768,8 +768,15 @@ router.post("/admin/users/:uid/access", requireAdmin, async (req, res) => {
 
 const NOMINATIONS = db.collection("nominations");
 const nominationView = (doc) => {
-  const { createdAt, updatedAt, ...rest } = doc.data();
-  return { id: doc.id, ...rest, createdAt: iso(createdAt), updatedAt: iso(updatedAt) };
+  const { createdAt, updatedAt, reviewedAt, ...rest } = doc.data();
+  return {
+    id: doc.id,
+    ...rest,
+    status: statusOf(rest),
+    createdAt: iso(createdAt),
+    updatedAt: iso(updatedAt),
+    reviewedAt: iso(reviewedAt),
+  };
 };
 
 router.get("/me/nominations", requireStudent, async (req, res) => {
@@ -777,7 +784,7 @@ router.get("/me/nominations", requireStudent, async (req, res) => {
   res.json({ ok: true, nominations: snap.docs.map(nominationView) });
 });
 
-/** One nomination per student per award: sending again edits it. */
+/** One nomination per student per award: sending again edits it, and an edit goes back to the team for review. */
 router.post("/me/nominations", requireStudent, async (req, res) => {
   const input = normalizeNomination(req.body);
   const { uid, email } = req.student;
@@ -792,6 +799,9 @@ router.post("/me/nominations", requireStudent, async (req, res) => {
     email: user.email || email,
     displayName: user.displayName || "",
     collegeName: user.collegeName || "",
+    status: "pending",
+    reviewedBy: null,
+    reviewedAt: null,
     createdAt: prev.exists ? prev.data().createdAt : now(),
     updatedAt: now(),
   });
@@ -802,6 +812,16 @@ router.get("/admin/nominations", requireAdmin, async (_req, res) => {
   const { docs } = await NOMINATIONS.get();
   const nominations = docs.map(nominationView).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
   res.json({ ok: true, nominations });
+});
+
+/** Approve or reject a nomination, or put it back to pending. */
+router.post("/admin/nominations/:id/review", requireAdmin, async (req, res) => {
+  const { status } = normalizeReview(req.body);
+  const ref = NOMINATIONS.doc(req.params.id);
+  if (!(await ref.get()).exists) fail("Nomination not found", "not_found", 404);
+  const reviewed = status === "pending" ? { reviewedBy: null, reviewedAt: null } : { reviewedBy: req.admin.email, reviewedAt: now() };
+  await ref.update({ status, ...reviewed });
+  res.json({ ok: true, nomination: nominationView(await ref.get()) });
 });
 
 // ——— Mentorship program ———

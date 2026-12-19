@@ -1380,3 +1380,6 @@ td.email {
   .mentor-row { grid-template-columns: 1fr 1.4fr auto; }
   .item-row { grid-template-columns: 1fr 1.4fr auto; }
 }
+
+/* Nominations: the review buttons sit together in the last column. */
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; }

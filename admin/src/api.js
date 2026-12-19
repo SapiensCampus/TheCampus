@@ -126,3 +126,5 @@ export async function downloadGoalFile(tribeId, uid, week, fileName) {
 }
 
 export const listNominations = () => request('/api/admin/nominations')
+export const reviewNomination = (id, status) =>
+  request(`/api/admin/nominations/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify({ status }) })

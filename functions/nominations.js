@@ -25,4 +25,15 @@ function normalizeNomination(input = {}) {
   return { roleId, link, notes };
 }
 
-module.exports = { AWARD_ROLES, AWARD_YEAR, normalizeNomination };
+/** Where a nomination stands. New and edited ones wait for the team; only approved ones will go to voting. */
+const NOMINATION_STATUSES = ["pending", "approved", "rejected"];
+const statusOf = (nomination) => (NOMINATION_STATUSES.includes(nomination?.status) ? nomination.status : "pending");
+
+/** An admin's review: the new status, checked. */
+function normalizeReview(input = {}) {
+  const status = String(input.status || "").trim();
+  if (!NOMINATION_STATUSES.includes(status)) throw bad("Pick approve, reject or back to pending");
+  return { status };
+}
+
+module.exports = { AWARD_ROLES, AWARD_YEAR, NOMINATION_STATUSES, normalizeNomination, normalizeReview, statusOf };
