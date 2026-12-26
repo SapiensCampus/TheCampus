@@ -2,7 +2,7 @@ import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import LufyPeek from './start/LufyPeek'
 import QuizShell from './QuizShell'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { PASSOUT_YEARS, INVITE_REQUIRED, useSession } from '../lib/session'
+import { PASSOUT_YEARS, INVITE_REQUIRED, afterSignUp, useSession } from '../lib/session'
 import { Combobox } from '../components/Combobox'
 import { Arrow } from './landing/icons'
 import './landing/landing.css'
@@ -205,7 +205,7 @@ export function SignIn() {
       <section className="pf-card ob-card" aria-labelledby="ob-q">
         <p className="pf-count">{login ? 'Log in' : `Step ${2 - SKIPPED} of ${TOTAL}${inviteLabel ? ` · ${inviteLabel}` : ''}`}</p>
         <h2 id="ob-q">{signup ? 'Make your account.' : 'Log in to carry on.'}</h2>
-        <p className="pf-sub">{signup ? 'It keeps your role and progress safe.' : 'Use the account you made before.'}</p>
+        <p className="pf-sub">{afterSignUp() === '/vote' ? 'You need a campus account to vote in the Sapiens Awards.' : signup ? 'It keeps your role and progress safe.' : 'Use the account you made before.'}</p>
 
         <button type="button" className="ln-btn light ob-google" disabled={busyAuth} onClick={onGoogleAuth}>
           <GoogleLogo />

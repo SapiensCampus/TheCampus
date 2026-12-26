@@ -125,3 +125,6 @@ export async function downloadAsMentor(tribeId, uid, week, fileName) {
 // Student of the Year
 export const fetchNominations = () => authRequest('/api/me/nominations')
 export const saveNomination = (body) => post('/api/me/nominations', body)
+export const fetchVotingTimes = () => request('/api/voting')
+export const fetchBallot = () => authRequest('/api/me/voting')
+export const castVote = (nomineeId) => post('/api/me/voting', { nomineeId })

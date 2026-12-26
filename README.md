@@ -64,6 +64,10 @@ The six roles, one per RIASEC interest type:
 
 Unfinished quiz progress is kept in the browser. A role can be changed at any time except while an application or tribe place is active.
 
+### Awards voting
+
+A banner on the home page (until voting closes) opens `/#/vote`. It needs a finished profile, so signed-out visitors go through sign-up and then return to it. Students see the nominees in six categories and get one vote in total. Each vote button unlocks once that nominee's LinkedIn is opened; this is checked only in the browser, while the times and the one-vote limit are enforced by the API.
+
 ### Mentorship program
 
 A **program** has a title and dates (at least four weeks). Inside it, each role can have one **tribe** with seats, mentors, and four weeks of goals, pass criteria and learning links.
@@ -90,6 +94,7 @@ Anyone can check a certificate at `/#/verify/:id`; that page is also the printab
 | Questions | Create, edit, delete, import and export the question pack |
 | Invites | Two views. **Campus codes**: limits and usage. **Student codes**: each student's own code for friends, with owner, friends joined and limit; any admin can change the limit or switch it off |
 | Programs | Programs, applications, tribes, reviews, shortlist and finish |
+| Voting | Sapiens Awards voting: opening and closing times, the nominees, who’s winning in each category and the vote counts. Nominees come from the Google Sheet: copy its rows with the heading row, paste, check the preview and publish. Each publish replaces the whole ballot; votes for people still on it are kept. For a small change, use Edit, Remove or Add nominee in the table, and make the same change in the sheet |
 | Colleges | College and department lists used at sign-up. Duplicate names are refused. A college a student typed ("Not listed") is saved hidden and marked for review; **Add to list** makes it public |
 | Settings | The campus WhatsApp group link |
 
@@ -129,6 +134,9 @@ After enabling Google in Firebase Auth, make sure both hosting domains and `loca
 | `programs/{id}` | Title, start and end date |
 | `tribes/{id}` | One role's batch in a program: copied title and dates, seats, `signupOpen`, mentors, weeks, shortlist date. New tribes take the id `programId_roleId`, so waiting applications join them |
 | `enrollments/{tribeId_uid}` | One student's application and place: status, track, mentor, work sent for each week, certificate, goodies and admission |
+| `nominees/{id}` | Voting nominees: category (`roleId`), name, LinkedIn, image (`img`), `active` |
+| `votes/{year_uid}` | One vote per student per year: the nominee and category |
+| `quizMeta/voting` | Voting times set by the team; without it, 27 Dec 2026 5 PM to 28 Dec 5 PM IST (`functions/voting.js`) |
 | `waitlist/{id}` | Emails from the `/Evelve/` page |
 
 Goal files go to Cloud Storage under `submissions/{uid}/`, so Storage must be enabled. The bucket can be overridden with `STORAGE_BUCKET`.
@@ -235,6 +243,7 @@ Errors come back as `{ ok: false, error, code? }`. Signed-in routes need `Author
 | `GET /api/colleges` | Active colleges and departments |
 | `GET /api/colleges/:id/stats` | Students signed up from a college |
 | `GET /api/certificates/:id` | Check a certificate |
+| `GET /api/voting` | When award voting opens and closes |
 | `POST /api/waitlist` | `{ email, consent, answers?, scores? }` from the `/Evelve/` page; `company` is a spam trap |
 
 ### Student
@@ -245,6 +254,8 @@ Errors come back as `{ ok: false, error, code? }`. Signed-in routes need `Author
 | `POST /api/me/profile` | Save profile; uses the invite the first time |
 | `POST /api/me/discovery` | Save quiz `answers`, `scores` and suggested `roles` (all required) |
 | `POST /api/me/role` | Choose or change role |
+| `GET /api/me/voting` | Voting times, nominees and the student's own vote |
+| `POST /api/me/voting` | `{ nomineeId }`: cast the one vote, which cannot be changed |
 | `GET /api/me/programs` | Program list, certificates, campus link and any role lock |
 | `GET /api/me/program?id=` | One program as this student sees it |
 | `POST /api/me/program/apply` | `{ programId, why }` |

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useSession } from '../lib/session'
+import VoteBanner from '../components/VoteBanner'
 import WhatWeDo from '../components/WhatWeDo'
 import LufyRunner from './landing/LufyRunner'
 import TypeGarden from './landing/TypeGarden'
@@ -175,6 +176,7 @@ export default function Landing() {
       <SectionLink to="main" className="ln-skip">Skip to content</SectionLink>
 
       <NavBar SectionLink={SectionLink} signedIn={signedIn} join={join} joinLabel={joinLabel} goLogin={goLogin} />
+      <VoteBanner />
 
       <main id="main" tabIndex={-1}>
         {/* ——— 1. Hero: headline in the middle, stickers all round it ——— */}

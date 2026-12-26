@@ -259,6 +259,7 @@
 .fn-back:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .fn-back svg { width: 24px; height: 24px; }
 @media (max-width: 620px) { .fn-back { width: 56px; height: 56px; border-radius: 14px; } }
+@media (max-width: 360px) { .cp .fn-bar { gap: 4px; padding: 0 6px 0 10px; } }
 
 /* profile: Change role sits right of the name; the left stack is as tall as the details panel */
 .cp-role.cp-panel { padding: 0; }
@@ -541,26 +542,7 @@
 .cp-status p { margin: 0; font-size: 15px; line-height: 1.45; }
 
 /* ——— awards: six 3D medals, each in a lit showcase ——— */
-.aw-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 32px; }
-.aw-head .ln-lead { margin: 10px 0 0; }
-
-/* how it works: three numbered tickets joined in a row; voting is greyed until it opens */
-.aw-steps { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
-.aw-steps li {
-  display: flex; align-items: center; gap: 10px; min-height: 52px; margin-left: -3px; padding: 0 18px 0 10px;
-  border: var(--bw) solid var(--ink); background: #fff; font-weight: 800; font-size: 15px;
-}
-.aw-steps li:first-child { margin-left: 0; border-radius: 16px 0 0 16px; background: var(--yb); }
-.aw-steps li:last-child { border-radius: 0 16px 16px 0; }
-.aw-steps b {
-  display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid var(--ink); border-radius: 50%;
-  background: #fff; font: 700 17px/1 var(--hand);
-}
-.aw-steps .is-soon { color: var(--ink-soft); background: var(--paper2); }
-.aw-steps .is-soon .cp-soon { font-size: 12px; padding: 3px 8px; }
-
-/* the showcase: a dark stage with the 3D medal ring, and the picked award beside it */
-.aw-show { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 28px; align-items: stretch; margin-top: 32px; }
+/* the lit stage around the 3D medal */
 .aw-stage-col {
   display: flex; flex-direction: column; overflow: hidden;
   border: var(--bw) solid var(--ink); border-radius: 28px; box-shadow: 6px 6px 0 var(--ink); background: #0d0d11;
@@ -623,54 +605,15 @@
 .mc-flat button.is-on { scale: 1.4; }
 .mc-flat img { width: 100%; height: 100%; object-fit: contain; }
 
-/* mascot tabs under the ring */
-.aw-picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 12px; border-top: var(--bw) solid var(--ink); background: #fffdf7; }
-.aw-pick {
-  --tone: var(--t-y);
-  position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 4px 10px;
-  border: 2px solid transparent; border-radius: 16px; background: none; color: var(--ink); cursor: pointer;
-  font: 800 13px/1.1 var(--f); transition: background-color 160ms ease, border-color 160ms ease, translate 160ms var(--ease);
-}
-.aw-pick img { width: 46px; height: 46px; object-fit: contain; transition: scale 260ms var(--ease); }
-.aw-pick:hover { background: color-mix(in srgb, var(--tone) 50%, #fff); }
-.aw-pick:hover img { scale: 1.1; }
-.aw-pick[aria-checked='true'] { border-color: var(--ink); background: var(--tone); box-shadow: 3px 3px 0 var(--ink); translate: -1px -1px; }
-.aw-pick:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+/* review status dot on a medal tab */
 .aw-dot { position: absolute; top: 6px; right: 8px; width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; }
 .aw-dot.st-pending { background: var(--yb); }
 .aw-dot.st-approved { background: var(--t-mint); }
 .aw-dot.st-rejected { background: var(--t-peach); }
 
-/* the picked award */
-.aw-detail {
-  --tone: var(--t-y);
-  display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 28px;
-  border: var(--bw) solid var(--ink); border-radius: 28px; box-shadow: 6px 6px 0 var(--ink);
-  background: linear-gradient(var(--tone), var(--tone)) top / 100% 10px no-repeat, #fff;
-  animation: aw-in 420ms var(--ease) both;
-}
 @keyframes aw-in { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
 .aw-kicker { margin: 6px 0 0; font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
-.aw-detail h2 { display: grid; gap: 6px; margin: 0; font: 700 clamp(40px, 4vw, 56px)/0.95 var(--hand); letter-spacing: -0.01em; }
-.aw-detail h2 small { font: 700 22px/1 var(--hand); color: var(--ink-soft); }
 .aw-text { margin: 0; font-size: 18px; line-height: 1.5; color: var(--ink); }
-.aw-note { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
-.aw-detail .cp-status { align-self: stretch; }
-.aw-detail .cp-chips { margin: 0; }
-.aw-go { align-self: stretch; justify-content: space-between; margin-top: auto; background: var(--tone); }
-.aw-go.light { background: #fff; }
-
-@media (max-width: 1000px) { .aw-show { grid-template-columns: 1fr; } }
-@media (max-width: 640px) {
-  .mc { min-height: 300px; aspect-ratio: 1 / 1; }
-  .aw-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .aw-detail { padding: 22px; }
-  .aw-steps { width: 100%; flex-direction: column; }
-  .aw-steps li { margin: -3px 0 0; padding: 8px 12px 8px 8px; font-size: 14px; }
-  .aw-steps li:first-child { margin-top: 0; border-radius: 16px 16px 0 0; }
-  .aw-steps li:last-child { border-radius: 0 0 16px 16px; }
-}
-@media (prefers-reduced-motion: reduce) { .aw-detail { animation: none; } }
 
 /* ——— one award: its medal on the stage, and the nomination form ——— */
 .an { --tone: var(--t-y); display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 28px; align-items: start; }

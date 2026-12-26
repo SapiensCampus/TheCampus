@@ -16,8 +16,10 @@ import Campus from './screens/Campus'
 import { AwardNominate, Awards } from './screens/Awards'
 import CampusPrograms from './screens/CampusPrograms'
 import Mentor from './screens/Mentor'
+import Vote from './screens/Vote'
 import Verify from './screens/Verify'
 import BootScene from './components/BootScene'
+import ProfileWait from './components/ProfileWait'
 import Splash from './components/Splash'
 import './App.css'
 import './duo.css'
@@ -28,9 +30,9 @@ function Boot() {
 
 /** Signed-in students with a finished profile and, for `role`, a picked role. Others go where they belong. */
 function Require({ role = false }) {
-  const { user, profile, homeFor } = useSession()
+  const { user, profile, profileReady, homeFor } = useSession()
   if (!user) return <Navigate to="/" replace />
-  if (!profile) return <Boot />
+  if (!profile) return profileReady ? <Navigate to={homeFor(null)} replace /> : <ProfileWait />
   if (role ? !profile.selectedRole?.id : !profile.collegeId) return <Navigate to={homeFor(profile)} replace />
   return <Outlet />
 }
@@ -73,6 +75,7 @@ function Screens() {
         <Route path="/start/intro" element={<Intro />} />
         <Route path="/quiz" element={<Quiz />} />
         <Route path="/result" element={<Result />} />
+        <Route path="/vote" element={<Vote />} />
         <Route path="/mentor" element={<Mentor />} />
         <Route path="/verify/:id" element={<Verify />} />
         <Route element={<Require />}>

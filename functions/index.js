@@ -824,6 +824,23 @@ router.post("/admin/nominations/:id/review", requireAdmin, async (req, res) => {
   res.json({ ok: true, nomination: nominationView(await ref.get()) });
 });
 
+// ——— Student of the Year voting ———
+
+router.use(
+  require("./voting").createVotingRouter({
+    db,
+    stamp: now,
+    requireAdmin,
+    requireStudent,
+    sendPublic,
+    async getVoter({ uid, email }) {
+      const user = (await USERS.doc(uid).get()).data();
+      if (!user?.collegeId || !user?.mobile) fail("Finish your profile first", "profile_required", 403);
+      return { uid, email: user.email || email, displayName: user.displayName || "", collegeName: user.collegeName || "" };
+    },
+  })
+);
+
 // ——— Mentorship program ———
 
 router.use(

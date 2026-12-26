@@ -1,0 +1,70 @@
+/* Award night: the dark theme of the awards and voting pages. --ink turns cream here, for words and
+   lines on the dark; anything on a light or yellow surface sets it back to black. */
+html:has(.night) { background: #0a0a0d; }
+.cp.night {
+  --ink: #fffdf7; --ink-soft: #fffdf7b8; --paper2: #1c1c22; --bg: #0a0a0d; --panel: #141419; --edge: #fffdf72e;
+  --hand: 'Archivo', 'Arial Narrow', system-ui, sans-serif; /* the awards' own face, in place of the playful one */
+  min-height: 100svh; background: #0a0a0d; color: var(--ink); color-scheme: dark;
+}
+.night :is(.cp-cta, .fn-cta, .fn-menu, .fn-menu-btn, .cp-status, .cp-error, .aw-dot) { --ink: #141414; --ink-soft: #141414b8; color: var(--ink); }
+.night .fn-bar { border-color: var(--edge); background: #141419e6; box-shadow: none; }
+.night .fn-cta, .night .fn-menu { box-shadow: none; }
+.night .fn-back { border-color: var(--edge); background: #141419e6; box-shadow: none; }
+.night .fn-back:hover { background: #26262e; }
+.night .fn-links a:hover, .night .fn-links a[aria-current] { border-color: transparent; background: #fffdf71f; color: var(--ink); }
+.night .cp-cta { border-color: transparent; background-clip: border-box; background-origin: border-box; box-shadow: none; }
+.night .cp-cta:hover { translate: 0 -2px; box-shadow: 0 8px 26px -6px color-mix(in srgb, var(--glow, #ffc940) 70%, transparent); }
+.night .cp-cta:active { translate: none; }
+.night .cp-cta.light { --ink: #fffdf7; border: 2px solid #fffdf766; background: transparent; }
+.night .cp-cta.light:hover { border-color: #fffdf7; background: #fffdf714; box-shadow: none; }
+.night .cp-cta:focus-visible { outline-color: #fffdf7; }
+.night .cp-soon { border-color: var(--edge); background: transparent; color: #fffdf7; }
+
+/* the nomination page */
+.night .an-steps li { border-color: var(--edge); background: var(--panel); }
+.night .an-steps b { border-color: transparent; background: #fffdf71f; }
+.night .an-steps .is-now b { background: var(--yb); color: #141414; }
+.night .an-steps .is-now { border-color: var(--tone); box-shadow: none; }
+.night .an-steps .is-done b { background: var(--t-mint); color: #141414; }
+.night .aw-stage-col { border: 1px solid var(--edge); box-shadow: none; }
+.night .an-panel { border: 1px solid var(--edge); background: radial-gradient(90% 60% at 50% 0, color-mix(in srgb, var(--tone) 20%, transparent), transparent), var(--panel); box-shadow: none; }
+.night .an-about h1 { color: var(--tone); }
+.night .cp-status { border-color: transparent; box-shadow: none; }
+.night .cp-form :is(input, textarea) { border-color: #fffdf766; background: #0a0a0d; color: #fffdf7; }
+.night .cp-form :is(input, textarea):focus { border-color: var(--tone); background: #0a0a0d; box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 35%, transparent); }
+.night .cp-form ::placeholder { color: #fffdf78c; }
+.night .an-field > span b { border-color: transparent; color: #141414; }
+.night .an-count { border: 0; background: #fffdf71f; }
+.night :is(.an-steps b, .an-field > span b) { font: 800 15px/1 var(--f); }
+.night .cp-status strong { font: 800 18px/1.2 var(--f); }
+.night :is(.an-about h1, .an-panel h2) { font-weight: 800; font-stretch: 62%; letter-spacing: -0.015em; }
+.night .an-about h1 small { font: 600 20px/1.2 var(--f); letter-spacing: -0.01em; }
+
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  /* solid bars, and the page fades out behind them */
+  .night :is(.fn-bar, .fn-back) { background: #17171d; }
+  .night::before { content: ''; position: fixed; z-index: 30; inset: 0 0 auto; height: 96px; background: linear-gradient(#0a0a0d 40%, transparent); opacity: 0; pointer-events: none; animation: night-top linear both; animation-timeline: scroll(root); animation-range: 40px 160px; }
+  @keyframes night-top { to { opacity: 1; } }
+  /* the nomination page: the three steps share one row, so the form is close */
+  .night .an { gap: 22px; }
+  .night .an-stage .mc { aspect-ratio: 16 / 10; min-height: 0; }
+  .night .cp-main { padding-top: 88px; }
+  .night .an-award { gap: 18px; }
+  .night .an-about { justify-items: center; text-align: center; }
+  .night .an-about h1 { font-size: min(15.5vw, 72px); white-space: nowrap; }
+  .night .an-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .night .an-steps li { flex-direction: column; justify-content: flex-start; gap: 8px; padding: 12px 6px; font-size: 14px; line-height: 1.2; }
+  .night .an-steps .cp-soon { padding: 0; border: 0; font-size: 13px; }
+  .night .an-panel { margin-inline: -6px; padding: 22px 18px; }
+}
+@media (min-width: 761px) and (max-width: 1100px) and (orientation: portrait) {
+  .night .cp-main { padding-top: 112px; }
+  .night .an { gap: 32px; }
+  .night .an-stage .mc { aspect-ratio: 2 / 1; }
+  .night .an-about h1 { font-size: 100px; }
+  .night .an-about .aw-text { font-size: 20px; }
+  .night .an-steps { gap: 14px; margin-top: 14px; }
+  .night .an-steps li { gap: 10px; padding: 18px 12px; font-size: 17px; }
+  .night .an-steps .cp-soon { font-size: 15px; }
+  .night .an-panel { margin-inline: 0; padding: 32px; }
+}

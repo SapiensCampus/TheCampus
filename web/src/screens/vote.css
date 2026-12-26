@@ -1,0 +1,255 @@
+/* The awards and voting pages: award night. A medal hangs on its ribbon under a spotlight in the
+   colour of the category that is picked; the nominees are below. The dark theme itself is in night.css. */
+@property --glow { syntax: '<color>'; inherits: true; initial-value: #ffc940; }
+.vt { --glow: #ffc940; transition: --glow 800ms ease; }
+.vt.r-hackers { --glow: #6cc4ff; }
+.vt.r-creators { --glow: #ff8a65; }
+.vt.r-connectors { --glow: #7ee05a; }
+.vt.r-leaders { --glow: #ff7fb5; }
+.vt.r-planners { --glow: #ffb347; }
+
+/* the opening fills the first screen, with the category medals along its foot */
+.vt-hero { position: relative; isolation: isolate; overflow: hidden; height: calc(100svh - 104px); min-height: 600px; max-height: 1100px; }
+.vt-light { position: absolute; z-index: -2; inset: 0; background: radial-gradient(46% 52% at 50% 60%, color-mix(in srgb, var(--glow) 24%, transparent), transparent 75%); }
+.vt-light::before { /* the beam */
+  content: ''; position: absolute; top: -12%; left: 50%; width: 130vh; height: 125%; translate: -50% 0;
+  background: conic-gradient(from 158deg at 50% 0, transparent, color-mix(in srgb, var(--glow) 40%, transparent) 9deg, color-mix(in srgb, var(--glow) 52%, #fff 12%) 22deg, color-mix(in srgb, var(--glow) 40%, transparent) 35deg, transparent 44deg);
+  mask-image: linear-gradient(#000, #000a 40%, transparent 92%); filter: blur(10px); opacity: 0.7;
+}
+.vt-rays { position: absolute !important; inset: 0; }
+.vt-medal { position: absolute; z-index: 1; inset: 0; }
+.vt-medal canvas { position: absolute; inset: 0; }
+.vt-medal > img { position: absolute; left: 50%; top: 36%; width: min(320px, 60vw); translate: -50% 0; }
+.vt-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* for screen readers; the medal carries the name */
+.vt-info { position: absolute; z-index: 2; bottom: 34px; left: 0; right: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; width: min(1240px, calc(100% - 48px)); margin: 0 auto; pointer-events: none; }
+.vt-info > * { pointer-events: auto; }
+.vt-award { max-width: 370px; }
+.vt-award h2 { font: 800 extra-condensed clamp(60px, 6.6vw, 100px)/0.9 var(--hand); letter-spacing: -0.015em; }
+.vt-award h2 span { display: block; color: var(--glow); }
+.vt-award > div { animation: vt-swap 600ms var(--ease) both; }
+@keyframes vt-swap { from { opacity: 0; translate: -18px 0; } to { opacity: 1; translate: 0 0; } }
+.vt-award p { margin: 16px 0 0; font-size: 18px; line-height: 1.45; color: var(--ink-soft); }
+.vt-status { display: grid; justify-items: end; gap: 12px; max-width: 370px; text-align: right; }
+.vt-status strong { font-size: 18px; line-height: 1.2; }
+.vt-status > b { font: 800 extra-condensed 48px/1 var(--hand); letter-spacing: -0.01em; color: var(--glow); }
+.vt-status p { margin: 0; font-size: 16px; line-height: 1.45; color: var(--ink-soft); }
+.vt-status .cp-cta { margin-top: 6px; }
+.vt-clock { display: flex; gap: 18px; }
+.vt-clock > span { display: grid; gap: 4px; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.vt-clock b { min-width: 2ch; font: 800 clamp(44px, 4.6vw, 68px)/0.95 var(--f); letter-spacing: -0.05em; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+/* on the awards page: how it works, and the two ways on */
+.vt-steps { display: grid; gap: 12px; margin: 0 0 12px; padding: 0; list-style: none; }
+.vt-steps li { display: flex; align-items: center; justify-content: flex-end; gap: 12px; font-size: 18px; font-weight: 600; color: var(--ink-soft); }
+.vt-steps b { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: #fffdf71f; font: 800 16px/1 var(--f); }
+.vt-steps .is-now { color: var(--ink); }
+.vt-steps .is-now b { background: var(--glow); color: #141414; }
+.vt-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.vt-award .cp-status { margin-top: 16px; }
+.vt-award .cp-status p { margin: 0; font-size: 15px; }
+
+/* the six medals: they follow you down the list */
+.vt-cats { position: sticky; z-index: 20; top: 90px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; box-sizing: border-box; width: min(1240px, calc(100% - 32px)); height: 88px; margin: 0 auto 16px; padding: 6px; border: 1px solid var(--edge); border-radius: 22px; background: #141419f2; }
+.vt-cat {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; padding: 0 8px;
+  border: 0; border-radius: 16px; background: none; color: var(--ink-soft); font: 700 17px/1.1 var(--f); cursor: pointer;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.vt-cat img { width: 56px; height: 56px; object-fit: contain; filter: brightness(0.6); transition: scale 400ms var(--ease), filter 300ms ease; }
+.vt-cat:hover { color: var(--ink); background: #fffdf70f; }
+.vt-cat:hover img { filter: none; }
+.vt-cat[aria-checked='true'] { color: var(--ink); background: color-mix(in srgb, var(--glow) 24%, #141419); }
+.vt-cat[aria-checked='true'] img { filter: none; scale: 1.12; }
+
+.vt-list { display: grid; gap: 32px; width: min(1240px, calc(100% - 32px)); margin: 0 auto; padding: 56px 0 110px; scroll-margin-top: 150px; }
+.vt-list > header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 40px; }
+.vt-list h2 { font: 800 extra-condensed clamp(36px, 5.6vw, 76px)/1 var(--hand); letter-spacing: -0.015em; }
+.vt-list > header p { margin: 0; max-width: 40ch; font-size: 17px; line-height: 1.45; color: var(--ink-soft); }
+.vt-empty { justify-items: start; border: 1px solid var(--edge); background: var(--panel); box-shadow: none; }
+.vt-empty h3 { margin: 0; font-size: 22px; }
+.vt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 36px 20px; margin: 0; padding: 0; list-style: none; }
+.vt-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; animation: vt-card 620ms var(--ease) both; animation-delay: calc(var(--i) * 45ms); }
+@keyframes vt-card { from { opacity: 0; translate: 0 26px; } to { opacity: 1; translate: 0 0; } }
+.vt-poster {
+  position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 16px; background: var(--panel);
+  transition: translate 450ms var(--ease), transform 260ms ease-out, box-shadow 450ms var(--ease), filter 400ms ease;
+}
+.vt-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.vt-poster.is-flat { display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--glow) 50%, transparent), transparent 70%), var(--panel); }
+.vt-poster.is-flat img { width: 62%; height: auto; }
+/* Hover: the card leans towards the pointer under a light that follows it, and the others step back.
+   Vote.jsx sets --px and --py (0 to 1), the pointer's place on the picture. */
+.vt-poster { --px: 0.5; --py: 0; --light: calc(var(--px) * 100%) calc(var(--py) * 100%); }
+.vt-poster img { transition: scale 700ms var(--ease); }
+.vt-poster::before, .vt-poster::after { content: ''; position: absolute; z-index: 1; inset: 0; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity 350ms ease; }
+.vt-poster::before { background: radial-gradient(circle at var(--light), #ffffff4d, color-mix(in srgb, var(--glow) 28%, transparent) 32%, transparent 62%); mix-blend-mode: screen; }
+/* the rim is brightest where the light is */
+.vt-poster::after { padding: 2.5px; background: radial-gradient(circle at var(--light), #fff, var(--glow) 38%, color-mix(in srgb, var(--glow) 35%, transparent) 85%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.vt-card.is-chosen .vt-poster { translate: 0 -6px; box-shadow: 0 24px 60px -14px color-mix(in srgb, var(--glow) 65%, transparent); }
+.vt-card:focus-within .vt-poster { translate: 0 -8px; box-shadow: 0 28px 64px -16px color-mix(in srgb, var(--glow) 70%, transparent); }
+:is(.vt-card:focus-within, .vt-card.is-chosen) .vt-poster::after { opacity: 1; }
+.vt-body h3 { transition: color 250ms ease; }
+@media (hover: hover) {
+  .vt-card:hover .vt-poster {
+    translate: 0 -10px;
+    transform: perspective(900px) rotateX(calc((0.5 - var(--py)) * 13deg)) rotateY(calc((var(--px) - 0.5) * 15deg));
+    box-shadow: calc((0.5 - var(--px)) * 44px) 34px 70px -18px color-mix(in srgb, var(--glow) 75%, transparent);
+  }
+  .vt-card:hover .vt-poster:not(.is-flat) img { scale: 1.06; }
+  .vt-card:hover .vt-poster.is-flat img { scale: 1.12; }
+  .vt-card:hover .vt-poster::before, .vt-card:hover .vt-poster::after { opacity: 1; }
+  .vt-card:hover .vt-body h3 { color: color-mix(in srgb, var(--glow) 70%, #fff); }
+  ul:has(> .vt-card:hover) > .vt-card:not(:hover) .vt-poster { filter: brightness(0.5) saturate(0.7); }
+}
+.vt-stamp { position: absolute; z-index: 2; top: 12px; left: 12px; padding: 9px 14px; border-radius: 999px; background: #0a0a0d; color: #fffdf7; font-size: 14px; font-weight: 800; line-height: 1; }
+.vt-body { display: flex; flex: 1; flex-direction: column; gap: 10px; }
+.vt-body h3 { margin: 0; font-size: 23px; line-height: 1.15; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.vt-body p { margin: -4px 0 4px; font-size: 16px; line-height: 1.4; color: var(--ink-soft); }
+.vt-body > a { margin-top: auto; }
+.night .vt-vote:disabled { --ink: #fffdf7b8; border-color: transparent; background: #fffdf714; box-shadow: none; translate: none; cursor: not-allowed; }
+.night .vt-vote:not(:disabled) { animation: vt-unlock 700ms var(--ease); }
+@keyframes vt-unlock { from { scale: 0.92; box-shadow: 0 0 0 0 var(--yb); } to { scale: 1; box-shadow: 0 0 0 16px transparent; } }
+
+.vt-ask {
+  box-sizing: border-box; width: min(480px, calc(100% - 32px)); padding: 32px 28px 28px; text-align: center;
+  border: 1px solid var(--edge); border-radius: 28px; color: var(--ink);
+  background: radial-gradient(80% 60% at 50% 0, color-mix(in srgb, var(--glow) 42%, transparent), transparent), var(--panel);
+}
+.vt-ask[open] { display: grid; justify-items: center; gap: 16px; animation: vt-card 500ms var(--ease); }
+.vt-ask::backdrop { background: #000000c7; }
+.vt-ask > img { width: 150px; height: 150px; }
+.vt-ask h2 { font: 800 extra-condensed 46px/1 var(--hand); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.vt-ask p { margin: 0; line-height: 1.5; }
+.vt-ask-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
+
+@media (max-width: 1100px) {
+  .vt-cat { flex-direction: column; gap: 2px; font-size: 14px; }
+  .vt-cat img { width: 46px; height: 46px; }
+}
+/* phones and upright tablets: the opening is one screen (medal, words, buttons) and the six medals sit under the thumb */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .vt-hero { display: flex; flex-direction: column; box-sizing: border-box; height: auto; min-height: 100svh; max-height: none; padding-bottom: 98px; touch-action: pan-y; }
+  .vt-medal { position: relative; inset: auto; flex: 1 0 270px; }
+  .vt-info { position: relative; bottom: auto; flex-direction: column; align-items: stretch; gap: 18px; width: calc(100% - 32px); max-width: 460px; }
+  .vt-award { max-width: none; text-align: center; }
+  .vt-award h2 { font-size: min(16.4vw, 74px); white-space: nowrap; }
+  .vt-award h2 span { display: inline; }
+  .vt-award p { margin: 8px auto 0; max-width: 34ch; font-size: 16px; line-height: 1.4; text-wrap: balance; }
+  .vt-status { justify-items: stretch; gap: 14px; max-width: none; text-align: center; }
+  .vt-status > .cp-cta { margin-top: 0; width: 100%; height: 56px; }
+  .vt-status > strong { font-size: 16px; }
+  .vt-status > p { font-size: 15px; }
+  .vt-clock { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: -4px; }
+  .vt-clock > span { display: flex; align-items: baseline; justify-content: center; gap: 5px; padding: 9px 0; border-radius: 14px; background: #fffdf712; font-size: 14px; }
+  .vt-clock b { min-width: 0; font-size: 30px; line-height: 1; }
+  .vt-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; }
+  .vt-steps li { position: relative; flex-direction: column-reverse; justify-content: flex-end; gap: 7px; padding: 0 14px; font-size: 14px; line-height: 1.2; text-align: center; text-wrap: balance; }
+  .vt-steps li + li::before { content: ''; position: absolute; top: 14px; right: calc(50% + 22px); width: calc(100% - 44px); height: 2px; border-radius: 2px; background: #fffdf72e; }
+  .vt-steps b { width: 30px; height: 30px; }
+  .vt-acts { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 10px; }
+  .vt-acts .cp-cta { justify-content: center; gap: 8px; height: 56px; padding: 0 8px; font-size: 16px; white-space: nowrap; }
+  .vt-acts .cp-cta svg { width: 18px; }
+
+  .vt-cats { position: fixed; top: auto; bottom: 12px; left: 12px; right: 12px; display: flex; width: auto; max-width: 480px; height: 66px; margin: 0 auto; padding: 5px; background: #17171d; box-shadow: 0 10px 34px #000000b3; }
+  .vt-cats::before { content: ''; position: absolute; z-index: -1; inset: -34px -14px -14px; background: linear-gradient(transparent, #0a0a0d 46%); pointer-events: none; }
+  .vt-cats::after { content: ''; position: absolute; z-index: -1; inset: -1px; border: 1px solid var(--edge); border-radius: 22px; background: #17171d; }
+  .vt-cat { flex: 1 1 0; flex-direction: row; gap: 0; padding: 0; font-size: 15px; transition: flex-grow 420ms var(--ease), background-color 200ms ease; }
+  .vt-cat img { width: 40px; height: 40px; flex: none; filter: brightness(0.72); }
+  .vt-cat > span { max-width: 0; overflow: hidden; opacity: 0; transition: max-width 420ms var(--ease), opacity 260ms ease; }
+  .vt-cat[aria-checked='true'] { flex: 0 0 auto; padding: 0 12px 0 8px; }
+  .vt-cat[aria-checked='true'] > span { max-width: 90px; padding-left: 8px; opacity: 1; }
+  .vt-cat[aria-checked='true'] img { scale: 1; }
+  .vt-cat .aw-dot { top: 5px; right: auto; left: calc(50% + 10px); }
+  .vt-cat[aria-checked='true'] .aw-dot { left: 38px; }
+
+  .vt-list { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 92px 0 124px; scroll-margin-top: 0; }
+  .vt-list h2 { font-size: min(9.8vw, 52px); white-space: nowrap; }
+  .vt-list > header p { font-size: 16px; }
+}
+/* upright tablets: the same column, with room to breathe */
+@media (min-width: 761px) and (max-width: 1100px) and (orientation: portrait) {
+  .vt-hero { padding-bottom: 136px; }
+  .vt-info { gap: 28px; max-width: 600px; }
+  .vt-award h2 { font-size: 116px; }
+  .vt-award p { margin-top: 14px; max-width: 44ch; font-size: 20px; }
+  .vt-status { gap: 20px; }
+  .vt-status > strong { font-size: 20px; }
+  .vt-status > p { font-size: 17px; }
+  .vt-status > .cp-cta, .vt-acts .cp-cta { height: 64px; font-size: 19px; }
+  .vt-clock > span { padding: 16px 0; border-radius: 18px; font-size: 17px; }
+  .vt-clock b { font-size: 46px; }
+  .vt-steps li { gap: 10px; padding: 0 20px; font-size: 18px; }
+  .vt-steps li + li::before { top: 19px; right: calc(50% + 30px); width: calc(100% - 60px); }
+  .vt-steps b { width: 40px; height: 40px; font-size: 18px; }
+  .vt-acts { gap: 14px; }
+  .vt-cats { bottom: 20px; max-width: 720px; height: 92px; padding: 7px; border-radius: 26px; }
+  .vt-cats::before { inset: -34px -60px -22px; }
+  .vt-cats::after { border-radius: 26px; }
+  .vt-cat, .vt-cat[aria-checked='true'] { flex: 1 1 0; flex-direction: column; gap: 4px; padding: 0; border-radius: 19px; }
+  .vt-cat img { width: 48px; height: 48px; }
+  .vt-cat > span, .vt-cat[aria-checked='true'] > span { max-width: none; padding: 0; opacity: 1; }
+  .vt-cat .aw-dot, .vt-cat[aria-checked='true'] .aw-dot { left: calc(50% + 14px); }
+  .vt-list { width: calc(100% - 64px); gap: 36px; padding: 120px 0 170px; }
+  .vt-list h2 { font-size: 76px; }
+  .vt-list > header p { font-size: 19px; max-width: 48ch; }
+  .vt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 20px; }
+}
+/* a phone on its side */
+@media (min-width: 761px) and (max-height: 500px) {
+  .vt-hero { min-height: 0; height: calc(100svh - 64px); }
+  .vt-info { bottom: 14px; }
+  .vt-award h2 { font-size: 52px; }
+  .vt-award > div > p, .vt-status > strong ~ p, .vt-steps { display: none; }
+  .vt-status { gap: 8px; }
+  .vt-clock b { font-size: 34px; }
+  .vt-acts { flex-direction: column; align-items: flex-end; }
+  .vt-cats { position: relative; top: auto; height: 56px; margin-bottom: 8px; }
+  .vt-cat { flex-direction: row; gap: 6px; }
+  .vt-cat img { width: 36px; height: 36px; }
+}
+/* short phones: keep the button on the first screen */
+@media (max-width: 760px) and (max-height: 720px) {
+  .vt-medal { flex-basis: 226px; }
+  .vt-info { gap: 14px; }
+  .vt-status { gap: 11px; }
+  .vt-status > .cp-cta, .vt-acts .cp-cta { height: 50px; }
+}
+@media (max-width: 760px) and (max-height: 620px) {
+  .vt-medal { flex-basis: 200px; }
+  .vt-award > div > p, .vt-status > strong ~ p { display: none; }
+}
+@media (max-width: 360px) {
+  .vt-cat img { width: 34px; height: 34px; }
+  .vt-cat[aria-checked='true'] > span { padding-left: 6px; font-size: 14px; }
+  .vt-steps li { padding: 0 6px; }
+  .vt-acts .cp-cta { font-size: 15px; }
+  .vt-acts .cp-cta svg { display: none; }
+}
+@media (max-width: 560px) {
+  .vt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 14px; }
+  .vt-card { gap: 12px; }
+  .vt-body h3 { font-size: 20px; }
+  .vt-body p { font-size: 15px; }
+  .night .vt-body .cp-cta { gap: 6px; height: 46px; padding: 0 6px; font-size: 15px; }
+  /* one button at a time: LinkedIn first, then Vote takes its place and LinkedIn shrinks to its arrow beside it */
+  .night .vt-vote:disabled { display: none; }
+  .vt-body:has(.vt-vote:enabled) { display: grid; grid-template-columns: minmax(0, 1fr) 46px; grid-template-rows: auto auto 1fr; }
+  .vt-body:has(.vt-vote:enabled) > :is(h3, p) { grid-column: 1 / -1; }
+  .vt-body:has(.vt-vote:enabled) > .cp-cta { align-self: end; margin: 0; }
+  .night .vt-body:has(.vt-vote:enabled) > a { order: 2; justify-content: center; width: 46px; padding: 0; font-size: 0; }
+
+  /* the last question slides up from the bottom, by the thumb */
+  .vt-ask { width: 100%; max-width: none; margin: auto 0 0; padding: 26px 20px max(20px, env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 28px 28px 0 0; }
+  .vt-ask[open] { animation: vt-sheet 460ms var(--ease); }
+  .vt-ask > img { width: 128px; height: 128px; }
+  .vt-ask-acts { width: 100%; flex-direction: column-reverse; gap: 10px; }
+  .vt-ask-acts .cp-cta { width: 100%; height: 56px; justify-content: center; }
+}
+@keyframes vt-sheet { from { translate: 0 100%; } to { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .vt, .vt-poster { transition: none; }
+  .vt-award > div, .vt-card, .vt-ask[open], .night .vt-vote:not(:disabled) { animation: none; }
+  .vt-card:hover .vt-poster { transform: none; }
+  .vt-poster img { scale: none !important; transition: none; }
+  .vt-cat, .vt-cat > span { transition: none; }
+}

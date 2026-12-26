@@ -37,7 +37,7 @@ export interface MedalCarouselProps {
 /* ------------------------------------------ 3D bits ---------------------------------------- */
 
 /** Procedural studio lighting, so the metal has something to reflect (no HDR files). */
-function makeEnvironment(renderer: THREE.WebGLRenderer) {
+export function makeEnvironment(renderer: THREE.WebGLRenderer) {
   const pmrem = new THREE.PMREMGenerator(renderer)
   const env = new THREE.Scene()
   env.background = new THREE.Color(0x1b1c20)
@@ -68,7 +68,7 @@ function makeEnvironment(renderer: THREE.WebGLRenderer) {
 const FACE = 512
 
 /** The front face: the mascot on a soft disc in the medal's face colour. Repaints once the picture loads. */
-function mascotTexture(src: string, face: string) {
+export function mascotTexture(src: string, face: string) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = FACE
   const ctx = canvas.getContext('2d')!
@@ -98,7 +98,7 @@ function mascotTexture(src: string, face: string) {
 }
 
 /** The back face: the year, set large, with a small line above it. */
-function backTexture(text: string, face: string) {
+export function backTexture(text: string, face: string) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = FACE
   const ctx = canvas.getContext('2d')!
@@ -125,7 +125,7 @@ function backTexture(text: string, face: string) {
 }
 
 // Cross-section of the polished ring (radius, height), spun around the medal's axis.
-const RIM_PROFILE: Array<[number, number]> = [
+export const RIM_PROFILE: Array<[number, number]> = [
   [0.79, 0.05], [0.8, 0.084], [0.826, 0.108], [0.862, 0.116], [0.94, 0.116], [0.976, 0.105], [0.995, 0.08], [1, 0.044],
   [1, -0.044], [0.995, -0.08], [0.976, -0.105], [0.94, -0.116], [0.862, -0.116], [0.826, -0.108], [0.8, -0.084], [0.79, -0.05],
 ]
