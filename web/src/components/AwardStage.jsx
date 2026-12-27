@@ -9,7 +9,7 @@ import '../screens/vote.css'
 const loadMedal = () => import('./ui/HangingMedal')
 const FlatMedal = ({ className, fallback }) => <div className={className} aria-hidden="true"><img src={fallback} alt="" /></div>
 const HangingMedal = lazy(() => loadMedal().catch(() => ({ default: FlatMedal })))
-if (/^#\/(vote|campus\/awards\/?$)/.test(window.location.hash)) loadMedal().catch(() => {})
+if (/^#?\/(vote|awards|campus\/awards)/.test(window.location.hash || window.location.pathname)) loadMedal().catch(() => {})
 
 const coin = (id) => `/campus/coins/${id}.webp`
 

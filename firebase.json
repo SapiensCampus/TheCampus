@@ -40,6 +40,10 @@
           "destination": "/awards.html"
         },
         {
+          "source": "/awards",
+          "destination": "/awards.html"
+        },
+        {
           "source": "/campus/awards",
           "destination": "/awards.html"
         },

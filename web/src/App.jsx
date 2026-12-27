@@ -78,6 +78,7 @@ function Screens() {
         <Route path="/result" element={<Result />} />
         <Route path="/vote" element={<Vote />} />
         {!NOMINATIONS_OPEN && <Route path="/campus/awards/*" element={<Navigate to="/vote" replace />} />}
+        <Route path="/awards" element={<Navigate to={NOMINATIONS_OPEN ? '/campus/awards' : '/vote'} replace />} />
         <Route path="/mentor" element={<Mentor />} />
         <Route path="/verify/:id" element={<Verify />} />
         <Route element={<Require />}>
