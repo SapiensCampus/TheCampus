@@ -1,23 +1,30 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter } from 'react-router-dom'
+import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import './cursors.css'
 import App from './App.jsx'
 import { initTelemetry } from './lib/analytics'
 
-// Shared awards links have no # so that link previews can tell the pages apart (see scripts/awards-page.mjs).
-// The router reads the part after #, so move the path there.
-if (!window.location.hash && /^\/(vote|campus\/awards)(\/|$)/.test(window.location.pathname)) {
-  window.history.replaceState(null, '', `/#${window.location.pathname}${window.location.search}`)
+// Addresses used to look like /#/vote. Old links still open the right page: the part after # becomes the path.
+// (A second slash would point at another site, so those are left alone.)
+const cleanPath = () => {
+  const { hash, search } = window.location
+  if (!/^#\/(?![/\\])/.test(hash)) return ''
+  return hash.slice(1) + (hash.includes('?') ? '' : search)
 }
+if (cleanPath()) window.history.replaceState(null, '', cleanPath())
+// an old link pasted into a tab that already has the site open
+window.addEventListener('hashchange', () => {
+  if (cleanPath()) window.location.replace(cleanPath())
+})
 
 initTelemetry()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <HashRouter>
+    <BrowserRouter>
       <App />
-    </HashRouter>
+    </BrowserRouter>
   </StrictMode>,
 )

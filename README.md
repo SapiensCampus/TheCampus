@@ -55,18 +55,18 @@ The six roles, one per RIASEC interest type:
 
 ### Student journey
 
-1. **Home** (`/#/`): community figures, motto, events and alumni. "Discover yourself" opens `/#/discover`, which explains ikigai and the six roles. Its buttons lead to sign-in; "take the quiz" makes sign-up end at the quiz instead of the role picker. The landing page shows for everyone, signed in or not; signed-in students get "Go to my campus →" in the hero and "My campus →" in the header, and the About tab brings them back (`/#/about` redirects to `/#/`). Right after sign-in, students still go straight to their own page.
-2. **Sign in** with Google or email and password, from the **Login** button. A link to `/#/start/invite` checks an invite code before sign-in.
+1. **Home** (`/`): community figures, motto, events and alumni. "Discover yourself" opens `/discover`, which explains ikigai and the six roles. Its buttons lead to sign-in; "take the quiz" makes sign-up end at the quiz instead of the role picker. The landing page shows for everyone, signed in or not; signed-in students get "Go to my campus →" in the hero and "My campus →" in the header, and the About tab brings them back (`/about` redirects to `/`). Right after sign-in, students still go straight to their own page.
+2. **Sign in** with Google or email and password, from the **Login** button. A link to `/start/invite` checks an invite code before sign-in.
 3. **Profile**, one question per screen: name, college, department, passout year (2027 to 2032) and a 10-digit Indian mobile number. A student without an invite code enters it on the last screen. An invite is used up once per student.
 4. **Role**: pick one of the six, or take the optional quiz first.
 5. **Quiz**: 30 cards, 5 per interest type, drawn at random. The result suggests the top role, plus a second one when its score is at least 3 and within 3 of the top.
-6. **Campus** (`/#/campus`): the hub after onboarding, with Discover (role), Awards (the voting; self-nominations are closed for 2026, see `NOMINATIONS_OPEN` in `functions/nominations.js` and `web/src/lib/medals.js`) and Programs (`/#/campus/programs`). `/#/home` redirects here. **Profile** (`/#/me`) has the **Invite your friends** card. Each student gets their own code (5 friends by default) and a link `/#/start/invite?code=XXXXXX` that fills it in; friends who join with it are stored with `invitedBy`. It also lets students edit details and open certificates.
+6. **Campus** (`/campus`): the hub after onboarding, with Discover (role), Awards (the voting; self-nominations are closed for 2026, see `NOMINATIONS_OPEN` in `functions/nominations.js` and `web/src/lib/medals.js`) and Programs (`/campus/programs`). `/home` redirects here. **Profile** (`/me`) has the **Invite your friends** card. Each student gets their own code (5 friends by default) and a link `/start/invite?code=XXXXXX` that fills it in; friends who join with it are stored with `invitedBy`. It also lets students edit details and open certificates.
 
 Unfinished quiz progress is kept in the browser. A role can be changed at any time except while an application or tribe place is active.
 
 ### Awards voting
 
-A banner on the home page (until voting closes) opens `/#/vote`. It needs a finished profile, so signed-out visitors go through sign-up and then return to it. Students see the nominees in six categories and get one vote in total. Each vote button unlocks once that nominee's LinkedIn is opened; this is checked only in the browser, while the times and the one-vote limit are enforced by the API.
+A banner on the home page (until voting closes) opens `/vote`. It needs a finished profile, so signed-out visitors go through sign-up and then return to it. Students see the nominees in six categories and get one vote in total. Each vote button unlocks once that nominee's LinkedIn is opened; this is checked only in the browser, while the times and the one-vote limit are enforced by the API.
 
 ### Mentorship program
 
@@ -80,11 +80,11 @@ A **program** has a title and dates (at least four weeks). Inside it, each role 
 | Set up tribes | Admin | Add one per role, or copy an earlier one. Opening it to students needs all four weeks filled in and at least one seat |
 | Weeks 1 and 2 | Student, admin | Student sends a link or a file (PDF, PNG, JPG or WEBP, up to 10 MB). Admin approves or asks for changes. Both weeks close at the week 2 deadline (day 8 to 14, default day 12) |
 | Shortlist | Admin | After that deadline, with nothing waiting for review. Students with both goals approved get the mentor weeks; the rest continue self-paced. Waiting applications are declined and the tribe closes to new students |
-| Mentor weeks | Admin, mentor | Assign mentors by hand or automatically. Mentors review weeks 3 and 4 at `/#/mentor`, signed in with the email listed on the tribe |
+| Mentor weeks | Admin, mentor | Assign mentors by hand or automatically. Mentors review weeks 3 and 4 at `/mentor`, signed in with the email listed on the tribe |
 | Finish | Student | Once week 4 is approved: confirm the certificate name (fixed afterwards) and a delivery address |
 | Recognition | Admin | Issue, revoke or restore certificates, mark goodies sent, admit to campus, export CSV, send WhatsApp-ready messages |
 
-Anyone can check a certificate at `/#/verify/:id`; that page is also the printable copy. The campus WhatsApp link is shown only to students marked as admitted.
+Anyone can check a certificate at `/verify/:id`; that page is also the printable copy. The campus WhatsApp link is shown only to students marked as admitted.
 
 ### Admin console
 

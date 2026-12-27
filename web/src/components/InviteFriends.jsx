@@ -13,7 +13,7 @@ export default function InviteFriends() {
 
   if (error) return <p className="form-error" role="alert">{error}</p>
   if (!invite) return null
-  const link = `${location.origin}/#/start/invite?code=${invite.code}`
+  const link = `${location.origin}/start/invite?code=${invite.code}`
   const left = Math.max(0, invite.maxLimit - invite.joined)
   const message = `Join me on SapiensCampus: find your role and join a free mentorship. Use my invite: ${link}`
 

@@ -22,7 +22,7 @@ const NAV = [
 
 const TICKER = ['Join the campus', 'Explore', 'Evelve', 'Engineer', 'Meet every month', 'Build with friends']
 
-// The app uses a hash router, so in-page links scroll by hand instead of changing the hash.
+// In-page links scroll by hand, so the address stays the same.
 function jumpTo(e, id) {
   e.preventDefault()
   const el = document.getElementById(id)
@@ -34,7 +34,7 @@ function jumpTo(e, id) {
 
 function SectionLink({ to, className, children }) {
   return (
-    <a href={`#/?s=${to}`} className={className} onClick={(e) => jumpTo(e, to)}>
+    <a href={`/?s=${to}`} className={className} onClick={(e) => jumpTo(e, to)}>
       {children}
     </a>
   )
