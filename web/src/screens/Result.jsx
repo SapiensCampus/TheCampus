@@ -106,7 +106,7 @@ export default function Result() {
           <button
             type="button"
             className="ln-btn rs-choose"
-            disabled={confirmingRole}
+            disabled={confirmingRole} aria-busy={Boolean(confirmingRole)}
             onClick={() => {
               setChoosing(id)
               s.confirmSelectedRole(id)

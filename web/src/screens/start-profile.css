@@ -17,7 +17,7 @@
   background: #fff;
   color: var(--ink);
   box-shadow: 3px 3px 0 var(--ink);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: translate 160ms var(--ease), box-shadow 160ms var(--ease);
 }
 .pf-back:hover { box-shadow: 5px 5px 0 var(--ink); translate: -1px -1px; }
@@ -103,7 +103,7 @@
   border-radius: 14px;
   background: var(--bg);
   font: 700 22px var(--hand);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: translate 160ms var(--ease), box-shadow 160ms var(--ease), background 160ms var(--ease);
 }
 .pf-years label:hover { translate: -1px -1px; box-shadow: 4px 4px 0 var(--ink); }
@@ -124,7 +124,7 @@
 .pf-foot { margin-top: 40px; }
 .pf-reason { margin-bottom: 14px; font-size: 15px; color: var(--ink-soft); }
 .pf-actions { display: flex; justify-content: space-between; gap: 14px; }
-.pf .ln-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none; }
+.pf .ln-btn:disabled { opacity: 0.45; cursor: var(--cur-no); box-shadow: none; transform: none; }
 
 
 /* ——— layout: a full-height ink panel on the left stays put; the question scrolls on the right ——— */
@@ -281,10 +281,10 @@
   background: transparent;
   color: #fffdf7b3;
   font: 700 14px var(--f);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: background 200ms var(--ease), border-color 200ms var(--ease), color 200ms var(--ease);
 }
-.pf-panel .pf-step button:disabled { cursor: default; opacity: 0.55; }
+.pf-panel .pf-step button:disabled { cursor: var(--cur-default); opacity: 0.55; }
 .pf-panel .pf-step.is-done button:hover { border-color: #fffdf7; color: #fffdf7; }
 .pf-panel .pf-step.is-now button { border-color: var(--yb); background: var(--yb); color: var(--ink); }
 .pf-panel .pf-dot { width: 24px; height: 24px; border-width: 2px; font-size: 12px; }

@@ -207,7 +207,7 @@ function EditDetails({ onSaved, onCancel }) {
       {error && <p className="form-error" role="alert">{error}</p>}
       {missing && <p className="muted" role="status">{missing}</p>}
       <div className="switch">
-        <button type="submit" className="btn dark" disabled={busy || Boolean(missing)}>
+        <button type="submit" className="btn dark" disabled={busy || Boolean(missing)} aria-busy={Boolean(busy)}>
           {busy ? 'Saving…' : 'Save changes'}
         </button>
         <button type="button" className="btn" disabled={busy} onClick={onCancel}>Cancel</button>

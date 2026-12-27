@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { fetchNominations, saveNomination } from '../lib/api'
 import { ROLES, awardTitle } from '../lib/roles'
-import { mascotFor } from '../lib/roleAvatars'
+import { AWARD_YEAR, MEDALS } from '../lib/medals'
 import { useSession } from '../lib/session'
 import CampusShell from '../components/CampusShell'
 import { Arrow } from './landing/icons'
-import MedalCarousel from '../components/ui/MedalCarousel'
+import AwardStage from '../components/AwardStage'
 
-const Soon = () => <span className="cp-soon">Voting opens soon</span>
+// loads apart from the rest of the app, because Three.js comes with it
+const MedalCarousel = lazy(() => import('../components/ui/MedalCarousel').catch(() => ({ default: () => <div className="mc" /> })))
+
+const VoteLink = () => <Link to="/vote" className="cp-soon">See the voting</Link>
 
 // What the student sees for each review status. Only approved nominations will go to voting.
 const STATUS = {
@@ -29,97 +32,48 @@ function useMine() {
   return [mine, setMine]
 }
 
-// Student of the Year runs per year; the back of each medal carries it.
-const AWARD_YEAR = 2026
-
-// Each award's medal: a polished rim, a darker body and the glow behind it, in the role's colours.
-const METALS = {
-  builders: { rim: '#f4d27a', face: '#b88a2a', glow: '#ffc940' },
-  hackers: { rim: '#bfe4ff', face: '#4f87b0', glow: '#6cc4ff' },
-  creators: { rim: '#ffb9a3', face: '#c0664c', glow: '#ff8a65' },
-  connectors: { rim: '#c6f0a8', face: '#5e9a43', glow: '#7ee05a' },
-  leaders: { rim: '#ffc0da', face: '#b8527e', glow: '#ff7fb5' },
-  planners: { rim: '#ffd79a', face: '#b97c2c', glow: '#ffb347' },
-}
-const MEDALS = ROLES.map((r) => ({ id: r.id, image: mascotFor(r.id), metal: METALS[r.id] }))
-
-/** Six awards as a ring of 3D medals. Pick one to see the award and nominate yourself. Your own role starts at the front. */
+/** The six awards on the medal stage. Pick one to see it and nominate yourself. Your own role is picked first. */
 export function Awards() {
   const [mine] = useMine()
   const ownRole = useSession().profile?.selectedRole?.id
-  const [active, setActive] = useState(() => Math.max(0, ROLES.findIndex((r) => r.id === ownRole)))
-  const role = ROLES[active]
-  const nom = mine?.[role.id]
+  const [roleId, setRoleId] = useState(() => (ROLES.some((r) => r.id === ownRole) ? ownRole : ROLES[0].id))
+  const nom = mine?.[roleId]
   const st = nom && statusOf(nom)
-
-  function onKeys(e) {
-    const dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
-    if (!dir) return
-    e.preventDefault()
-    const next = (active + dir + ROLES.length) % ROLES.length
-    setActive(next)
-    e.currentTarget.querySelectorAll('[role="radio"]')[next]?.focus()
-  }
+  const step = !st || st === 'rejected' ? 0 : st === 'pending' ? 1 : 2
 
   return (
-    <CampusShell back={['/campus', 'Campus']}>
-      <header className="cp-head aw-head">
-        <div>
-          <h1>Student of the <span className="ln-hand-em ln-tagword ln-tagword--y">Year</span></h1>
-          <p className="ln-lead">Six roles, six medals. Nominate yourself with a link to your work and a few words on why.</p>
-        </div>
-        <ol className="aw-steps" aria-label="How the awards work">
-          <li><b>1</b>Nominate yourself</li>
-          <li><b>2</b>The team reviews it</li>
-          <li className="is-soon"><b>3</b>Voting <Soon /></li>
-        </ol>
-      </header>
-
-      <section className="aw-show" aria-label="The six awards">
-        <div className="aw-stage-col">
-          <MedalCarousel medals={MEDALS} active={active} onPick={setActive} back={String(AWARD_YEAR)} />
-          <div className="aw-picks" role="radiogroup" aria-label="Pick an award" onKeyDown={onKeys}>
-            {ROLES.map((r, i) => (
-              <button
-                key={r.id}
-                type="button"
-                role="radio"
-                aria-checked={i === active}
-                tabIndex={i === active ? 0 : -1}
-                className={`aw-pick r-${r.id}`}
-                onClick={() => setActive(i)}
-              >
-                <img src={mascotFor(r.id)} alt="" />
-                <span>{r.name}</span>
-                {mine?.[r.id] && <i className={`aw-dot st-${statusOf(mine[r.id])}`} aria-label={STATUS[statusOf(mine[r.id])].chip} />}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <article className={`aw-detail r-${role.id}`} aria-live="polite" key={role.id}>
-          <p className="aw-kicker">No. {String(active + 1).padStart(2, '0')}{role.id === ownRole ? ' · Your role' : ''}</p>
-          <h2>Best {role.name.slice(0, -1)}<small>of the Year {AWARD_YEAR}</small></h2>
-          <p className="aw-text">{role.text}</p>
-          {st ? (
+    <CampusShell night wide back={['/campus', 'Campus']}>
+      <AwardStage
+        roleId={roleId}
+        onPick={setRoleId}
+        note={
+          st && (
             <div className={`cp-status st-${st}`} role="status">
               <strong>{STATUS[st].title}</strong>
               <p>{STATUS[st].text}</p>
             </div>
-          ) : (
-            <p className="aw-note">Share a link to your work and a few lines on why you. The campus team reviews every nomination.</p>
-          )}
-          <p className="cp-chips"><Soon /></p>
-          <Link to={`/campus/awards/${role.id}`} className={`cp-cta aw-go${nom ? ' light' : ''}`}>
-            {nom ? 'Edit nomination' : `Nominate yourself`} <Arrow />
-          </Link>
-        </article>
-      </section>
+          )
+        }
+        mark={(id) => mine?.[id] && <i className={`aw-dot st-${statusOf(mine[id])}`} role="img" aria-label={STATUS[statusOf(mine[id])].chip} />}
+        aside={
+          <div className="vt-status">
+            <ol className="vt-steps" aria-label="How the awards work">
+              {['Nominate yourself', 'The team reviews it', 'Everyone votes'].map((text, i) => (
+                <li key={text} className={i === step ? 'is-now' : ''} aria-current={i === step ? 'step' : undefined}>{text}<b>{i + 1}</b></li>
+              ))}
+            </ol>
+            <div className="vt-acts">
+              <Link to="/vote" className="cp-cta light">See the voting</Link>
+              <Link to={`/campus/awards/${roleId}`} className="cp-cta">{nom ? 'Edit nomination' : 'Nominate yourself'} <Arrow /></Link>
+            </div>
+          </div>
+        }
+      />
     </CampusShell>
   )
 }
 
-/** One award: voting placeholder and the self-nomination form. */
+/** One award: the medal, how it works and the self-nomination form. */
 export function AwardNominate() {
   const { roleId } = useParams()
   const role = ROLES.find((r) => r.id === roleId)
@@ -161,11 +115,13 @@ export function AwardNominate() {
   const name = `Best ${role.name.slice(0, -1)}`
 
   return (
-    <CampusShell back={['/campus/awards', 'all awards']}>
+    <CampusShell night back={['/campus/awards', 'all awards']}>
       <div className={`an r-${role.id}`}>
         <section className="an-award" aria-label={awardTitle(role)}>
           <div className="aw-stage-col an-stage">
-            <MedalCarousel medals={[medal]} active={0} onPick={() => {}} back={String(AWARD_YEAR)} celebrate={sent ? 1 : 0} />
+            <Suspense fallback={<div className="mc" />}>
+              <MedalCarousel medals={[medal]} active={0} onPick={() => {}} back={String(AWARD_YEAR)} celebrate={sent ? 1 : 0} />
+            </Suspense>
           </div>
           <div className="an-about">
             <p className="aw-kicker">Student of the Year {AWARD_YEAR}</p>
@@ -174,7 +130,7 @@ export function AwardNominate() {
             <ol className="an-steps" aria-label="How it works">
               <li className={saved || sent ? 'is-done' : 'is-now'}><b>{saved || sent ? '✓' : '1'}</b>Nominate yourself</li>
               <li className={st === 'approved' ? 'is-done' : saved || sent ? 'is-now' : ''}><b>{st === 'approved' ? '✓' : '2'}</b>The team reviews it</li>
-              <li className="is-soon"><b>3</b>Voting <Soon /></li>
+              <li className="is-soon"><b>3</b>Voting <VoteLink /></li>
             </ol>
           </div>
         </section>
@@ -237,7 +193,7 @@ export function AwardNominate() {
               <small className="an-num">{notes.length}/500</small>
             </label>
             {error && <p className="cp-error" role="alert">{error}</p>}
-            <button type="submit" className="cp-cta an-submit" disabled={busy || !mine}>
+            <button type="submit" className="cp-cta an-submit" disabled={busy || !mine} aria-busy={Boolean(busy)}>
               {busy ? 'Saving…' : saved ? 'Update nomination' : 'Nominate me'} <Arrow />
             </button>
             <p className="an-foot">The campus team reviews every nomination.</p>

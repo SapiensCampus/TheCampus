@@ -158,7 +158,7 @@
 .dv-role.is-on { outline: 5px solid var(--yb); outline-offset: 4px; }
 .dv-role-act { margin-top: auto; padding: 0 22px 22px; }
 .dv-role-act .ln-btn { width: 100%; justify-content: center; }
-.dv-role-act .ln-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.dv-role-act .ln-btn:disabled { opacity: 0.45; cursor: var(--cur-no); }
 .dv-tag { margin: 6px 0 0; font-size: 13px; font-weight: 800; }
 .dv-why { padding: 10px 22px 0; font-size: 14px; font-weight: 600; line-height: 1.45; }
 .dv-jobs ul + h4 { margin-top: 16px; }
@@ -282,7 +282,7 @@
   padding: 18px 22px;
   font-size: 18px;
   font-weight: 800;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   list-style: none;
 }
 .dv .dv-way .faq summary::-webkit-details-marker { display: none; }

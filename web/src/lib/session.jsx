@@ -59,9 +59,17 @@ export const clearNext = () => sessionStorage.removeItem(NEXT_KEY)
 /** A role chosen on /discover, waiting on the role page. */
 export const pickedRole = () => sessionStorage.getItem(NEXT_KEY) || ''
 
+// A page that sent the student to sign in (voting), to open once their profile is done.
+const AFTER_KEY = 'sapiens-campus-after'
+export const setAfter = (path) => sessionStorage.setItem(AFTER_KEY, path)
+export const clearAfter = () => sessionStorage.removeItem(AFTER_KEY)
+/** The page waiting for this student after sign-up, if any. */
+export const afterSignUp = () => sessionStorage.getItem(AFTER_KEY) || ''
+
 function clearState() {
   try {
     clearNext()
+    clearAfter()
     localStorage.removeItem(STORAGE_KEY)
     sessionStorage.removeItem(STORAGE_KEY)
   } catch {
@@ -111,6 +119,11 @@ const PATHS = {
 // Opening these while signed in moves on to the student's page. The landing page (/) is for everyone.
 const ENTRY_PATHS = new Set([PATHS.invite, PATHS.signin])
 
+// Firebase sign-in errors worth another try. Any other one means the saved sign-in is dead.
+const PASSING_AUTH_ERRORS = new Set(['auth/network-request-failed', 'auth/too-many-requests', 'auth/internal-error', 'auth/timeout'])
+const isDeadSession = (err) =>
+  err.status === 401 || (String(err.code || '').startsWith('auth/') && !PASSING_AUTH_ERRORS.has(err.code))
+
 const SessionContext = createContext(null)
 export const useSession = () => useContext(SessionContext)
 
@@ -131,8 +144,11 @@ export function SessionProvider({ children }) {
   const [boostIndex, setBoostIndex] = useState(0)
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
+  const [profileFor, setProfileFor] = useState('') // uid whose profile has loaded, even when it is empty
   const [inviteCode, setInviteCode] = useState('')
   const [inviteLabel, setInviteLabel] = useState('')
+  const [profileError, setProfileError] = useState('')
+  const [profileTry, setProfileTry] = useState(0)
   const [collegeId, setCollegeId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
   const [passoutYear, setPassoutYear] = useState('')
@@ -164,15 +180,16 @@ export function SessionProvider({ children }) {
     }
   }
 
-  /** Where a signed-in student belongs: the campus hub once the profile is done. */
+  /** Where a signed-in student belongs: the campus hub once the profile is done, or the page that sent them to sign in. */
   function homeFor(me) {
-    return me?.collegeId && me?.mobile ? PATHS.campus : PATHS.profile
+    return me?.collegeId && me?.mobile ? afterSignUp() || PATHS.campus : PATHS.profile
   }
 
   /** The landing page's Join: straight to sign-up. Discover, awards and programs come after, in any order. */
   function goJoin() {
     setError('')
     clearNext()
+    clearAfter()
     track('join_click')
     go(INVITE_REQUIRED ? PATHS.invite : PATHS.signin)
   }
@@ -187,6 +204,7 @@ export function SessionProvider({ children }) {
 
   function goLogin() {
     setError('')
+    clearAfter()
     track('log_in_click')
     go(PATHS.signin, { state: { login: true } })
   }
@@ -268,18 +286,21 @@ export function SessionProvider({ children }) {
     if (!user) {
       appliedUserRef.current = null
       setProfile(null)
+      setProfileFor('') // or signing back in would count as loaded, with no profile
       return undefined
     }
     if (!pendingAuthEvent.current && appliedUserRef.current === user.uid && profileRef.current) {
       return undefined
     }
     let alive = true
+    setProfileError('')
     fetchMe()
       .then((data) => {
         if (!alive) return
         const me = data.user
         appliedUserRef.current = user.uid
         applyMe(me)
+        setProfileFor(user.uid)
         setError('')
         const authKind = pendingAuthEvent.current
         if (authKind) {
@@ -293,12 +314,19 @@ export function SessionProvider({ children }) {
           go(homeFor(me), { replace: true })
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (!alive) return
+        // The saved sign-in no longer works (account removed, session ended): drop it, so they can sign in again.
+        if (isDeadSession(err)) {
+          pendingAuthEvent.current = null
+          signOut(auth).catch(() => {})
+        } else setProfileError('Check your connection and try again.')
+      })
     return () => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user])
+  }, [user, profileTry])
 
   useEffect(() => {
     saveState({
@@ -561,6 +589,12 @@ export function SessionProvider({ children }) {
     setAnswers({})
     setQuiz([])
     setIndex(0)
+    // the next person on this device must not get these filled in for them
+    setCollegeId('')
+    setDepartmentId('')
+    setPassoutYear('')
+    setMobile('')
+    setNickname('')
     clearState()
     go(PATHS.landing)
   }
@@ -570,7 +604,8 @@ export function SessionProvider({ children }) {
     pack, colleges, departments, loading, authChecked, error, user, profile,
     inviteCode, inviteLabel, collegeId, departmentId, passoutYear, mobile, nickname, collegeCount, selectedCollege,
     quiz, index, answers, current, answeredCount, boostIndex, liveTrivia, introText, resumable,
-    roleProfile,
+    roleProfile, profileReady: Boolean(user) && profileFor === user.uid,
+    profileError, retryProfile: () => setProfileTry((n) => n + 1),
     // flags
     submitting, busyAuth, confirmingRole,
     // setters for form fields

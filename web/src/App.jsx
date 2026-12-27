@@ -14,10 +14,13 @@ import Program from './screens/Program'
 import Role from './screens/Role'
 import Campus from './screens/Campus'
 import { AwardNominate, Awards } from './screens/Awards'
+import { NOMINATIONS_OPEN } from './lib/medals'
 import CampusPrograms from './screens/CampusPrograms'
 import Mentor from './screens/Mentor'
+import Vote from './screens/Vote'
 import Verify from './screens/Verify'
 import BootScene from './components/BootScene'
+import ProfileWait from './components/ProfileWait'
 import Splash from './components/Splash'
 import './App.css'
 import './duo.css'
@@ -28,9 +31,9 @@ function Boot() {
 
 /** Signed-in students with a finished profile and, for `role`, a picked role. Others go where they belong. */
 function Require({ role = false }) {
-  const { user, profile, homeFor } = useSession()
+  const { user, profile, profileReady, homeFor } = useSession()
   if (!user) return <Navigate to="/" replace />
-  if (!profile) return <Boot />
+  if (!profile) return profileReady ? <Navigate to={homeFor(null)} replace /> : <ProfileWait />
   if (role ? !profile.selectedRole?.id : !profile.collegeId) return <Navigate to={homeFor(profile)} replace />
   return <Outlet />
 }
@@ -73,13 +76,15 @@ function Screens() {
         <Route path="/start/intro" element={<Intro />} />
         <Route path="/quiz" element={<Quiz />} />
         <Route path="/result" element={<Result />} />
+        <Route path="/vote" element={<Vote />} />
+        {!NOMINATIONS_OPEN && <Route path="/campus/awards/*" element={<Navigate to="/vote" replace />} />}
         <Route path="/mentor" element={<Mentor />} />
         <Route path="/verify/:id" element={<Verify />} />
         <Route element={<Require />}>
           <Route path="/campus" element={<Campus />} />
           <Route path="/discover" element={<Discovery />} />
-          <Route path="/campus/awards" element={<Awards />} />
-          <Route path="/campus/awards/:roleId" element={<AwardNominate />} />
+          {NOMINATIONS_OPEN && <Route path="/campus/awards" element={<Awards />} />}
+          {NOMINATIONS_OPEN && <Route path="/campus/awards/:roleId" element={<AwardNominate />} />}
           <Route path="/campus/programs" element={<ProgramProvider key="campus"><CampusPrograms /></ProgramProvider>} />
           <Route path="/role" element={<ProgramProvider key="role"><Role /></ProgramProvider>} />
           <Route path="/me" element={<ProgramProvider key="me"><Me /></ProgramProvider>} />

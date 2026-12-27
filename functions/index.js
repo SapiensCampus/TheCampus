@@ -7,7 +7,7 @@ const express = require("express");
 const cors = require("cors");
 const { DEFAULT_ROLE_MAP, DEFAULT_BOOSTS } = require("./data/defaults");
 const template = require("./data/questions.template.json");
-const { AWARD_YEAR, normalizeNomination, normalizeReview, statusOf } = require("./nominations");
+const { AWARD_YEAR, NOMINATIONS_OPEN, normalizeNomination, normalizeReview, statusOf } = require("./nominations");
 
 setGlobalOptions({ region: "asia-south1" });
 
@@ -786,6 +786,7 @@ router.get("/me/nominations", requireStudent, async (req, res) => {
 
 /** One nomination per student per award: sending again edits it, and an edit goes back to the team for review. */
 router.post("/me/nominations", requireStudent, async (req, res) => {
+  if (!NOMINATIONS_OPEN) fail("Nominations have closed", "nominations_closed", 403);
   const input = normalizeNomination(req.body);
   const { uid, email } = req.student;
   const user = (await USERS.doc(uid).get()).data();
@@ -823,6 +824,23 @@ router.post("/admin/nominations/:id/review", requireAdmin, async (req, res) => {
   await ref.update({ status, ...reviewed });
   res.json({ ok: true, nomination: nominationView(await ref.get()) });
 });
+
+// ——— Student of the Year voting ———
+
+router.use(
+  require("./voting").createVotingRouter({
+    db,
+    stamp: now,
+    requireAdmin,
+    requireStudent,
+    sendPublic,
+    async getVoter({ uid, email }) {
+      const user = (await USERS.doc(uid).get()).data();
+      if (!user?.collegeId || !user?.mobile) fail("Finish your profile first", "profile_required", 403);
+      return { uid, email: user.email || email, displayName: user.displayName || "", collegeName: user.collegeName || "" };
+    },
+  })
+);
 
 // ——— Mentorship program ———
 

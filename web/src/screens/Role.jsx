@@ -143,7 +143,7 @@ export default function Role() {
             <button
               type="button"
               className={`rp-choose${isCurrent ? ' is-current' : ''}`}
-              disabled={Boolean(busy) || checking || locked}
+              disabled={Boolean(busy) || checking || locked} aria-busy={Boolean(busy)}
               onClick={choose}
             >
               <img key={role.id} className="rp-choose-pal" src={mascotFor(role.id)} alt="" width="56" height="56" />

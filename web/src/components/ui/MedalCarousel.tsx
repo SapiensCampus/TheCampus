@@ -37,7 +37,7 @@ export interface MedalCarouselProps {
 /* ------------------------------------------ 3D bits ---------------------------------------- */
 
 /** Procedural studio lighting, so the metal has something to reflect (no HDR files). */
-function makeEnvironment(renderer: THREE.WebGLRenderer) {
+export function makeEnvironment(renderer: THREE.WebGLRenderer) {
   const pmrem = new THREE.PMREMGenerator(renderer)
   const env = new THREE.Scene()
   env.background = new THREE.Color(0x1b1c20)
@@ -68,7 +68,7 @@ function makeEnvironment(renderer: THREE.WebGLRenderer) {
 const FACE = 512
 
 /** The front face: the mascot on a soft disc in the medal's face colour. Repaints once the picture loads. */
-function mascotTexture(src: string, face: string) {
+export function mascotTexture(src: string, face: string) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = FACE
   const ctx = canvas.getContext('2d')!
@@ -98,7 +98,7 @@ function mascotTexture(src: string, face: string) {
 }
 
 /** The back face: the year, set large, with a small line above it. */
-function backTexture(text: string, face: string) {
+export function backTexture(text: string, face: string) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = FACE
   const ctx = canvas.getContext('2d')!
@@ -125,7 +125,7 @@ function backTexture(text: string, face: string) {
 }
 
 // Cross-section of the polished ring (radius, height), spun around the medal's axis.
-const RIM_PROFILE: Array<[number, number]> = [
+export const RIM_PROFILE: Array<[number, number]> = [
   [0.79, 0.05], [0.8, 0.084], [0.826, 0.108], [0.862, 0.116], [0.94, 0.116], [0.976, 0.105], [0.995, 0.08], [1, 0.044],
   [1, -0.044], [0.995, -0.08], [0.976, -0.105], [0.94, -0.116], [0.862, -0.116], [0.826, -0.108], [0.8, -0.084], [0.79, -0.05],
 ]
@@ -237,7 +237,7 @@ function createScene(mount: HTMLDivElement, medals: Medal[], back: string, live:
     if (next !== hovered) {
       hovered = next
       if (next >= 0) coins[next].kickAt = elapsed
-      canvas.style.cursor = next >= 0 ? 'pointer' : ''
+      canvas.style.cursor = next >= 0 ? 'var(--cur-pointer)' : ''
     }
   }
   const onLeave = () => {
@@ -282,6 +282,9 @@ function createScene(mount: HTMLDivElement, medals: Medal[], back: string, live:
   let tiltY = 0
   let raf = 0
   let running = false
+  let ready = false // the shaders have compiled
+  let onScreen = false
+  let gone = false
   const glowColor = coins[live.active]?.glow.clone() ?? new THREE.Color('#ffffff')
 
   const frame = () => {
@@ -350,7 +353,7 @@ function createScene(mount: HTMLDivElement, medals: Medal[], back: string, live:
     renderer.render(scene, camera)
   }
   const start = () => {
-    if (running) return
+    if (running || !ready || !onScreen) return
     running = true
     last = performance.now()
     raf = requestAnimationFrame(frame)
@@ -372,11 +375,22 @@ function createScene(mount: HTMLDivElement, medals: Medal[], back: string, live:
   const ro = new ResizeObserver(resize)
   ro.observe(mount)
   resize()
-  const io = new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop()), { threshold: 0.05 })
+  const io = new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting
+    if (onScreen) start()
+    else stop()
+  }, { threshold: 0.05 })
   io.observe(mount)
-  start()
+  // compile the shaders off the main thread, then start
+  const go = () => {
+    if (gone) return
+    ready = true
+    start()
+  }
+  renderer.compileAsync(scene, camera).then(go, go)
 
   return () => {
+    gone = true
     stop()
     ro.disconnect()
     io.disconnect()

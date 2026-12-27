@@ -30,7 +30,7 @@ function SignIn() {
     <>
       <p>Use the Google account your tribe admin added.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button type="button" className="btn dark lg block" disabled={busy} onClick={google}>
+      <button type="button" className="btn dark lg block" disabled={busy} aria-busy={Boolean(busy)} onClick={google}>
         {busy ? 'Opening Google…' : 'Continue with Google'}
       </button>
     </>
@@ -91,8 +91,8 @@ function ReviewCard({ tribe, student, week, onDone }) {
       {error && <p className="form-error" role="alert">{error}</p>}
       {comment.trim().length < 3 && <p className="muted">Write feedback to send it back.</p>}
       <div className="switch">
-        <button type="button" className="btn dark" disabled={busy} onClick={() => judge('approved')}>Approve</button>
-        <button type="button" className="btn" disabled={busy || comment.trim().length < 3} onClick={() => judge('changes')}>Needs changes</button>
+        <button type="button" className="btn dark" disabled={busy} aria-busy={Boolean(busy)} onClick={() => judge('approved')}>Approve</button>
+        <button type="button" className="btn" disabled={busy || comment.trim().length < 3} aria-busy={Boolean(busy)} onClick={() => judge('changes')}>Needs changes</button>
       </div>
     </li>
   )

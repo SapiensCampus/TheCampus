@@ -128,3 +128,11 @@ export async function downloadGoalFile(tribeId, uid, week, fileName) {
 export const listNominations = () => request('/api/admin/nominations')
 export const reviewNomination = (id, status) =>
   request(`/api/admin/nominations/${encodeURIComponent(id)}/review`, { method: 'POST', body: JSON.stringify({ status }) })
+
+export const getVoting = () => request('/api/admin/voting')
+export const saveVotingWindow = (body) => request('/api/admin/voting/window', { method: 'PUT', body: JSON.stringify(body) })
+export const saveNominees = (nominees) =>
+  request('/api/admin/voting/nominees', { method: 'POST', body: JSON.stringify({ nominees }) })
+export const saveNominee = (id, body) =>
+  request(`/api/admin/voting/nominee${id ? `/${encodeURIComponent(id)}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })
+export const removeNominee = (id) => request(`/api/admin/voting/nominee/${encodeURIComponent(id)}/remove`, { method: 'POST' })

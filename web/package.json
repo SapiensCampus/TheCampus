@@ -7,7 +7,9 @@
     "dev": "vite",
     "dev:local": "vite --mode emulator",
     "emulators": "bash ../scripts/emulators.sh",
-    "build": "vite build && node ./scripts/copy-static-sites.mjs",
+    "build": "vite build && node ./scripts/copy-static-sites.mjs && node ./scripts/awards-page.mjs",
+    "og": "bash ./scripts/og-images.sh",
+    "cursors": "node ./scripts/cursors.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

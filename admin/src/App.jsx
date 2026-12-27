@@ -9,6 +9,7 @@ import ProgramAdmin from './ProgramAdmin'
 import QuestionsAdmin from './QuestionsAdmin'
 import SettingsAdmin from './SettingsAdmin'
 import UsersAdmin from './UsersAdmin'
+import VotingAdmin from './VotingAdmin'
 import { Flash } from './ui'
 import './App.css'
 
@@ -38,6 +39,11 @@ const TABS = [
     id: 'awards', label: 'Awards', mono: 'Student of the Year', title: 'Award nominations', sticker: 'Self-nominated ✳', mint: true,
     desc: 'Students who nominated themselves for each of the six awards, with their proof link and notes.',
     render: () => <NominationsAdmin />,
+  },
+  {
+    id: 'voting', label: 'Voting', mono: 'Sapiens Awards 2026', title: 'Award voting', sticker: 'One vote each ✳',
+    desc: 'When voting runs, the nominees on the ballot and the votes so far. Students never see the counts.',
+    render: () => <VotingAdmin />,
   },
   {
     id: 'colleges', label: 'Colleges', mono: 'Directory', title: 'Colleges & departments', sticker: 'Campus map ✳',

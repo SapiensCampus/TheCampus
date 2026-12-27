@@ -1,0 +1,164 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&display=block" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #160b02; color: #fff6e2; font-family: Archivo, sans-serif; }
+  canvas { position: absolute; inset: 0; width: 1200px; height: 630px; }
+  /* a pool of shade behind the words, so they read over any highlight */
+  .shade { position: absolute; inset: 0; background: radial-gradient(30% 70% at 50% 50%, #1a0d02e6 40%, #1a0d0280 72%, transparent); }
+  main { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; }
+  .mark { width: 84px; height: 84px; padding: 5px; border-radius: 50%; background: #fff6e2; }
+  h1 { margin-top: 10px; font-size: 184px; font-weight: 800; font-stretch: 62%; line-height: 0.84; letter-spacing: -0.02em; text-align: center; }
+  h1, b { background: linear-gradient(#fffdf7 20%, #ffdf94); -webkit-background-clip: text; color: transparent; padding: 0 12px 16px; }
+  b { margin-top: -10px; padding-bottom: 0; font-size: 90px; font-weight: 500; font-stretch: 112%; line-height: 1; letter-spacing: -0.05em; }
+</style>
+<canvas id="c" width="1200" height="630"></canvas>
+<div class="shade"></div>
+<main>
+  <img class="mark" src="../public/lufy-icon.png" />
+  <h1>Sapiens<br />Awards</h1>
+  <b>2026</b>
+</main>
+<script type="module">
+  // The six awards, one mascot each, as polished gold medals floating among folds of gold ribbon.
+  import * as THREE from '../node_modules/three/build/three.module.js'
+  const W = 1200, H = 630
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  renderer.setPixelRatio(1)
+  renderer.setSize(W, H, false)
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 0.9
+
+  // studio: a dark room with long warm lights, which draw the streaks on the metal
+  const room = new THREE.Scene()
+  room.background = new THREE.Color(0x2a1402)
+  const light = (w, h, power, pos, color) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }))
+    m.position.set(...pos)
+    m.lookAt(0, 0, 0)
+    room.add(m)
+  }
+  light(26, 7, 7, [0, 15, 3], 0xffb84a)
+  light(3, 22, 15, [-15, 3, 7], 0xffe3b0)
+  light(2, 22, 11, [15, 1, 9], 0xffa030)
+  light(9, 3, 16, [5, 9, 14], 0xfff2d8)
+  light(14, 4, 3, [-6, -12, 8], 0xffa628)
+  light(24, 10, 2, [0, 2, -16], 0xffa62a)
+  const scene = new THREE.Scene()
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(room, 0.025).texture
+  scene.background = new THREE.Color(0x3a1d04)
+
+  const gold = new THREE.MeshPhysicalMaterial({ color: 0xffc244, metalness: 1, roughness: 0.17, clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide })
+  const satin = new THREE.MeshPhysicalMaterial({ color: 0xffb02e, metalness: 0.88, roughness: 0.33, side: THREE.DoubleSide })
+
+  // a medal's rim: lip, groove and rounded edge, spun into a ring
+  const profile = new THREE.SplineCurve([[0.7, 0], [0.72, 0.07], [0.76, 0.08], [0.785, 0.035], [0.82, 0.04], [0.86, 0.13], [0.94, 0.15], [0.99, 0.09], [1, 0], [0.99, -0.09], [0.9, -0.14], [0.7, -0.05], [0.7, 0]].map(([x, y]) => new THREE.Vector2(x, y)))
+  const rimGeo = new THREE.LatheGeometry(profile.getPoints(140), 360)
+  const faceGeo = new THREE.CircleGeometry(0.74, 128)
+  const mascotGeo = new THREE.PlaneGeometry(1.34, 1.34)
+  const load = (src) => new Promise((done, fail) => { const i = new Image(); i.onload = () => done(i); i.onerror = fail; i.src = src })
+  const picture = (paint) => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 800
+    paint(c.getContext('2d'))
+    const map = new THREE.CanvasTexture(c)
+    map.colorSpace = THREE.SRGBColorSpace
+    map.anisotropy = 16
+    return map
+  }
+  // Built in layers, so it has real depth: a thick rim, a coloured floor sunk deep inside it, and the mascot
+  // floating at the rim's front edge with its shadow on the floor behind. `cast` is which way that shadow falls.
+  const medal = async (mascot, color, dark, r, pos, rot, cast) => {
+    const img = await load(`../public/mascots/${mascot}.webp`)
+    const floor = picture((g) => {
+      const glow = g.createRadialGradient(400, 340, 0, 400, 400, 400)
+      glow.addColorStop(0, '#fffdf7')
+      glow.addColorStop(0.55, color)
+      glow.addColorStop(1, dark)
+      g.fillStyle = glow
+      g.fillRect(0, 0, 800, 800)
+      g.filter = 'brightness(0) blur(22px) opacity(0.5)'
+      g.drawImage(img, 50 + cast * 60, 105, 700, 700)
+    })
+    const front = picture((g) => g.drawImage(img, 0, 0, 800, 800))
+    const group = new THREE.Group()
+    const ring = new THREE.Mesh(rimGeo, gold)
+    ring.rotation.x = Math.PI / 2
+    ring.scale.y = 2.5
+    const base = new THREE.Mesh(faceGeo, new THREE.MeshPhysicalMaterial({ map: floor, emissiveMap: floor, emissive: 0xffffff, emissiveIntensity: 0.62, roughness: 0.35, clearcoat: 0.6, envMapIntensity: 0.35 }))
+    base.position.z = -0.16
+    const toy = new THREE.Mesh(mascotGeo, new THREE.MeshBasicMaterial({ map: front, transparent: true, alphaTest: 0.02, toneMapped: false, color: 0xf6ecdc }))
+    toy.position.z = 0.34
+    group.add(ring, base, toy)
+    group.scale.setScalar(r)
+    group.position.set(...pos)
+    group.rotation.set(...rot)
+    scene.add(group)
+  }
+  // a wide ribbon that follows a curve and turns as it goes
+  const ribbon = (points, width, from, to) => {
+    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)))
+    const N = 500, M = 40, at = [], index = []
+    const side = new THREE.Vector3(), up = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1)
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, c = curve.getPoint(t), dir = curve.getTangent(t)
+      side.crossVectors(dir, z).normalize()
+      up.crossVectors(side, dir).normalize()
+      const a = from + (to - from) * t
+      for (let j = 0; j <= M; j++) {
+        const s = j / M - 0.5
+        const bow = (0.25 - s * s) * 0.55 * width // the cloth bows across its width
+        const x = s * width
+        const p = c.clone().addScaledVector(side, x * Math.cos(a) - bow * Math.sin(a)).addScaledVector(up, x * Math.sin(a) + bow * Math.cos(a))
+        at.push(p.x, p.y, p.z)
+        if (i < N && j < M) { const k = i * (M + 1) + j; index.push(k, k + 1, k + M + 1, k + 1, k + M + 2, k + M + 1) }
+      }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+    geo.setIndex(index)
+    geo.computeVertexNormals()
+    const cloth = new THREE.Mesh(geo, satin)
+    cloth.position.z = -1.6 // clear of the furthest medals
+    scene.add(cloth)
+  }
+
+  // near, middle and far on each side, all turned towards the title
+  await Promise.all([
+    medal('hackers-fox', '#6cc4ff', '#1d5f94', 1.3, [-3.72, 1.05, 1.2], [0.2, 0.62, 0.1], -1),
+    medal('builders-beaver', '#ffc940', '#a8640c', 1.02, [-3.75, -1.95, 0], [-0.34, 0.5, -0.12], -1),
+    medal('planners-spider', '#ffb347', '#a3560f', 0.95, [-7, -0.75, -2.6], [-0.05, 0.75, 0.08], -1),
+    medal('leaders-wolf', '#ff7fb5', '#a12c62', 1.3, [3.76, -0.98, 1.2], [-0.24, -0.62, 0.1], 1),
+    medal('connectors-dolphin', '#7ee05a', '#2f7d1b', 1.02, [3.75, 1.98, 0], [0.34, -0.5, -0.12], 1),
+    medal('creators-peacock', '#ff8a65', '#a83d1c', 0.95, [7, 1.15, -2.6], [0.05, -0.75, 0.08], 1),
+  ])
+  ribbon([[-13, -0.6, -3.6], [-8, 0.4, -3.4], [-5, 2.6, -3.4], [-2.6, 5.4, -3.6], [-1, 9, -4]], 3, 0.35, 1.9)
+  ribbon([[-15, 12, -8], [-11.4, 7.6, -7.6], [-8.6, 1.8, -7.6], [-10, -5, -8], [-15, -12, -9]], 5, 1.3, 0.3)
+  ribbon([[13, 0.6, -3.6], [8, 0, -3.6], [4.6, -2.4, -3.6], [2, -5.4, -3.8], [0, -9, -4]], 2.8, 0.4, 1.7)
+  ribbon([[-10, -7.5, -3], [-5.4, -4.6, -2.8], [-1.6, -4.2, -3], [1.4, -6.4, -3.4]], 1.8, 0.5, 1.5)
+  ribbon([[1.4, 6, -2.6], [3.4, 3.9, -2.6], [6, 3.4, -3], [10, 5, -4]], 2.2, 1.7, 0.5)
+
+  // depth of field: many renders from points on a lens, averaged
+  const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 60)
+  const out = document.getElementById('c').getContext('2d')
+  const SHOTS = 72, FOCUS = 7.4, LENS = 0.07
+  const sum = new Float32Array(W * H * 3)
+  const grab = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true })
+  for (let i = 0; i < SHOTS; i++) {
+    const r = LENS * Math.sqrt((i + 0.5) / SHOTS), a = i * 2.39996
+    camera.position.set(Math.cos(a) * r, Math.sin(a) * r, FOCUS)
+    camera.lookAt(0, 0, 0)
+    camera.setViewOffset(W, H, (i % 3) / 3 - 0.33, ((i / 3 | 0) % 3) / 3 - 0.33, W, H)
+    renderer.render(scene, camera)
+    grab.drawImage(renderer.domElement, 0, 0)
+    const px = grab.getImageData(0, 0, W, H).data
+    for (let p = 0, q = 0; p < px.length; p += 4) { sum[q++] += px[p]; sum[q++] += px[p + 1]; sum[q++] += px[p + 2] }
+  }
+  const img = out.createImageData(W, H)
+  for (let p = 0, q = 0; p < img.data.length; p += 4) {
+    const grain = (Math.random() - 0.5) * 5
+    img.data[p] = sum[q++] / SHOTS + grain; img.data[p + 1] = sum[q++] / SHOTS + grain; img.data[p + 2] = sum[q++] / SHOTS + grain; img.data[p + 3] = 255
+  }
+  out.putImageData(img, 0, 0)
+</script>

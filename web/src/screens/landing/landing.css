@@ -75,7 +75,7 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
   text-decoration: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: transform 200ms var(--ease), background-color 200ms ease, color 200ms ease, box-shadow 200ms ease;
 }
 
@@ -111,7 +111,7 @@
   background: none;
   color: var(--ink);
   font: 600 15px/1 var(--f);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .ln-round {
@@ -123,7 +123,7 @@
   border-radius: 50%;
   background: #fff;
   color: var(--ink);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: background-color 180ms ease, color 180ms ease, transform 180ms var(--ease);
 }
 
@@ -910,7 +910,7 @@
 
 .ln-game-stage canvas {
   display: block;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   touch-action: manipulation;
 }
 
@@ -968,7 +968,7 @@
   border: 0;
   font: 600 16px/1.3 var(--f);
   color: #fffdf7;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .ln-wordmark {
@@ -1265,7 +1265,7 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
   text-decoration: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: transform 140ms ease, box-shadow 140ms ease;
 }
 
@@ -1982,7 +1982,7 @@
 .sd-st {
   position: absolute;
   width: var(--w, 100px);
-  cursor: grab;
+  cursor: var(--cur-grab);
   touch-action: none;
   user-select: none;
   rotate: var(--r, 0deg);
@@ -1990,7 +1990,7 @@
 }
 
 .sd-st:hover { scale: 1.06; }
-.sd-st.is-drag { z-index: 5; cursor: grabbing; scale: 1.1; }
+.sd-st.is-drag { z-index: 5; cursor: var(--cur-grabbing); scale: 1.1; }
 
 .sd-st img,
 .sd-st svg {
@@ -2273,7 +2273,7 @@
   border-radius: 50%;
   background: var(--yb);
   color: var(--ink);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: transform 140ms ease, box-shadow 140ms ease;
 }
 
@@ -2334,7 +2334,7 @@
   font: 700 17px/1.2 var(--f);
   text-align: left;
   text-decoration: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .fn-menu a:hover,
@@ -2354,7 +2354,7 @@
   color: var(--ink);
   font: 800 17px/1 var(--f);
   white-space: nowrap;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: transform 140ms ease, box-shadow 140ms ease;
 }
 
@@ -2452,7 +2452,7 @@
   margin-top: 56px;
   background: var(--tg-bg);
   color: var(--tg-fg);
-  cursor: text;
+  cursor: var(--cur-text);
   overflow: hidden;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -2582,7 +2582,7 @@
 }
 
 /* ——— hero v5: six role tokens in an arc round the headline ——— */
-.sd-field--hero .sd-token { --w: 128px; cursor: grab; }
+.sd-field--hero .sd-token { --w: 128px; cursor: var(--cur-grab); }
 .sd-token .sd-float {
   display: grid;
   place-items: center;
