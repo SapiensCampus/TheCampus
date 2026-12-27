@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useSession } from '../lib/session'
 import { mascotFor } from '../lib/roleAvatars'
 import { ROLES } from '../lib/roles'
+import { NOMINATIONS_OPEN } from '../lib/medals'
 import { useMentorship } from '../components/Mentorship'
 import IkigaiInvite from '../components/IkigaiInvite'
 import CampusShell from '../components/CampusShell'
@@ -24,9 +25,11 @@ export default function Campus() {
       cta: 'Explore roles',
     },
     {
-      to: '/campus/awards', tone: 'yellow', img: '/campus/award.webp', kicker: 'Student of the Year', title: 'Awards',
-      text: 'Six awards, one for each role. Nominate yourself with proof of your work.',
-      cta: 'See the awards',
+      to: NOMINATIONS_OPEN ? '/campus/awards' : '/vote', tone: 'yellow', img: '/campus/award.webp', kicker: 'Student of the Year', title: 'Awards',
+      text: NOMINATIONS_OPEN
+        ? 'Six awards, one for each role. Nominate yourself with proof of your work.'
+        : 'Six awards, one for each role. Meet the nominees and use your one vote.',
+      cta: NOMINATIONS_OPEN ? 'See the awards' : 'See the nominees',
     },
     {
       to: '/campus/programs', tone: 'mint', img: '/campus/cap.webp', kicker: 'Free mentorship', title: 'Programs',
@@ -42,7 +45,7 @@ export default function Campus() {
           <h1 id="cp-h">
             Hi {name}, where to <span className="ln-hand-em ln-tagword ln-tagword--y">today?</span>
           </h1>
-          <p className="ln-lead">Find your role, go for an award, or join a mentorship program.</p>
+          <p className="ln-lead">Find your role, {NOMINATIONS_OPEN ? 'go for an award' : 'vote in the awards'}, or join a mentorship program.</p>
         </div>
         <div className={`cp-me ${role ? `r-${role.id}` : ''}`}>
           <span className="cp-av"><img src={mascotFor(role?.id)} alt="" /></span>

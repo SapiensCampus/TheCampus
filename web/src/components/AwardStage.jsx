@@ -1,9 +1,15 @@
-import { useRef } from 'react'
+import { Suspense, lazy, useRef } from 'react'
 import { AWARD_YEAR, MEDALS } from '../lib/medals'
 import { ROLES } from '../lib/roles'
-import HangingMedal from './ui/HangingMedal'
 import LightRays from './ui/LightRays'
 import '../screens/vote.css'
+
+// The 3D medal brings Three.js with it, so it loads apart from the rest of the app. Opening an awards
+// link starts that download at once, alongside sign-in. If it fails, the flat medal shows.
+const loadMedal = () => import('./ui/HangingMedal')
+const FlatMedal = ({ className, fallback }) => <div className={className} aria-hidden="true"><img src={fallback} alt="" /></div>
+const HangingMedal = lazy(() => loadMedal().catch(() => ({ default: FlatMedal })))
+if (/^#\/(vote|campus\/awards\/?$)/.test(window.location.hash)) loadMedal().catch(() => {})
 
 const coin = (id) => `/campus/coins/${id}.webp`
 
@@ -60,7 +66,9 @@ export default function AwardStage({ roleId, onPick, celebrate = 0, note, aside,
           />
         </div>
         <h1 id="vt-title" className="vt-title">Sapiens Awards {AWARD_YEAR}</h1>
-        <HangingMedal className="vt-medal" medals={MEDALS} active={active} year={String(AWARD_YEAR)} celebrate={celebrate} fallback={coin(roleId)} />
+        <Suspense fallback={null}>
+          <HangingMedal className="vt-medal" medals={MEDALS} active={active} year={String(AWARD_YEAR)} celebrate={celebrate} fallback={coin(roleId)} />
+        </Suspense>
 
         <div className="vt-info">
           <div className="vt-award" aria-live="polite">

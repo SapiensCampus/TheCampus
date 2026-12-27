@@ -14,6 +14,7 @@ import Program from './screens/Program'
 import Role from './screens/Role'
 import Campus from './screens/Campus'
 import { AwardNominate, Awards } from './screens/Awards'
+import { NOMINATIONS_OPEN } from './lib/medals'
 import CampusPrograms from './screens/CampusPrograms'
 import Mentor from './screens/Mentor'
 import Vote from './screens/Vote'
@@ -76,13 +77,14 @@ function Screens() {
         <Route path="/quiz" element={<Quiz />} />
         <Route path="/result" element={<Result />} />
         <Route path="/vote" element={<Vote />} />
+        {!NOMINATIONS_OPEN && <Route path="/campus/awards/*" element={<Navigate to="/vote" replace />} />}
         <Route path="/mentor" element={<Mentor />} />
         <Route path="/verify/:id" element={<Verify />} />
         <Route element={<Require />}>
           <Route path="/campus" element={<Campus />} />
           <Route path="/discover" element={<Discovery />} />
-          <Route path="/campus/awards" element={<Awards />} />
-          <Route path="/campus/awards/:roleId" element={<AwardNominate />} />
+          {NOMINATIONS_OPEN && <Route path="/campus/awards" element={<Awards />} />}
+          {NOMINATIONS_OPEN && <Route path="/campus/awards/:roleId" element={<AwardNominate />} />}
           <Route path="/campus/programs" element={<ProgramProvider key="campus"><CampusPrograms /></ProgramProvider>} />
           <Route path="/role" element={<ProgramProvider key="role"><Role /></ProgramProvider>} />
           <Route path="/me" element={<ProgramProvider key="me"><Me /></ProgramProvider>} />

@@ -1388,7 +1388,9 @@ const Lanyard = ({
       return hits[0] || null;
     };
 
-    const setCursor = (value: string) => {
+    // the site's own cursors, from cursors.css
+    const setCursor = (name: '' | 'grab' | 'grabbing') => {
+      const value = name && `var(--cur-${name})`;
       if (canvas.style.cursor !== value) canvas.style.cursor = value;
     };
 

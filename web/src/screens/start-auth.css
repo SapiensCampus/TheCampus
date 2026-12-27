@@ -102,7 +102,7 @@
   border-radius: 50%;
   background: #fff;
   color: var(--ink);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: background-color 160ms ease, translate 160ms var(--ease);
 }
 .au-back:hover { background: var(--yb); translate: -2px 0; }
@@ -150,7 +150,7 @@
   background: none;
   font: 700 13px var(--f);
   color: var(--ink-soft);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 .au-eye:hover { color: var(--ink); }
 .au-code { font-weight: 800 !important; letter-spacing: 0.16em; text-transform: uppercase; }
@@ -178,7 +178,7 @@
   border: 2px solid var(--ink);
   border-radius: 14px;
   font: 700 16px var(--f);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: translate 160ms var(--ease), box-shadow 160ms var(--ease), background-color 160ms ease;
 }
 .au-btn.is-ink { background: var(--ink); color: #fff; }
@@ -186,7 +186,7 @@
 .au-btn.is-soft { margin-top: 12px; border-color: transparent; background: #f1efe9; color: var(--ink); }
 .au-btn.is-soft:hover:not(:disabled) { background: #e8e5dc; }
 .au-btn:active:not(:disabled) { translate: 0 1px; box-shadow: none; }
-.au-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.au-btn:disabled { opacity: 0.5; cursor: var(--cur-no); }
 .au-btn svg { width: 20px; height: 20px; }
 
 .au-switch { margin: 26px 0 0; font-size: 15px; color: var(--ink-soft); }
@@ -197,7 +197,7 @@
   color: var(--ink);
   font: inherit;
   font-weight: 800;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   text-decoration: underline;
   text-decoration-color: var(--yb);
   text-decoration-thickness: 3px;
@@ -257,7 +257,7 @@
   color: var(--ink);
   font: inherit;
   font-weight: 800;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   text-decoration: underline;
   text-decoration-color: var(--yb);
   text-decoration-thickness: 3px;

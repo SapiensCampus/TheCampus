@@ -4,6 +4,9 @@ import { mascotFor } from './roleAvatars'
 // Student of the Year runs per year; the back of each medal carries it.
 export const AWARD_YEAR = 2026
 
+// Closed for 2026: the awards pages lead to the voting instead. Keep in step with NOMINATIONS_OPEN in functions/nominations.js.
+export const NOMINATIONS_OPEN = false
+
 // Each award's medal: a polished rim, a darker body and the glow behind it, in the role's colours.
 const METALS = {
   builders: { rim: '#f4d27a', face: '#b88a2a', glow: '#ffc940' },

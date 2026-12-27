@@ -74,7 +74,7 @@ export function Finished({ tribeId, completion }) {
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
           {missing && <p className="muted">{missing}</p>}
-          <button type="submit" className="btn dark lg block" disabled={busy || Boolean(missing)}>
+          <button type="submit" className="btn dark lg block" disabled={busy || Boolean(missing)} aria-busy={Boolean(busy)}>
             {busy ? 'Saving…' : certificate ? 'Save address' : 'Get my certificate'}
           </button>
         </form>

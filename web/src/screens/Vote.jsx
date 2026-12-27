@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { castVote, fetchBallot } from '../lib/api'
 import { ROLES, awardTitle } from '../lib/roles'
-import { isStacked } from '../lib/medals'
+import { NOMINATIONS_OPEN, isStacked } from '../lib/medals'
 import { mascotFor } from '../lib/roleAvatars'
 import { clearAfter, setAfter, useSession } from '../lib/session'
 import { istTime, phaseAt, timeLeft } from '../lib/voting'
@@ -106,7 +106,7 @@ function Ballot() {
   const mine = vote && data.nominees.find((n) => n.id === vote.nomineeId)
 
   return (
-    <CampusShell night wide back={['/campus/awards', 'Awards']}>
+    <CampusShell night wide back={NOMINATIONS_OPEN ? ['/campus/awards', 'Awards'] : ['/campus', 'Campus']}>
       <AwardStage
         roleId={roleId}
         onPick={pick}
@@ -273,7 +273,7 @@ function Confirm({ n, onClose, onVoted, onStale }) {
       {error && <p className="cp-error" role="alert">{error}</p>}
       <div className="vt-ask-acts">
         <button type="button" className="cp-cta light" disabled={busy} onClick={() => box.current.close()}>Go back</button>
-        <button type="button" className="cp-cta" disabled={busy} onClick={send}>{busy ? 'Sending…' : 'Cast my vote'} <Arrow /></button>
+        <button type="button" className="cp-cta" disabled={busy} aria-busy={Boolean(busy)} onClick={send}>{busy ? 'Sending…' : 'Cast my vote'} <Arrow /></button>
       </div>
     </dialog>
   )

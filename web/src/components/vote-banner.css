@@ -79,7 +79,7 @@
 .vb .nb-btn:active { box-shadow: none; }
 .vb-close {
   position: absolute; top: -18px; right: -14px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
-  border: var(--bw) solid var(--ink); border-radius: 50%; background: #fff; color: var(--ink); cursor: pointer;
+  border: var(--bw) solid var(--ink); border-radius: 50%; background: #fff; color: var(--ink); cursor: var(--cur-pointer);
   box-shadow: 0 0 0 3px var(--bg); transition: scale 160ms var(--ease);
 }
 .vb-close::after { content: ''; position: absolute; inset: -7px; } /* a 44px touch target */

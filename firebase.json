@@ -36,6 +36,18 @@
           }
         },
         {
+          "source": "/vote",
+          "destination": "/awards.html"
+        },
+        {
+          "source": "/campus/awards",
+          "destination": "/awards.html"
+        },
+        {
+          "source": "/campus/awards/**",
+          "destination": "/awards.html"
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }

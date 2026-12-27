@@ -47,7 +47,7 @@ select {
 }
 
 button {
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 a {
@@ -132,7 +132,7 @@ h3 {
 
 .btn:disabled {
   opacity: 0.55;
-  cursor: not-allowed;
+  cursor: var(--cur-no);
 }
 
 .btn.dark {
@@ -567,7 +567,7 @@ h3 {
   align-items: center;
   padding: 10px 14px;
   font-weight: 700;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .faq details p {
@@ -1284,7 +1284,7 @@ html.splash-hold :is(.sd-hero, .hp-row) *::after {
 .combo::after { content: "▾"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .field .combo input, .field .combo select { padding-right: 40px; }
 .combo-list { list-style: none; margin: 4px 0 0; padding: 0; max-height: 40vh; overflow-y: auto; border: var(--b); background: var(--paper); }
-.combo-list li { padding: 12px 14px; cursor: pointer; }
+.combo-list li { padding: 12px 14px; cursor: var(--cur-pointer); }
 .combo-list li[aria-selected="true"], .combo-list li:hover { background: var(--mint); }
 
 .form-error {
@@ -1499,7 +1499,7 @@ html.splash-hold :is(.sd-hero, .hp-row) *::after {
 .role-brief .top h2 { margin: 0 0 6px; }
 .role-brief .top p, .role-brief details p { margin: 0 0 6px; }
 .role-brief details { border-top: var(--b); padding: 0 16px; }
-.role-brief summary { cursor: pointer; font-weight: 700; padding: 14px 0; }
+.role-brief summary { cursor: var(--cur-pointer); font-weight: 700; padding: 14px 0; }
 .role-brief details[open] { padding-bottom: 14px; }
 .role-brief details .jobs { padding: 6px 0 0; }
 .role-brief ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }

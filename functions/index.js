@@ -7,7 +7,7 @@ const express = require("express");
 const cors = require("cors");
 const { DEFAULT_ROLE_MAP, DEFAULT_BOOSTS } = require("./data/defaults");
 const template = require("./data/questions.template.json");
-const { AWARD_YEAR, normalizeNomination, normalizeReview, statusOf } = require("./nominations");
+const { AWARD_YEAR, NOMINATIONS_OPEN, normalizeNomination, normalizeReview, statusOf } = require("./nominations");
 
 setGlobalOptions({ region: "asia-south1" });
 
@@ -786,6 +786,7 @@ router.get("/me/nominations", requireStudent, async (req, res) => {
 
 /** One nomination per student per award: sending again edits it, and an edit goes back to the team for review. */
 router.post("/me/nominations", requireStudent, async (req, res) => {
+  if (!NOMINATIONS_OPEN) fail("Nominations have closed", "nominations_closed", 403);
   const input = normalizeNomination(req.body);
   const { uid, email } = req.student;
   const user = (await USERS.doc(uid).get()).data();

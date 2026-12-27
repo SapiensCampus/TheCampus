@@ -99,7 +99,7 @@ function ApplyForm({ programId, questions = [] }) {
       ))}
       {error && <p className="form-error" role="alert">{error}</p>}
       {missing && <p className="muted">{missing}</p>}
-      <button type="submit" className="btn dark lg block" disabled={busy || Boolean(missing)}>
+      <button type="submit" className="btn dark lg block" disabled={busy || Boolean(missing)} aria-busy={Boolean(busy)}>
         {busy ? 'Applying…' : 'Apply'}
       </button>
     </form>
@@ -235,7 +235,7 @@ function SendForm({ tribeId, week }) {
       )}
       {tooBig && <p className="form-error" role="alert">That file is over 10 MB. Choose a smaller one, or send a link.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button type="submit" className="btn dark lg block" disabled={busy || !ready}>
+      <button type="submit" className="btn dark lg block" disabled={busy || !ready} aria-busy={Boolean(busy)}>
         {busy ? 'Sending…' : 'Send for review'}
       </button>
     </form>

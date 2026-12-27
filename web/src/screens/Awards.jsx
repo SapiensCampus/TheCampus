@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { fetchNominations, saveNomination } from '../lib/api'
 import { ROLES, awardTitle } from '../lib/roles'
@@ -7,7 +7,9 @@ import { useSession } from '../lib/session'
 import CampusShell from '../components/CampusShell'
 import { Arrow } from './landing/icons'
 import AwardStage from '../components/AwardStage'
-import MedalCarousel from '../components/ui/MedalCarousel'
+
+// loads apart from the rest of the app, because Three.js comes with it
+const MedalCarousel = lazy(() => import('../components/ui/MedalCarousel').catch(() => ({ default: () => <div className="mc" /> })))
 
 const VoteLink = () => <Link to="/vote" className="cp-soon">See the voting</Link>
 
@@ -117,7 +119,9 @@ export function AwardNominate() {
       <div className={`an r-${role.id}`}>
         <section className="an-award" aria-label={awardTitle(role)}>
           <div className="aw-stage-col an-stage">
-            <MedalCarousel medals={[medal]} active={0} onPick={() => {}} back={String(AWARD_YEAR)} celebrate={sent ? 1 : 0} />
+            <Suspense fallback={<div className="mc" />}>
+              <MedalCarousel medals={[medal]} active={0} onPick={() => {}} back={String(AWARD_YEAR)} celebrate={sent ? 1 : 0} />
+            </Suspense>
           </div>
           <div className="an-about">
             <p className="aw-kicker">Student of the Year {AWARD_YEAR}</p>
@@ -189,7 +193,7 @@ export function AwardNominate() {
               <small className="an-num">{notes.length}/500</small>
             </label>
             {error && <p className="cp-error" role="alert">{error}</p>}
-            <button type="submit" className="cp-cta an-submit" disabled={busy || !mine}>
+            <button type="submit" className="cp-cta an-submit" disabled={busy || !mine} aria-busy={Boolean(busy)}>
               {busy ? 'Saving…' : saved ? 'Update nomination' : 'Nominate me'} <Arrow />
             </button>
             <p className="an-foot">The campus team reviews every nomination.</p>

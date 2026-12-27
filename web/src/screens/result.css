@@ -13,7 +13,7 @@
 .rs-hero mark { padding: 2px 16px 6px; color: var(--ink); background: var(--yb); border-radius: 16px; rotate: -2deg; animation: rs-pop 520ms cubic-bezier(.3, 1.7, .5, 1) 340ms both; }
 .rs-hero span + span mark { rotate: 2deg; animation-delay: 440ms; }
 .rs-lead { max-width: 40ch; margin: 18px 0 0; font-size: 16px; line-height: 1.5; color: #fffdf7cc; }
-.rs-again { margin-top: 18px; padding: 8px 4px; font: 800 14px var(--f); color: #fffdf7; background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.rs-again { margin-top: 18px; padding: 8px 4px; font: 800 14px var(--f); color: #fffdf7; background: none; border: 0; cursor: var(--cur-pointer); text-decoration: underline; text-underline-offset: 4px; }
 @keyframes rs-pop { from { opacity: 0; scale: 0.4; } }
 
 .rs-confetti i { position: absolute; top: -20px; left: calc(var(--n) * 5.6% + 2%); width: 10px; height: 16px; border-radius: 3px; background: var(--yb); animation: rs-fall 2.6s cubic-bezier(.3, .5, .6, 1) calc(var(--n) * 70ms) both; }

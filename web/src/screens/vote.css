@@ -52,7 +52,7 @@
 .vt-cats { position: sticky; z-index: 20; top: 90px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; box-sizing: border-box; width: min(1240px, calc(100% - 32px)); height: 88px; margin: 0 auto 16px; padding: 6px; border: 1px solid var(--edge); border-radius: 22px; background: #141419f2; }
 .vt-cat {
   position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; padding: 0 8px;
-  border: 0; border-radius: 16px; background: none; color: var(--ink-soft); font: 700 17px/1.1 var(--f); cursor: pointer;
+  border: 0; border-radius: 16px; background: none; color: var(--ink-soft); font: 700 17px/1.1 var(--f); cursor: var(--cur-pointer);
   transition: background-color 200ms ease, color 200ms ease;
 }
 .vt-cat img { width: 56px; height: 56px; object-fit: contain; filter: brightness(0.6); transition: scale 400ms var(--ease), filter 300ms ease; }
@@ -106,7 +106,7 @@
 .vt-body h3 { margin: 0; font-size: 23px; line-height: 1.15; letter-spacing: -0.03em; overflow-wrap: anywhere; }
 .vt-body p { margin: -4px 0 4px; font-size: 16px; line-height: 1.4; color: var(--ink-soft); }
 .vt-body > a { margin-top: auto; }
-.night .vt-vote:disabled { --ink: #fffdf7b8; border-color: transparent; background: #fffdf714; box-shadow: none; translate: none; cursor: not-allowed; }
+.night .vt-vote:disabled { --ink: #fffdf7b8; border-color: transparent; background: #fffdf714; box-shadow: none; translate: none; cursor: var(--cur-no); }
 .night .vt-vote:not(:disabled) { animation: vt-unlock 700ms var(--ease); }
 @keyframes vt-unlock { from { scale: 0.92; box-shadow: 0 0 0 0 var(--yb); } to { scale: 1; box-shadow: 0 0 0 16px transparent; } }
 

@@ -237,7 +237,7 @@ function createScene(mount: HTMLDivElement, medals: Medal[], back: string, live:
     if (next !== hovered) {
       hovered = next
       if (next >= 0) coins[next].kickAt = elapsed
-      canvas.style.cursor = next >= 0 ? 'pointer' : ''
+      canvas.style.cursor = next >= 0 ? 'var(--cur-pointer)' : ''
     }
   }
   const onLeave = () => {
@@ -282,6 +282,9 @@ function createScene(mount: HTMLDivElement, medals: Medal[], back: string, live:
   let tiltY = 0
   let raf = 0
   let running = false
+  let ready = false // the shaders have compiled
+  let onScreen = false
+  let gone = false
   const glowColor = coins[live.active]?.glow.clone() ?? new THREE.Color('#ffffff')
 
   const frame = () => {
@@ -350,7 +353,7 @@ function createScene(mount: HTMLDivElement, medals: Medal[], back: string, live:
     renderer.render(scene, camera)
   }
   const start = () => {
-    if (running) return
+    if (running || !ready || !onScreen) return
     running = true
     last = performance.now()
     raf = requestAnimationFrame(frame)
@@ -372,11 +375,22 @@ function createScene(mount: HTMLDivElement, medals: Medal[], back: string, live:
   const ro = new ResizeObserver(resize)
   ro.observe(mount)
   resize()
-  const io = new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop()), { threshold: 0.05 })
+  const io = new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting
+    if (onScreen) start()
+    else stop()
+  }, { threshold: 0.05 })
   io.observe(mount)
-  start()
+  // compile the shaders off the main thread, then start
+  const go = () => {
+    if (gone) return
+    ready = true
+    start()
+  }
+  renderer.compileAsync(scene, camera).then(go, go)
 
   return () => {
+    gone = true
     stop()
     ro.disconnect()
     io.disconnect()

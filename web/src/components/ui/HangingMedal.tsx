@@ -7,61 +7,62 @@ import { RIM_PROFILE, backTexture, makeEnvironment, mascotTexture, type Medal } 
 // screen. It swings when the pointer sweeps past, spins into the next award when the category
 // changes, and throws gold confetti when a vote is cast.
 
-const TEXT = 2048
+const TEXT = 1024 // the medal is under 800 device pixels wide on most screens
+const PX = TEXT / 2048 // the sizes below were drawn for a 2048 square
 const FACE_FONT = 'Archivo, "Arial Narrow", system-ui, sans-serif'
 
+/** Paint now, and once more when the award font arrives if it isn't here yet. */
+function paintWithFont(font: string, paint: () => void) {
+  paint()
+  if (document.fonts && !document.fonts.check(font)) document.fonts.load(font).then(paint).catch(() => {})
+}
+
 /** The engraved band between the rim and the mascot: words round the circle over a dotted ground. */
-function bandTextures(rim: string, face: string, year: string) {
-  const draw = (ground: string, dots: string, words: string) => {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = TEXT
-    const ctx = canvas.getContext('2d')!
-    const texture = new THREE.CanvasTexture(canvas)
-    texture.anisotropy = 8
-    const paint = () => {
-      const c = TEXT / 2
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.fillStyle = ground
-      ctx.fillRect(0, 0, TEXT, TEXT)
-      ctx.fillStyle = dots
-      for (let ring = 0; ring < 3; ring++) {
-        const r = [c * 0.73, c * 0.945, c * 0.975][ring]
-        for (let i = 0; i < 150; i++) {
-          const a = (i / 150) * Math.PI * 2
-          ctx.beginPath()
-          ctx.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, 8, 0, Math.PI * 2)
-          ctx.fill()
-        }
+function bandTexture(ground: string, dots: string, words: string, year: string) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = TEXT
+  const ctx = canvas.getContext('2d')!
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.anisotropy = 8
+  const font = `800 condensed ${216 * PX}px ${FACE_FONT}`
+  paintWithFont(font, () => {
+    const c = TEXT / 2
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.fillStyle = ground
+    ctx.fillRect(0, 0, TEXT, TEXT)
+    ctx.fillStyle = dots
+    for (let ring = 0; ring < 3; ring++) {
+      const r = [c * 0.73, c * 0.945, c * 0.975][ring]
+      for (let i = 0; i < 150; i++) {
+        const a = (i / 150) * Math.PI * 2
+        ctx.beginPath()
+        ctx.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, 8 * PX, 0, Math.PI * 2)
+        ctx.fill()
       }
-      ctx.fillStyle = words
-      ctx.font = `800 condensed 216px ${FACE_FONT}`
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      // the name over the top, the year along the bottom, both the right way up
-      const arc = (text: string, middle: number, dir: 1 | -1) => {
-        const r = c * 0.838
-        const chars = [...text]
-        const widths = chars.map((ch) => (ctx.measureText(ch).width + 20) / r)
-        let at = middle - (dir * widths.reduce((a, b) => a + b, 0)) / 2
-        chars.forEach((ch, i) => {
-          const a = at + (dir * widths[i]) / 2
-          ctx.setTransform(1, 0, 0, 1, c + Math.cos(a) * r, c + Math.sin(a) * r)
-          ctx.rotate(a + (dir * Math.PI) / 2)
-          ctx.fillText(ch, 0, 0)
-          at += dir * widths[i]
-        })
-      }
-      arc('SAPIENS  AWARDS', -Math.PI / 2, 1)
-      arc(`✦  ${year}  ✦`, Math.PI / 2, -1)
-      texture.needsUpdate = true
     }
-    paint()
-    document.fonts?.load('800 condensed 216px Archivo').then(paint).catch(() => {})
-    return texture
-  }
-  const map = draw(face, rim, '#fffaf0')
-  map.colorSpace = THREE.SRGBColorSpace
-  return { map, bump: draw('#000000', '#777777', '#ffffff') }
+    ctx.fillStyle = words
+    ctx.font = font
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    // the name over the top, the year along the bottom, both the right way up
+    const arc = (text: string, middle: number, dir: 1 | -1) => {
+      const r = c * 0.838
+      const chars = [...text]
+      const widths = chars.map((ch) => (ctx.measureText(ch).width + 20 * PX) / r)
+      let at = middle - (dir * widths.reduce((a, b) => a + b, 0)) / 2
+      chars.forEach((ch, i) => {
+        const a = at + (dir * widths[i]) / 2
+        ctx.setTransform(1, 0, 0, 1, c + Math.cos(a) * r, c + Math.sin(a) * r)
+        ctx.rotate(a + (dir * Math.PI) / 2)
+        ctx.fillText(ch, 0, 0)
+        at += dir * widths[i]
+      })
+    }
+    arc('SAPIENS  AWARDS', -Math.PI / 2, 1)
+    arc(`✦  ${year}  ✦`, Math.PI / 2, -1)
+    texture.needsUpdate = true
+  })
+  return texture
 }
 
 /** Woven ribbon in greys, so the material's colour can tint it. */
@@ -73,7 +74,8 @@ function ribbonTexture(year: string) {
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 8
-  const paint = () => {
+  const font = `800 condensed 108px ${FACE_FONT}`
+  paintWithFont(font, () => {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.fillStyle = '#5c5c5c'
     ctx.fillRect(0, 0, 256, 2048)
@@ -85,15 +87,13 @@ function ribbonTexture(year: string) {
     ctx.translate(128, 1024)
     ctx.rotate(-Math.PI / 2)
     ctx.fillStyle = '#ffffff'
-    ctx.font = `800 condensed 108px ${FACE_FONT}`
+    ctx.font = font
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(`SAPIENS ✦ ${year}`, -512, 4)
     ctx.fillText(`SAPIENS ✦ ${year}`, 512, 4)
     texture.needsUpdate = true
-  }
-  paint()
-  document.fonts?.load('800 condensed 108px Archivo').then(paint).catch(() => {})
+  })
   return texture
 }
 
@@ -144,6 +144,8 @@ function createScene(mount: HTMLDivElement, medals: Medal[], year: string, live:
   const swivelGeo = keep(new THREE.LatheGeometry(swivelShape.getPoints(72).reverse(), 48))
   const claspGeo = keep(new THREE.CapsuleGeometry(0.075, 0.62, 10, 28))
 
+  let shown = live.active
+
   /* pivot (top of the screen) > hang (falls in) > medal */
   const pivot = new THREE.Group()
   const holder = new THREE.Group()
@@ -158,12 +160,21 @@ function createScene(mount: HTMLDivElement, medals: Medal[], year: string, live:
   lean.add(drop)
   holder.add(lean)
 
-  const coins = medals.map((m, i) => {
+  const tones = medals.map((m) => ({ glow: new THREE.Color(m.metal.glow), rim: new THREE.Color(m.metal.rim) }))
+  const bump = keep(bandTexture('#000000', '#777777', '#ffffff', year)) // the engraving is the same on every medal
+
+  // A medal is made the first time it is needed; the ones not on show are made later, while the page is idle.
+  const coins: Array<THREE.Group | undefined> = []
+  const coinFor = (i: number) => {
+    const made = coins[i]
+    if (made) return made
+    const m = medals[i]
     const { rim, face } = m.metal
     const rimMat = keep(new THREE.MeshPhysicalMaterial({ color: rim, metalness: 1, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide }))
     const bodyMat = keep(new THREE.MeshPhysicalMaterial({ color: face, metalness: 1, roughness: 0.4 }))
-    const band = bandTextures(rim, face, year)
-    const bandMat = keep(new THREE.MeshPhysicalMaterial({ map: keep(band.map), bumpMap: keep(band.bump), bumpScale: 1.2, metalness: 0.85, roughness: 0.32 }))
+    const band = keep(bandTexture(face, rim, '#fffaf0', year))
+    band.colorSpace = THREE.SRGBColorSpace
+    const bandMat = keep(new THREE.MeshPhysicalMaterial({ map: band, bumpMap: bump, bumpScale: 1.2, metalness: 0.85, roughness: 0.32 }))
     const faceMat = keep(new THREE.MeshPhysicalMaterial({ map: keep(mascotTexture(m.image, face)), metalness: 0, roughness: 0.6, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.45 }))
     const backMat = keep(new THREE.MeshPhysicalMaterial({ map: keep(backTexture(year, rim)), metalness: 0.4, roughness: 0.35, clearcoat: 1 }))
     const coin = new THREE.Group()
@@ -180,15 +191,17 @@ function createScene(mount: HTMLDivElement, medals: Medal[], year: string, live:
     backMesh.position.z = -0.054
     backMesh.rotation.y = Math.PI
     coin.add(rimMesh, body, bandMesh, faceMesh, lip, backMesh)
-    coin.visible = i === live.active
+    coin.visible = i === shown
     coin.scale.setScalar(1.18)
     coin.position.y = -0.18 // grows down from the swivel
     drop.add(coin)
-    return { coin, glow: new THREE.Color(m.metal.glow), rim: new THREE.Color(rim) }
-  })
+    coins[i] = coin
+    return coin
+  }
+  coinFor(live.active)
 
   // the swivel and bar that join the medal to the ribbon
-  const metal = keep(new THREE.MeshPhysicalMaterial({ color: coins[live.active].rim.clone(), metalness: 1, roughness: 0.18, clearcoat: 1 }))
+  const metal = keep(new THREE.MeshPhysicalMaterial({ color: tones[live.active].rim.clone(), metalness: 1, roughness: 0.18, clearcoat: 1 }))
   drop.add(new THREE.Mesh(swivelGeo, metal))
   const clasp = new THREE.Mesh(claspGeo, metal)
   clasp.rotation.z = Math.PI / 2
@@ -213,7 +226,7 @@ function createScene(mount: HTMLDivElement, medals: Medal[], year: string, live:
     return geo
   })
   const ribbonMap = keep(ribbonTexture(year))
-  const ribbonMat = keep(new THREE.MeshPhysicalMaterial({ map: ribbonMap, color: coins[live.active].glow.clone(), roughness: 0.62, metalness: 0, sheen: 0.6, sheenRoughness: 0.5, side: THREE.DoubleSide, envMapIntensity: 0.55 }))
+  const ribbonMat = keep(new THREE.MeshPhysicalMaterial({ map: ribbonMap, color: tones[live.active].glow.clone(), roughness: 0.62, metalness: 0, sheen: 0.6, sheenRoughness: 0.5, side: THREE.DoubleSide, envMapIntensity: 0.55 }))
   const bands = ribbonGeos.map((geo) => {
     const strip = new THREE.Mesh(geo, ribbonMat)
     strip.position.y = CLASP
@@ -245,7 +258,6 @@ function createScene(mount: HTMLDivElement, medals: Medal[], year: string, live:
   let flakesUntil = 0
 
   /* ----- loop ----- */
-  let shown = live.active
   let lastActive = live.active
   let lastCelebrate = live.celebrate
   let elapsed = 0
@@ -318,16 +330,16 @@ function createScene(mount: HTMLDivElement, medals: Medal[], year: string, live:
     const spin = calm ? 0 : (1 - (1 - p) ** 3) * Math.PI * 2
     // swap the medal while it is edge-on
     if (shown !== live.active && (calm || spin > Math.PI / 2)) {
-      coins[shown].coin.visible = false
+      coinFor(shown).visible = false
       shown = live.active
-      coins[shown].coin.visible = true
+      coinFor(shown).visible = true
     }
-    const coin = coins[shown].coin
+    const coin = coinFor(shown)
     coin.rotation.y = spin + (calm ? -0.2 : -0.2 + lookX * 0.35 + Math.sin(elapsed * 0.7) * 0.16 + speed * 0.8)
     lean.rotation.x = -0.04 - lookY * 0.08
     bands.forEach((strip) => (strip.rotation.z = -speed * 0.05))
 
-    const tone = coins[live.active]
+    const tone = tones[live.active]
     const k = calm ? 1 : ease(5)
     ribbonMat.color.lerp(tone.glow, k)
     metal.color.lerp(tone.rim, k)
@@ -362,15 +374,35 @@ function createScene(mount: HTMLDivElement, medals: Medal[], year: string, live:
 
   let raf = 0
   let running = false
+  let ready = false // the shaders have compiled
+  let onScreen = false
+  let gone = false
+
+  // Slow graphics: draw fewer pixels, a step at a time, until the medal swings smoothly.
+  let ratio = Math.min(window.devicePixelRatio || 1, 2)
+  let slow = 0
+  let timed = 0
+  const adapt = (ms: number) => {
+    if (elapsed < 2 || ratio <= 1 || ms > 250) return
+    timed++
+    if (ms > 24) slow++
+    if (timed < 60) return
+    if (slow > 30) {
+      ratio = Math.max(1, ratio - 0.35)
+      renderer.setPixelRatio(ratio)
+    }
+    timed = slow = 0
+  }
   const frame = () => {
     raf = requestAnimationFrame(frame)
     const time = performance.now()
+    adapt(time - last)
     const dt = Math.min((time - last) / 1000, 0.033)
     last = time
     draw(dt)
   }
   const start = () => {
-    if (running) return
+    if (running || !ready || !onScreen) return
     running = true
     last = performance.now()
     raf = requestAnimationFrame(frame)
@@ -394,10 +426,36 @@ function createScene(mount: HTMLDivElement, medals: Medal[], year: string, live:
   const ro = new ResizeObserver(resize)
   ro.observe(mount)
   resize()
-  const io = new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop()))
+  const io = new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting
+    if (onScreen) start()
+    else stop()
+  })
   io.observe(mount)
 
+  // Make the other medals one by one in idle time, textures uploaded, so picking one never stalls.
+  const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 60))
+  const makeRest = () => {
+    const next = gone ? -1 : medals.findIndex((_, i) => !coins[i])
+    if (next < 0) return
+    coinFor(next).traverse((part) => {
+      const map = ((part as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined)?.map
+      if (map) renderer.initTexture(map)
+    })
+    idle(makeRest)
+  }
+
+  // compile the shaders off the main thread, then let the medal drop
+  const go = () => {
+    if (gone) return
+    ready = true
+    start()
+    window.setTimeout(() => idle(makeRest), 1500)
+  }
+  renderer.compileAsync(scene, camera).then(go, go)
+
   return () => {
+    gone = true
     stop()
     ro.disconnect()
     io.disconnect()

@@ -36,4 +36,7 @@ function normalizeReview(input = {}) {
   return { status };
 }
 
-module.exports = { AWARD_ROLES, AWARD_YEAR, NOMINATION_STATUSES, normalizeNomination, normalizeReview, statusOf };
+/** Closed for 2026. Keep in step with NOMINATIONS_OPEN in web/src/lib/medals.js. */
+const NOMINATIONS_OPEN = false;
+
+module.exports = { AWARD_ROLES, AWARD_YEAR, NOMINATIONS_OPEN, NOMINATION_STATUSES, normalizeNomination, normalizeReview, statusOf };
