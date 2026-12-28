@@ -7,6 +7,7 @@ const express = require("express");
 const cors = require("cors");
 const { DEFAULT_ROLE_MAP, DEFAULT_BOOSTS } = require("./data/defaults");
 const template = require("./data/questions.template.json");
+const { nameKey, approveCollege } = require("./colleges");
 const { AWARD_YEAR, NOMINATIONS_OPEN, normalizeNomination, normalizeReview, statusOf } = require("./nominations");
 
 setGlobalOptions({ region: "asia-south1" });
@@ -611,14 +612,6 @@ router.delete("/admin/invites/:code", requireAdmin, async (req, res) => {
 
 // ——— Admin: colleges & departments ———
 
-/** "R.M.K. Engineering College" and "rmk engineering college" are the same entry. */
-function nameKey(name) {
-  return String(name || "")
-    .toLowerCase()
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, "");
-}
-
 const slugify = (value) =>
   value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 64);
 
@@ -662,6 +655,12 @@ for (const [collection, key, label] of [
     res.json({ ok: true, [key]: entry });
   });
 }
+
+router.post("/admin/colleges/:id/approve", requireAdmin, async (req, res) => {
+  const college = await approveCollege({ db, id: req.params.id, name: req.body?.name, stamp: now });
+  publicCache.delete("colleges");
+  res.json({ ok: true, college });
+});
 
 // ——— Admin: campus settings ———
 

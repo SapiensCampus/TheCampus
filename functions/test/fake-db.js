@@ -22,7 +22,8 @@ function fakeDb() {
         doc: (id = `id${next++}`) => ({
           id,
           get: async () => snap(id),
-          set: async (data) => void docs.set(id, { ...data }),
+          set: async (data, opts) => void docs.set(id, { ...(opts?.merge ? docs.get(id) : {}), ...data }),
+          delete: async () => void docs.delete(id),
           write: (data) => docs.set(id, { createdAt: "now", ...data, updatedAt: "now" }),
           merge: (data) => docs.set(id, { ...docs.get(id), ...data, updatedAt: "now" }),
         }),
