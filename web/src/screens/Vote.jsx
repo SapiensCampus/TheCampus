@@ -80,7 +80,8 @@ function Ballot() {
     try {
       const ballot = await fetchBallot()
       setSkew(Date.parse(ballot.now) - Date.now())
-      setData(ballot)
+      // an API from before one vote per category sends a single `vote`
+      setData({ ...ballot, votes: ballot.votes || [ballot.vote].filter(Boolean) })
     } catch (err) {
       setError(err.message)
     }
@@ -99,11 +100,16 @@ function Ballot() {
 
   const now = at + skew
   const phase = data && phaseAt(data, now)
-  const vote = data?.vote
-  const roleId = picked || vote?.roleId || ROLES[0].id
+  const votes = data?.votes || []
+  const voteIn = (id) => votes.find((v) => v.roleId === id)
+  const roleId = picked || ROLES.find((r) => !voteIn(r.id))?.id || ROLES[0].id
+  const vote = voteIn(roleId)
   const role = ROLES.find((r) => r.id === roleId)
   const nominees = data?.nominees.filter((n) => n.roleId === roleId) || []
   const mine = vote && data.nominees.find((n) => n.id === vote.nomineeId)
+  // the next award still waiting for this student's vote, going round from the one on show
+  const spot = ROLES.indexOf(role)
+  const next = phase === 'open' && [...ROLES.slice(spot + 1), ...ROLES.slice(0, spot)].find((r) => !voteIn(r.id))
 
   return (
     <CampusShell night wide back={NOMINATIONS_OPEN ? ['/campus/awards', 'Awards'] : ['/campus', 'Campus']}>
@@ -111,13 +117,15 @@ function Ballot() {
         roleId={roleId}
         onPick={pick}
         celebrate={cheers}
+        mark={(id) => voteIn(id) && <i className="aw-dot st-approved" role="img" aria-label="Voted" />}
         aside={
           data && (
             <div className="vt-status">
               {vote ? (
                 <>
                   <b>Your vote is in</b>
-                  <p>{mine ? `${mine.name}, ${awardTitle(ROLES.find((r) => r.id === vote.roleId))}` : 'Thanks for voting.'}</p>
+                  <p>{mine ? `${mine.name}, ${awardTitle(role)}` : 'Thanks for voting.'}</p>
+                  <p>{votes.length === ROLES.length ? 'You’ve voted in all six awards.' : `You’ve voted in ${votes.length} of ${ROLES.length} awards.`}</p>
                 </>
               ) : phase === 'closed' ? (
                 <>
@@ -131,9 +139,15 @@ function Ballot() {
                   <p>{istTime(data.opensAt)} to {istTime(data.closesAt)}</p>
                 </>
               )}
-              <button type="button" className="cp-cta" onClick={() => list.current.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' })}>
-                {phase === 'open' && !vote ? 'Start voting' : 'See the nominees'}
-              </button>
+              {vote && next ? (
+                <button type="button" className="cp-cta" onClick={() => setPicked(next.id)}>
+                  Next: Best {next.name.slice(0, -1)} <Arrow />
+                </button>
+              ) : (
+                <button type="button" className="cp-cta" onClick={() => list.current.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' })}>
+                  {phase === 'open' && !vote ? 'Start voting' : 'See the nominees'}
+                </button>
+              )}
             </div>
           )
         }
@@ -141,7 +155,7 @@ function Ballot() {
         <section className="vt-list" aria-labelledby="vt-h" ref={list}>
           <header>
             <h2 id="vt-h">{awardTitle(role)}</h2>
-            {!vote && <p>You get one vote across all six awards. Open a nominee’s LinkedIn to unlock their vote button.</p>}
+            {!vote && <p>You get one vote in each of the six awards. Open a nominee’s LinkedIn to unlock their vote button.</p>}
           </header>
           {error ? (
             <div className="cp-panel vt-empty" role="alert">
@@ -183,7 +197,8 @@ function Ballot() {
             n={asking}
             onClose={() => setAsking(null)}
             onVoted={(done) => {
-              setData((d) => ({ ...d, vote: done }))
+              setData((d) => ({ ...d, votes: [...d.votes, done] }))
+              setPicked(done.roleId) // stay on this award for its cheer
               setAsking(null)
               window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' })
               setTimeout(() => setCheers((c) => c + 1), 700) // once the medal is back in view
@@ -269,7 +284,7 @@ function Confirm({ n, onClose, onVoted, onStale }) {
     <dialog ref={box} className="vt-ask" aria-labelledby="vt-ask-h" onClose={onClose} onCancel={(e) => busy && e.preventDefault()}>
       <img src={coin(n.roleId)} alt="" width="120" height="120" />
       <h2 id="vt-ask-h">Vote for {n.name}?</h2>
-      <p>{awardTitle(role)}. You get one vote across all six categories, and you can’t change it after this.</p>
+      <p>{awardTitle(role)}. You get one vote in this award, and you can’t change it after this.</p>
       {error && <p className="cp-error" role="alert">{error}</p>}
       <div className="vt-ask-acts">
         <button type="button" className="cp-cta light" disabled={busy} onClick={() => box.current.close()}>Go back</button>

@@ -10,10 +10,11 @@ const person = (name, roleId = "builders", patch = {}) => ({
 });
 async function setup(at = OPEN) {
   const time = { at };
-  const voting = createVoting({ db: fakeDb(), clock: () => time.at, stamp: () => "now" });
+  const db = fakeDb();
+  const voting = createVoting({ db, clock: () => time.at, stamp: () => "now" });
   await voting.importNominees([person("Asha"), person("Bala"), person("Chitra", "leaders")]);
   const { nominees } = await voting.ballot("x");
-  return { time, voting, id: (name) => nominees.find((n) => n.name === name).id };
+  return { db, time, voting, id: (name) => nominees.find((n) => n.name === name).id };
 }
 
 test("voting runs from 5 PM on 27 Dec to 5 PM on 28 Dec, Indian time", () => {
@@ -24,18 +25,31 @@ test("voting runs from 5 PM on 27 Dec to 5 PM on 28 Dec, Indian time", () => {
   assert.strictEqual(phaseAt(DEFAULT_WINDOW, CLOSE), "closed");
 });
 
-test("a student gets one vote in total, across every category", async () => {
+test("a student gets one vote in each category", async () => {
   const { voting, id } = await setup();
   await voting.castVote({ uid: "s1" }, id("Asha"));
+  await voting.castVote({ uid: "s1" }, id("Chitra"));
   for (const name of ["Asha", "Bala", "Chitra"]) {
     await assert.rejects(voting.castVote({ uid: "s1" }, id(name)), (e) => e.code === "already_voted" && e.status === 409);
   }
   await voting.castVote({ uid: "s2" }, id("Chitra"));
-  assert.deepStrictEqual((await voting.ballot("s1")).vote, { roleId: "builders", nomineeId: id("Asha") });
-  assert.strictEqual((await voting.ballot("s3")).vote, null);
+  assert.deepStrictEqual((await voting.ballot("s1")).votes, [
+    { roleId: "builders", nomineeId: id("Asha") },
+    { roleId: "leaders", nomineeId: id("Chitra") },
+  ]);
+  assert.deepStrictEqual((await voting.ballot("s3")).votes, []);
   const results = await voting.results();
-  assert.strictEqual(results.total, 2);
-  assert.deepStrictEqual(results.nominees.map((n) => n.votes), [1, 0, 1]);
+  assert.strictEqual(results.total, 3);
+  assert.deepStrictEqual(results.nominees.map((n) => n.votes), [1, 0, 2]);
+});
+
+test("a vote from when there was one in total still counts, in its own category only", async () => {
+  const { db, voting, id } = await setup();
+  await db.collection("votes").doc("2026_s1").set({ uid: "s1", year: 2026, roleId: "builders", nomineeId: id("Asha") });
+  await assert.rejects(voting.castVote({ uid: "s1" }, id("Bala")), (e) => e.code === "already_voted");
+  await voting.castVote({ uid: "s1" }, id("Chitra"));
+  assert.deepStrictEqual((await voting.ballot("s1")).votes.map((v) => v.roleId), ["builders", "leaders"]);
+  assert.strictEqual((await voting.results()).total, 2);
 });
 
 test("refuses votes outside the window and for unknown nominees", async () => {

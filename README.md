@@ -66,7 +66,7 @@ Unfinished quiz progress is kept in the browser. A role can be changed at any ti
 
 ### Awards voting
 
-A banner on the home page (until voting closes) opens `/vote`. It needs a finished profile, so signed-out visitors go through sign-up and then return to it. Students see the nominees in six categories and get one vote in total. Each vote button unlocks once that nominee's LinkedIn is opened; this is checked only in the browser, while the times and the one-vote limit are enforced by the API.
+A banner on the home page (until voting closes) opens `/vote`. It needs a finished profile, so signed-out visitors go through sign-up and then return to it. Students see the nominees in six categories and get one vote in each category. Each vote button unlocks once that nominee's LinkedIn is opened; this is checked only in the browser, while the times and the limit of one vote per category are enforced by the API.
 
 ### Mentorship program
 
@@ -135,7 +135,7 @@ After enabling Google in Firebase Auth, make sure both hosting domains and `loca
 | `tribes/{id}` | One role's batch in a program: copied title and dates, seats, `signupOpen`, mentors, weeks, shortlist date. New tribes take the id `programId_roleId`, so waiting applications join them |
 | `enrollments/{tribeId_uid}` | One student's application and place: status, track, mentor, work sent for each week, certificate, goodies and admission |
 | `nominees/{id}` | Voting nominees: category (`roleId`), name, LinkedIn, image (`img`), `active` |
-| `votes/{year_uid}` | One vote per student per year: the nominee and category |
+| `votes/{year_uid_roleId}` | One vote per student per category per year: the nominee and category. Votes from when there was one in total have the id `year_uid` and still count in their category |
 | `quizMeta/voting` | Voting times set by the team; without it, 27 Dec 2026 5 PM to 28 Dec 5 PM IST (`functions/voting.js`) |
 | `waitlist/{id}` | Emails from the `/Evelve/` page |
 
@@ -254,8 +254,8 @@ Errors come back as `{ ok: false, error, code? }`. Signed-in routes need `Author
 | `POST /api/me/profile` | Save profile; uses the invite the first time |
 | `POST /api/me/discovery` | Save quiz `answers`, `scores` and suggested `roles` (all required) |
 | `POST /api/me/role` | Choose or change role |
-| `GET /api/me/voting` | Voting times, nominees and the student's own vote |
-| `POST /api/me/voting` | `{ nomineeId }`: cast the one vote, which cannot be changed |
+| `GET /api/me/voting` | Voting times, nominees and the student's own `votes` |
+| `POST /api/me/voting` | `{ nomineeId }`: cast the one vote in that nominee's category, which cannot be changed |
 | `GET /api/me/programs` | Program list, certificates, campus link and any role lock |
 | `GET /api/me/program?id=` | One program as this student sees it |
 | `POST /api/me/program/apply` | `{ programId, why }` |

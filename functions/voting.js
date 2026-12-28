@@ -61,8 +61,10 @@ function createVoting({ db, clock = Date.now, stamp }) {
   const NOMINEES = db.collection("nominees");
   const VOTES = db.collection("votes");
   const WINDOW = db.collection("quizMeta").doc("voting");
-  // One document per student per year, so a second vote has nowhere to go.
-  const voteRef = (uid) => VOTES.doc(`${AWARD_YEAR}_${uid}`);
+  // One document per student per category per year, so a second vote in a category has nowhere to go.
+  const voteRef = (uid, roleId) => VOTES.doc(`${AWARD_YEAR}_${uid}_${roleId}`);
+  // Votes from when a student had one vote in total. Each still counts as their vote in its own category.
+  const oldVoteRef = (uid) => VOTES.doc(`${AWARD_YEAR}_${uid}`);
   const windowOf = (snap) => {
     const { opensAt, closesAt } = (snap.exists && snap.data()) || {};
     return opensAt && closesAt ? { opensAt, closesAt } : DEFAULT_WINDOW;
@@ -76,7 +78,14 @@ function createVoting({ db, clock = Date.now, stamp }) {
     const { docs } = await NOMINEES.where("year", "==", AWARD_YEAR).get();
     return docs.map(view).sort((a, b) => a.sortOrder - b.sortOrder);
   };
-  const voteView = (snap) => (snap.exists ? { roleId: snap.data().roleId, nomineeId: snap.data().nomineeId } : null);
+  /** The student's votes this year, at most one per category. */
+  const listVotes = async (uid) => {
+    const { docs } = await VOTES.where("uid", "==", uid).get();
+    return docs
+      .map((d) => d.data())
+      .filter((v) => v.year === AWARD_YEAR)
+      .map(({ roleId, nomineeId }) => ({ roleId, nomineeId }));
+  };
 
   return {
     getWindow,
@@ -88,28 +97,31 @@ function createVoting({ db, clock = Date.now, stamp }) {
     },
 
     async ballot(uid) {
-      const [window, nominees, vote] = await Promise.all([getWindow(), listNominees(), voteRef(uid).get()]);
+      const [window, nominees, votes] = await Promise.all([getWindow(), listNominees(), listVotes(uid)]);
       return {
         ...window,
         now: new Date(clock()).toISOString(),
         nominees: nominees.filter((n) => n.active).map(({ active: _a, sortOrder: _s, ...n }) => n),
-        vote: voteView(vote),
+        votes,
       };
     },
 
-    /** One vote in total per student, in whichever category they choose. It cannot be changed. */
+    /** One vote per student in each category. It cannot be changed. */
     castVote(voter, nomineeId) {
       const id = text(nomineeId);
       if (!id || id.includes("/")) throw refuse(400, "Pick a nominee");
       return db.runTransaction(async (tx) => {
-        const [windowSnap, nominee, vote] = [await tx.get(WINDOW), await tx.get(NOMINEES.doc(id)), await tx.get(voteRef(voter.uid))];
+        const [windowSnap, nominee, oldVote] = [await tx.get(WINDOW), await tx.get(NOMINEES.doc(id)), await tx.get(oldVoteRef(voter.uid))];
         const phase = phaseAt(windowOf(windowSnap), clock());
         if (phase === "before") throw refuse(403, "Voting hasn’t opened yet", "voting_before");
         if (phase === "closed") throw refuse(403, "Voting has closed", "voting_closed");
-        if (vote.exists) throw refuse(409, "You’ve already used your vote", "already_voted");
         const data = nominee.exists && nominee.data();
         if (!data || data.active === false || data.year !== AWARD_YEAR) throw refuse(404, "That nominee isn’t in the voting", "nominee_not_found");
-        tx.set(voteRef(voter.uid), { ...voter, year: AWARD_YEAR, roleId: data.roleId, nomineeId: id, createdAt: stamp() });
+        const ref = voteRef(voter.uid, data.roleId);
+        if ((await tx.get(ref)).exists || (oldVote.exists && oldVote.data().roleId === data.roleId)) {
+          throw refuse(409, "You’ve already voted in this category", "already_voted");
+        }
+        tx.set(ref, { ...voter, year: AWARD_YEAR, roleId: data.roleId, nomineeId: id, createdAt: stamp() });
         return { roleId: data.roleId, nomineeId: id };
       });
     },

@@ -28,7 +28,7 @@ export default function Campus() {
       to: NOMINATIONS_OPEN ? '/campus/awards' : '/vote', tone: 'yellow', img: '/campus/award.webp', kicker: 'Student of the Year', title: 'Awards',
       text: NOMINATIONS_OPEN
         ? 'Six awards, one for each role. Nominate yourself with proof of your work.'
-        : 'Six awards, one for each role. Meet the nominees and use your one vote.',
+        : 'Six awards, one for each role. Meet the nominees and vote once in each.',
       cta: NOMINATIONS_OPEN ? 'See the awards' : 'See the nominees',
     },
     {

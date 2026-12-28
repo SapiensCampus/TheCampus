@@ -41,7 +41,7 @@ const TABS = [
     render: () => <NominationsAdmin />,
   },
   {
-    id: 'voting', label: 'Voting', mono: 'Sapiens Awards 2026', title: 'Award voting', sticker: 'One vote each ✳',
+    id: 'voting', label: 'Voting', mono: 'Sapiens Awards 2026', title: 'Award voting', sticker: 'One vote per category ✳',
     desc: 'When voting runs, the nominees on the ballot and the votes so far. Students never see the counts.',
     render: () => <VotingAdmin />,
   },
