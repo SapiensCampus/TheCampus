@@ -117,7 +117,7 @@ export default function VotingAdmin() {
   }
 
   async function takeOff(n) {
-    const votes = n.votes ? ` Their ${n.votes} vote${n.votes === 1 ? '' : 's'} will be kept, but those students can’t vote again.` : ''
+    const votes = n.votes ? ` Their ${n.votes} vote${n.votes === 1 ? '' : 's'} will be kept, but those students can’t vote again in this category.` : ''
     if (!window.confirm(`Take ${n.name} off the ballot?${votes} You can add them back later.`)) return
     if (await row.run(() => removeNominee(n.id), `${n.name} is off the ballot`)) {
       setEditing(null)
@@ -129,7 +129,7 @@ export default function VotingAdmin() {
     <>
       {flash}
       <div className="stats">
-        <Stat label="Votes" value={data?.total ?? '…'} note="one per student" tone="mint" />
+        <Stat label="Votes" value={data?.total ?? '…'} note="one per student per category" tone="mint" />
         <Stat label="Nominees" value={live.filter((n) => n.active).length} note="on the ballot" tone="sky" />
       </div>
 
