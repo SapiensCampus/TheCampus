@@ -128,10 +128,12 @@ function createVoting({ db, clock = Date.now, stamp }) {
 
     /** The admin's list with vote counts. */
     async results() {
-      const [window, nominees, votes] = await Promise.all([getWindow(), listNominees(), VOTES.where("year", "==", AWARD_YEAR).get()]);
-      const counts = {};
-      votes.docs.forEach((d) => { counts[d.data().nomineeId] = (counts[d.data().nomineeId] || 0) + 1; });
-      return { ...window, total: votes.docs.length, nominees: nominees.map((n) => ({ ...n, votes: counts[n.id] || 0 })) };
+      const [window, nominees] = await Promise.all([getWindow(), listNominees()]);
+      // Counted by Firestore, billed about 1 read per nominee instead of 1 per vote. Hidden nominees are listed too, so no vote is missed.
+      const counted = await Promise.all(
+        nominees.map(async (n) => ({ ...n, votes: (await VOTES.where("nomineeId", "==", n.id).count().get()).data().count }))
+      );
+      return { ...window, total: counted.reduce((sum, n) => sum + n.votes, 0), nominees: counted };
     },
 
     /**

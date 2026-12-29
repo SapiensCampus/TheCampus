@@ -268,7 +268,7 @@ router.post("/invites/check", async (req, res) => {
 });
 
 router.get("/colleges", (_req, res) =>
-  sendPublic(res, "colleges", 60, 300, async () => {
+  sendPublic(res, "colleges", 3600, 300, async () => {
     const [colleges, departments] = await Promise.all(
       [COLLEGES, DEPARTMENTS].map(async (collection) =>
         (await listDirectory(collection)).filter((item) => item.active).map(({ createdAt: _c, ...item }) => item)

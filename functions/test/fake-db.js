@@ -9,9 +9,13 @@ function fakeDb() {
       if (!cols.has(name)) cols.set(name, new Map());
       const docs = cols.get(name);
       const snap = (id) => ({ id, exists: docs.has(id), data: () => structuredClone(docs.get(id)) });
-      const query = (match) => ({
-        get: async () => ({ docs: [...docs.keys()].filter((id) => match(docs.get(id))).map(snap) }),
-      });
+      const query = (match) => {
+        const ids = () => [...docs.keys()].filter((id) => match(docs.get(id)));
+        return {
+          get: async () => ({ docs: ids().map(snap) }),
+          count: () => ({ get: async () => ({ data: () => ({ count: ids().length }) }) }),
+        };
+      };
       return {
         ...query(() => true),
         where: (field, op, value) =>
