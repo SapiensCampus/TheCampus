@@ -6,6 +6,8 @@ const { AWARD_ROLES, AWARD_YEAR } = require("./nominations");
 /** When voting runs unless the team saves other times in the admin console: 27 Dec 2026, 5 PM to 28 Dec, 5 PM (IST). */
 const DEFAULT_WINDOW = { opensAt: "2026-12-27T17:00:00+05:30", closesAt: "2026-12-28T17:00:00+05:30" };
 const MAX_NOMINEES = 200;
+/** How long one server instance reuses the ballot's nominees. */
+const BALLOT_MS = 60_000;
 
 const refuse = (status, message, code) => Object.assign(new Error(message), { status, code });
 const text = (value) => String(value || "").trim();
@@ -78,6 +80,28 @@ function createVoting({ db, clock = Date.now, stamp }) {
     const { docs } = await NOMINEES.where("year", "==", AWARD_YEAR).get();
     return docs.map(view).sort((a, b) => a.sortOrder - b.sortOrder);
   };
+  /**
+   * The nominees as students see them, read once a minute instead of on every visit to the voting page.
+   * An edit clears it here; other instances catch up within the minute. Casting a vote always checks the stored nominee.
+   */
+  let shown = null;
+  const ballotNominees = () => {
+    if (!shown || clock() - shown.at >= BALLOT_MS) {
+      const fresh = {
+        at: clock(),
+        list: listNominees().then((all) => all.filter((n) => n.active).map(({ active: _a, sortOrder: _s, ...n }) => n)),
+      };
+      fresh.list.catch(() => { if (shown === fresh) shown = null; }); // a failed read is not kept
+      shown = fresh;
+    }
+    return shown.list;
+  };
+  /** Runs a change to the nominees, then drops the kept list. */
+  const changeNominees = async (change) => {
+    const result = await db.runTransaction(change);
+    shown = null;
+    return result;
+  };
   /** The student's votes this year, at most one per category. */
   const listVotes = async (uid) => {
     const { docs } = await VOTES.where("uid", "==", uid).get();
@@ -97,11 +121,11 @@ function createVoting({ db, clock = Date.now, stamp }) {
     },
 
     async ballot(uid) {
-      const [window, nominees, votes] = await Promise.all([getWindow(), listNominees(), listVotes(uid)]);
+      const [window, nominees, votes] = await Promise.all([getWindow(), ballotNominees(), listVotes(uid)]);
       return {
         ...window,
         now: new Date(clock()).toISOString(),
-        nominees: nominees.filter((n) => n.active).map(({ active: _a, sortOrder: _s, ...n }) => n),
+        nominees,
         votes,
       };
     },
@@ -151,7 +175,7 @@ function createVoting({ db, clock = Date.now, stamp }) {
           seen.add(mark);
         }
       });
-      return db.runTransaction(async (tx) => {
+      return changeNominees(async (tx) => {
         const old = (await tx.get(NOMINEES.where("year", "==", AWARD_YEAR))).docs.map(view).sort((a, b) => b.active - a.active); // people on the ballot match before those taken off
         const kept = new Set();
         const claim = (match) => {
@@ -174,7 +198,7 @@ function createVoting({ db, clock = Date.now, stamp }) {
     /** Adds one nominee, or changes the one with `id` and puts them on the ballot. Their votes stay. */
     async saveNominee(id, input) {
       const n = normalizeNominee(input);
-      return db.runTransaction(async (tx) => {
+      return changeNominees(async (tx) => {
         const all = (await tx.get(NOMINEES.where("year", "==", AWARD_YEAR))).docs.map(view);
         const twins = all.filter((o) => o.id !== id && o.roleId === n.roleId && (o.linkedin === n.linkedin || key(o.name) === key(n.name)));
         if (twins.some((o) => o.active)) throw refuse(409, `${n.name} is already in this category, by name or LinkedIn`);
@@ -193,7 +217,7 @@ function createVoting({ db, clock = Date.now, stamp }) {
 
     /** Takes someone off the ballot. They and their votes are kept, so they can be put back. */
     removeNominee(id) {
-      return db.runTransaction(async (tx) => {
+      return changeNominees(async (tx) => {
         const { docs } = await tx.get(NOMINEES.where("year", "==", AWARD_YEAR));
         if (!docs.some((d) => d.id === id)) throw refuse(404, "That nominee is gone. Refresh the page");
         tx.update(NOMINEES.doc(id), { active: false });

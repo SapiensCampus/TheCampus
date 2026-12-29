@@ -548,7 +548,6 @@ module.exports = {
   shortlistBlockers,
   ROLE_IDS,
   MAX_FILE_BYTES,
-  addDays,
   todayIST,
   currentWeek,
   isActive,
@@ -570,6 +569,5 @@ module.exports = {
   normalizeAnswers,
   normalizeQuestions,
   programFields,
-  isOver,
   signupBlockers,
 };

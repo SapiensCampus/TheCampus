@@ -126,7 +126,6 @@
 .pf-actions { display: flex; justify-content: space-between; gap: 14px; }
 .pf .ln-btn:disabled { opacity: 0.45; cursor: var(--cur-no); box-shadow: none; transform: none; }
 
-
 /* ——— layout: a full-height ink panel on the left stays put; the question scrolls on the right ——— */
 .pf { display: grid; grid-template-columns: minmax(380px, 42%) 1fr; align-items: start; }
 .pf .pf-top { padding: 0; }
@@ -601,7 +600,6 @@
 .pf-3d-wrap .pf-hang { height: 100%; padding-top: 0; }
 .pf-panel-top, .pf-panel .pf-steps { pointer-events: auto; }
 .pf-panel .pf-steps { margin-top: auto; }
-
 
 /* ——— phones: the 3D badge hangs in a dark band above the question ——— */
 .pf-band { display: none; }

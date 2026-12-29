@@ -87,7 +87,7 @@ function LoginScreen({ error, onError }) {
       <div className="login-card">
         <span className="sticker">Admin ✳</span>
         <div className="login-hero">
-          <img className="mascot" src="/lufy-standing.png" alt="" />
+          <img className="mascot" src="/lufy-standing.webp" alt="" />
           <p className="mono">Sapiens Campus</p>
           <h1>Admin portal</h1>
           <p>Users, questions, and the boring bits that keep campus humming.</p>
@@ -153,7 +153,7 @@ export default function App() {
       <header className={`topnav${menuOpen ? ' is-open' : ''}`}>
         <div className="topnav-inner">
           <a className="brand" href="/" onClick={(e) => e.preventDefault()}>
-            <img src="/lufy-icon.png" alt="" />
+            <img src="/lufy-icon.webp" alt="" />
             <div className="brand-text">
               <strong>Sapiens Campus</strong>
               <span>Admin · Explore ✦ Evelve ✦ Engineer</span>

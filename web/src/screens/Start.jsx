@@ -1,38 +1,15 @@
-import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import Badge, { useWebGL } from './start/Badge'
 import LufyPeek from './start/LufyPeek'
 import QuizShell from './QuizShell'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { PASSOUT_YEARS, INVITE_REQUIRED, afterSignUp, useSession } from '../lib/session'
 import { Combobox } from '../components/Combobox'
+import { fetchCollegeStats } from '../lib/api'
 import { Arrow } from './landing/icons'
 import './landing/landing.css'
 import './start-profile.css'
 import './start-auth.css'
-
-const Badge3D = lazy(() => import('./start/Badge3D'))
-
-// if WebGL or the 3D code fails, show the flat badge instead
-class Fallback extends Component {
-  constructor(props) {
-    super(props)
-    this.state = { failed: false }
-  }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children
-  }
-}
-
-function canWebGL() {
-  try {
-    const c = document.createElement('canvas')
-    return Boolean(c.getContext('webgl2') || c.getContext('webgl'))
-  } catch {
-    return false
-  }
-}
 
 /** Google's four-colour "G". */
 function GoogleLogo() {
@@ -282,6 +259,19 @@ export function ProfileSteps() {
   const needsInvite = INVITE_REQUIRED && !(s.inviteCode || s.profile?.inviteCode)
   const key = PROFILE_STEPS[step]
 
+  const [collegeCount, setCollegeCount] = useState(null)
+  useEffect(() => {
+    setCollegeCount(null)
+    if (key !== 'college' || !s.collegeId || s.collegeId.startsWith('new:')) return undefined
+    let active = true
+    fetchCollegeStats(s.collegeId)
+      .then((data) => active && setCollegeCount(data.signedUpCount || 0))
+      .catch(() => {}) // no count, no line
+    return () => {
+      active = false
+    }
+  }, [key, s.collegeId])
+
   // Errors from a failed save belong to the last screen; clear them when moving back.
   useEffect(() => {
     s.setError('')
@@ -359,7 +349,7 @@ export function ProfileSteps() {
   ]
 
   // the 3D badge sits in the side panel on wide screens and in a band above the question on phones
-  const [gl] = useState(canWebGL)
+  const gl = useWebGL()
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 900px)').matches)
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 900px)')
@@ -445,11 +435,7 @@ export function ProfileSteps() {
 
         {use3D ? (
           <div className="pf-3d-wrap">
-            <Fallback fallback={flat}>
-              <Suspense fallback={null}>
-                <Badge3D face={face3d} label={badgeLabel} step={step} steps={PROFILE_STEPS.length} />
-              </Suspense>
-            </Fallback>
+            <Badge fallback={flat} face={face3d} label={badgeLabel} step={step} steps={PROFILE_STEPS.length} />
           </div>
         ) : (
           flat
@@ -483,11 +469,7 @@ export function ProfileSteps() {
 
         {phone3D && (
           <div className="pf-band">
-            <Fallback fallback={null}>
-              <Suspense fallback={null}>
-                <Badge3D face={face3d} label={badgeLabel} step={step} steps={PROFILE_STEPS.length} compact />
-              </Suspense>
-            </Fallback>
+            <Badge face={face3d} label={badgeLabel} step={step} steps={PROFILE_STEPS.length} compact />
           </div>
         )}
 
@@ -526,8 +508,8 @@ export function ProfileSteps() {
               <>
                 <Combobox label="College" placeholder="Type your college name" options={s.colleges} value={s.collegeId} onChange={s.setCollegeId} allowNew />
                 <p className="field-hint">Not in the list? Type its full name and pick “Not listed”.</p>
-                {s.collegeId && s.collegeCount !== null && (
-                  <p className="college-count">{collegeCountCopy(s.collegeCount, s.selectedCollege?.name)}</p>
+                {s.collegeId && collegeCount !== null && (
+                  <p className="college-count">{collegeCountCopy(collegeCount, s.selectedCollege?.name)}</p>
                 )}
               </>
             )}

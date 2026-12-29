@@ -100,7 +100,7 @@ Anyone can check a certificate at `/verify/:id`; that page is also the printable
 
 Question pack rules: at most 90 questions, and an import must leave all six types with the same count. The quiz needs at least 5 active questions of each type. The API fills an empty question collection from `functions/data/questions.template.json` on the first quiz request. `admin/public/questions.template.json` is the copy admins download, so change both together.
 
-Changes to questions, colleges and departments can take about a minute to reach students, because public reads are cached. A returning browser may show its saved copy while it fetches the new one.
+Changes to questions can take about ten minutes to reach students, and changes to colleges and departments up to about an hour, because public reads are cached and a browser reuses its saved copy for ten minutes.
 
 ---
 
@@ -225,7 +225,7 @@ cd admin && npm run build
 firebase deploy --only firestore,functions,hosting
 ```
 
-The student build also copies `web/Explore/` and `web/Evelve/` into `web/dist/`. The home page imports meetup photos from `web/Explore/assets/meetups/`.
+The student build also copies `web/Explore/` and `web/Evelve/` into `web/dist/`.
 
 ---
 

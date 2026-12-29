@@ -96,12 +96,9 @@ function createProgramRouter({
 
   router.post("/admin/programs", requireAdmin, handle(async (req, res) => {
     const program = logic.normalizeProgram(req.body || {});
-    const id = await db.runTransaction(async (tx) => {
-      const ref = programs.doc();
-      tx.set(ref, touched({ ...program, createdAt: FieldValue.serverTimestamp() }));
-      return ref.id;
-    });
-    res.json({ ok: true, program: { id, ...program, tribes: [] } });
+    const ref = programs.doc();
+    await ref.set(touched({ ...program, createdAt: FieldValue.serverTimestamp() }));
+    res.json({ ok: true, program: { id: ref.id, ...program, tribes: [] } });
   }));
 
   /** Public: the newest program's wording for the site. Empty when no program has any. */
