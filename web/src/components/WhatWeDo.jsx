@@ -1,7 +1,7 @@
 import './what-we-do.css'
-import january from '../../Explore/assets/meetups/january-meetup.jpg'
-import march from '../../Explore/assets/meetups/march-meetup.jpg'
-import may from '../../Explore/assets/meetups/may-meetup.jpg'
+import january from '../assets/landing/meetups/january-meetup.webp'
+import march from '../assets/landing/meetups/march-meetup.webp'
+import may from '../assets/landing/meetups/may-meetup.webp'
 
 // "What we do": the four things the community runs, as a bento of real objects.
 // Copy sticks to facts already on the site and in the app.
