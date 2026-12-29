@@ -174,7 +174,6 @@
 
 .cp .field-label { font: 700 15px/1.4 var(--f); text-transform: none; letter-spacing: 0; }
 
-
 /* profile: title with Sign out on the right, details as a bordered card list */
 .cp-head-row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
 .cp-head-row .cp-signout { margin-top: 0; }
@@ -534,9 +533,9 @@
 @media (prefers-reduced-motion: reduce) { .iv-share, .iv-go, .iv-copy { transition: none; } }
 
 /* nomination review status: yellow while the team checks it, green approved, peach not selected */
-.cp-chip.st-pending, .cp-status.st-pending, .aw-tag.st-pending { background: var(--yb); }
-.cp-chip.st-approved, .cp-status.st-approved, .aw-tag.st-approved { background: var(--t-mint); }
-.cp-chip.st-rejected, .cp-status.st-rejected, .aw-tag.st-rejected { background: var(--t-peach); }
+.cp-chip.st-pending, .cp-status.st-pending { background: var(--yb); }
+.cp-chip.st-approved, .cp-status.st-approved { background: var(--t-mint); }
+.cp-chip.st-rejected, .cp-status.st-rejected { background: var(--t-peach); }
 .cp-status { display: grid; gap: 4px; padding: 12px 16px; border: 2px solid var(--ink); border-radius: 16px; box-shadow: 3px 3px 0 var(--ink); }
 .cp-status strong { font: 700 20px/1.1 var(--hand); }
 .cp-status p { margin: 0; font-size: 15px; line-height: 1.45; }
@@ -681,10 +680,6 @@
     -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
     mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
   }
-}
-.me-hang-tip {
-  position: absolute; z-index: 2; left: 50%; bottom: 8px; translate: -50% 0; padding: 6px 12px; pointer-events: none;
-  border: 2px solid var(--ink); border-radius: 999px; background: #fff; font-size: 13px; font-weight: 700; white-space: nowrap;
 }
 /* no WebGL: a flat pass with the mascot and name */
 .me-flat {

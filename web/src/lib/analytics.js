@@ -1,40 +1,36 @@
-import { getAnalytics, isSupported, logEvent, setUserId, setUserProperties } from 'firebase/analytics'
-import { getPerformance, trace } from 'firebase/performance'
 import { app } from '../firebase'
 
-let analytics = null
-let performance = null
+// Resolves to what is available: { analytics, performance } plus the SDK functions. The SDKs load after the
+// first paint. Calls made before then wait their turn, in order.
+let telemetry = null
 let quizTrace = null
-let ready = false
 const onceKeys = new Set()
 
-export async function initTelemetry() {
-  if (typeof window === 'undefined' || ready) return
+async function load() {
+  const [a, p] = await Promise.all([import('firebase/analytics'), import('firebase/performance')])
+  const sdk = { ...a, trace: p.trace }
   try {
-    if (await isSupported()) {
-      analytics = getAnalytics(app)
-    }
+    if (await a.isSupported()) sdk.analytics = a.getAnalytics(app)
   } catch (err) {
     console.warn('Analytics unavailable', err)
   }
   try {
-    performance = getPerformance(app)
+    sdk.performance = p.getPerformance(app)
   } catch (err) {
     console.warn('Performance unavailable', err)
   }
-  ready = true
+  return sdk
 }
 
+export function initTelemetry() {
+  telemetry ||= load().catch(() => ({})) // blocked or offline: every call below then does nothing
+}
+
+/** Runs `use` once the SDKs are in. Telemetry never breaks the page. */
+const withSdk = (use) => telemetry?.then(use).catch((err) => console.warn('Telemetry failed', err))
+
 export function track(eventName, params = {}) {
-  if (!analytics) return
-  try {
-    logEvent(analytics, eventName, {
-      ...params,
-      app_surface: 'web_discovery',
-    })
-  } catch (err) {
-    console.warn('track failed', eventName, err)
-  }
+  withSdk((sdk) => sdk.analytics && sdk.logEvent(sdk.analytics, eventName, { ...params, app_surface: 'web_discovery' }))
 }
 
 /** Fire at most once per browser tab for a given key (prevents effect re-run spam). */
@@ -53,42 +49,29 @@ export function trackScreen(screenName) {
 }
 
 export function identifyUser(uid, props = {}) {
-  if (!analytics || !uid) return
-  try {
+  withSdk(({ analytics, setUserId, setUserProperties }) => {
+    if (!analytics || !uid) return
     setUserId(analytics, uid)
-    if (Object.keys(props).length) {
-      setUserProperties(analytics, props)
-    }
-  } catch (err) {
-    console.warn('identifyUser failed', err)
-  }
+    if (Object.keys(props).length) setUserProperties(analytics, props)
+  })
 }
 
 export function startQuizTrace() {
-  if (!performance) return
-  try {
-    if (quizTrace) {
-      quizTrace.stop()
-      quizTrace = null
-    }
-    quizTrace = trace(performance, 'quiz_session')
+  withSdk((sdk) => {
+    if (!sdk.performance) return
+    quizTrace?.stop()
+    quizTrace = sdk.trace(sdk.performance, 'quiz_session')
     quizTrace.start()
-  } catch (err) {
-    console.warn('quiz trace start failed', err)
-  }
+  })
 }
 
 export function stopQuizTrace(attrs = {}) {
-  if (!quizTrace) return
-  try {
+  withSdk(() => {
+    if (!quizTrace) return
     Object.entries(attrs).forEach(([key, value]) => {
-      if (value == null) return
-      quizTrace.putAttribute(String(key).slice(0, 32), String(value).slice(0, 100))
+      if (value != null) quizTrace.putAttribute(String(key).slice(0, 32), String(value).slice(0, 100)) // the SDK's limits
     })
     quizTrace.stop()
-  } catch (err) {
-    console.warn('quiz trace stop failed', err)
-  } finally {
     quizTrace = null
-  }
+  })
 }

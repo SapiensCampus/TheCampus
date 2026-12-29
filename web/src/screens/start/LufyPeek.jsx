@@ -29,7 +29,7 @@ const ROLES = [
 ]
 const ROWS = 9
 
-export function RoleRows() {
+function RoleRows() {
   return (
     <div className="lp-rows" aria-hidden="true">
       {Array.from({ length: ROWS }, (_, r) => {

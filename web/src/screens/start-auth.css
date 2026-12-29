@@ -1,238 +1,10 @@
-/* Invite and sign-in: one card floating on the page, split in two.
-   Left: a coloured panel with the mascot crowd spilling up from the bottom edge.
-   Right: a quiet, centred form. Phones: the crowd is a band on top, the form below. */
-
-.au {
-  display: grid;
-  place-items: center;
-  min-height: 100svh;
-  padding: clamp(16px, 3vw, 40px);
-  background:
-    radial-gradient(circle, #14141418 1.3px, transparent 1.4px) 0 0 / 22px 22px,
-    var(--bg);
-  color: var(--ink);
-  font-family: var(--f);
-}
-
-.au-card {
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  width: min(1180px, 100%);
-  height: min(760px, calc(100svh - 2 * clamp(16px, 3vw, 40px)));
-  min-height: 600px;
-  overflow: hidden;
-  border: var(--bw) solid var(--ink);
-  border-radius: 32px;
-  background: #fff;
-  box-shadow: 8px 8px 0 var(--ink);
-}
-
-/* ——— the art panel ——— */
-.au-art {
-  position: relative;
-  overflow: hidden;
-  margin: 12px 0 12px 12px;
-  border: var(--bw) solid var(--ink);
-  border-radius: 22px;
-  background:
-    radial-gradient(120% 70% at 50% 100%, #fff6c9 0%, transparent 60%),
-    var(--yb);
-}
-.au-art-tag {
-  position: absolute;
-  top: 22px;
-  left: 22px;
-  z-index: 9;
-  padding: 8px 14px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: #fff;
-  font: 700 17px var(--hand);
-  rotate: -3deg;
-}
-
 /* the crowd: heads placed on a square stage pinned to the bottom, so they crop at the edge */
-.au-crowd {
-  position: absolute;
-  left: 50%;
-  bottom: -14%;
-  width: min(118%, 640px);
-  aspect-ratio: 1;
-  translate: -50% 0;
-}
-.au-crowd img {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: var(--w);
-  rotate: var(--r);
-  filter: drop-shadow(0 4px 2px #0000002e) drop-shadow(0 18px 22px #00000038);
-  transform-origin: 50% 100%;
-  transition: translate 260ms var(--ease);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .au-crowd img {
-    animation:
-      au-up 760ms cubic-bezier(0.34, 1.45, 0.64, 1) calc(120ms + var(--i) * 80ms) both,
-      au-sway calc(3.4s + var(--i) * 0.23s) ease-in-out calc(1.2s + var(--i) * -0.4s) infinite alternate;
-  }
-  .au-art:hover .au-crowd img { translate: 0 -10px; }
-}
-@keyframes au-up { from { translate: 0 70%; opacity: 0; } }
-@keyframes au-sway { to { rotate: calc(var(--r) + 3deg); } }
-
-/* ——— the form ——— */
-.au-main {
-  position: relative;
-  display: grid;
-  place-items: center;
-  overflow-y: auto;
-  padding: 40px clamp(28px, 4vw, 64px);
-}
-.au-back {
-  position: absolute;
-  top: 22px;
-  left: 22px;
-  z-index: 10;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 2px solid var(--ink);
-  border-radius: 50%;
-  background: #fff;
-  color: var(--ink);
-  cursor: var(--cur-pointer);
-  transition: background-color 160ms ease, translate 160ms var(--ease);
-}
-.au-back:hover { background: var(--yb); translate: -2px 0; }
-.au-back svg { width: 18px; height: 18px; }
-
-.au-form { width: min(380px, 100%); text-align: center; }
-.au-form form { text-align: left; }
-.au-mark { display: block; margin: 0 auto; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
-.au-dots { display: flex; justify-content: center; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
-.au-dots li { width: 8px; height: 8px; border-radius: 999px; background: #14141426; }
-.au-dots li.is-done { background: var(--ink); }
-.au-dots li.is-now { width: 26px; background: var(--ink); }
-
-.au-title { margin: 20px 0 0; font-size: clamp(32px, 2.8vw, 42px); font-weight: 800; line-height: 1.05; letter-spacing: -0.04em; }
-.au-lead { margin: 10px 0 0; font-size: 16px; line-height: 1.45; color: var(--ink-soft); }
-
-/* fields: a label and an underlined input, quiet until focused */
-.au-field { display: grid; gap: 4px; margin-top: 26px; }
-.au-field + .au-field { margin-top: 18px; }
-.au-field > span:first-child { font-size: 14px; font-weight: 700; }
-.au-field input {
-  width: 100%;
-  min-height: 46px;
-  padding: 0 2px;
-  border: 0;
-  border-bottom: 2px solid #14141433;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  font: 500 17px var(--f);
-  outline: none;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
-}
-.au-field input::placeholder { color: #14141459; }
-.au-field input:focus { border-bottom-color: var(--ink); box-shadow: 0 3px 0 var(--yb); }
-.au-pass { position: relative; display: block; }
-.au-pass input { padding-right: 56px; }
-.au-eye {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  translate: 0 -50%;
-  padding: 6px 4px;
-  border: 0;
-  background: none;
-  font: 700 13px var(--f);
-  color: var(--ink-soft);
-  cursor: var(--cur-pointer);
-}
-.au-eye:hover { color: var(--ink); }
-.au-code { font-weight: 800 !important; letter-spacing: 0.16em; text-transform: uppercase; }
-
-.au-error {
-  margin: 16px 0 0;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: #ffe1e6;
-  color: #8c1d2f;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-/* buttons: solid ink first, soft grey second */
-.au-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 52px;
-  margin-top: 26px;
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  font: 700 16px var(--f);
-  cursor: var(--cur-pointer);
-  transition: translate 160ms var(--ease), box-shadow 160ms var(--ease), background-color 160ms ease;
-}
-.au-btn.is-ink { background: var(--ink); color: #fff; }
-.au-btn.is-ink:hover:not(:disabled) { translate: 0 -2px; box-shadow: 0 4px 0 var(--yb), 0 4px 0 2px var(--ink); }
-.au-btn.is-soft { margin-top: 12px; border-color: transparent; background: #f1efe9; color: var(--ink); }
-.au-btn.is-soft:hover:not(:disabled) { background: #e8e5dc; }
-.au-btn:active:not(:disabled) { translate: 0 1px; box-shadow: none; }
-.au-btn:disabled { opacity: 0.5; cursor: var(--cur-no); }
-.au-btn svg { width: 20px; height: 20px; }
-
-.au-switch { margin: 26px 0 0; font-size: 15px; color: var(--ink-soft); }
-.au-switch button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 800;
-  cursor: var(--cur-pointer);
-  text-decoration: underline;
-  text-decoration-color: var(--yb);
-  text-decoration-thickness: 3px;
-  text-underline-offset: 3px;
-}
-.au-switch button:hover { text-decoration-color: var(--ink); }
 
 /* ——— phones and tablets: the crowd is a band on top, the form below ——— */
-@media (max-width: 859px) {
-  .au { padding: 0; place-items: stretch; background: #fff; }
-  .au-card {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-    height: auto;
-    min-height: 100svh;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .au-art { height: clamp(230px, 62vw, 340px); margin: 10px 10px 0; }
-  .au-art-tag { top: 14px; left: auto; right: 14px; font-size: 15px; }
-  .au-crowd { width: min(100%, 420px); bottom: -46%; }
-  .au-main { position: static; place-items: start center; padding: 26px 22px 40px; overflow: visible; }
-  .au-card { position: relative; }
-  .au-back { top: 24px; left: 24px; }
-  .au-title { font-size: 32px; }
-}
 
 /* the crowd fills more of the panel: up off the bottom, a touch narrower */
-@media (min-width: 860px) {
-  .au-crowd { width: min(104%, 600px); bottom: -4%; }
-}
 
 /* ——— onboarding steps 1 and 2 (invite, sign-up): the profile frame from start-profile.css ——— */
-.ob-crowd { position: relative; flex: 1; overflow: hidden; }
 .ob-code { font-weight: 800 !important; letter-spacing: 0.14em; text-transform: uppercase; }
 .ob-google { width: 100%; margin-top: 28px; min-height: 56px; font-size: 17px; }
 .ob-google svg { width: 22px; height: 22px; }
@@ -272,11 +44,6 @@
 }
 
 /* log-in card on phones: keep the crowd in the band */
-@media (max-width: 859px) {
-  .au-crowd { width: min(98%, 400px); bottom: -30%; }
-}
-@media (max-width: 859px) { .au-art-tag { display: none; } }
-
 
 /* ——— Lufy peeking up from the bottom of the onboarding panel (invite, sign-up) ——— */
 .ob-panel { overflow: hidden; }
@@ -356,9 +123,6 @@
   .ob-band .lp-say { bottom: calc(var(--lw) * 697 / 900 * 0.66 + 14px); font-size: 19px; padding: 10px 16px; }
 }
 
-
-
-
 /* the role rows behind Lufy: tilted, outlined, drifting in turns */
 .lp-rows {
   position: absolute;
@@ -379,7 +143,6 @@
 }
 @keyframes lp-drift { to { translate: -50% 0; } }
 @media (max-width: 899px) { .ob-band .lp-row { font-size: 40px; } }
-
 
 /* the logo and step count sit on solid dark pills so the mascots behind never muddy them */
 .ob-panel .pf-panel-top { z-index: 3; }

@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PASSOUT_YEARS, isValidMobile, useSession } from '../lib/session'
 import { useProgram } from '../lib/program'
@@ -8,32 +8,7 @@ import { Combobox } from '../components/Combobox'
 import { Earned } from '../components/Recognition'
 import InviteFriends from '../components/InviteFriends'
 import CampusShell from '../components/CampusShell'
-
-// The same 3D student badge as sign-up: grab it, throw it, click to flip it.
-const Badge3D = lazy(() => import('./start/Badge3D'))
-
-/** Shows `fallback` if the 3D badge fails (no WebGL, a lost context). */
-class Fallback extends Component {
-  constructor(props) {
-    super(props)
-    this.state = { failed: false }
-  }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children
-  }
-}
-
-function canWebGL() {
-  try {
-    const c = document.createElement('canvas')
-    return Boolean(c.getContext('webgl2') || c.getContext('webgl'))
-  } catch {
-    return false
-  }
-}
+import Badge, { useWebGL } from './start/Badge'
 
 export default function Me() {
   const { profile, user, colleges, departments, onSignOut } = useSession()
@@ -41,7 +16,7 @@ export default function Me() {
   const [mode, setMode] = useState('view') // view | edit | saved
   const [returned, setReturned] = useState(false) // give focus back to Edit after the form closes
   const role = profile.selectedRole
-  const [gl] = useState(canWebGL)
+  const gl = useWebGL()
   const [phone] = useState(() => window.matchMedia('(max-width: 960px)').matches)
 
   const details = [
@@ -80,11 +55,8 @@ export default function Me() {
       <div className="cp-cols cp-profile me-layout">
         <div className="me-hang">
           {gl ? (
-            <Fallback fallback={flatBadge}>
-              <Suspense fallback={null}>
-                <Badge3D face={face} label={badgeLabel} step={0} steps={1} strapLength={phone ? 0.45 : 0.6} size={phone ? 0.6 : 0.5} />
-              </Suspense>
-            </Fallback>
+            // the same badge as sign-up: grab it, throw it, click to flip it
+            <Badge fallback={flatBadge} face={face} label={badgeLabel} step={0} steps={1} strapLength={phone ? 0.45 : 0.6} size={phone ? 0.6 : 0.5} />
           ) : (
             flatBadge
           )}

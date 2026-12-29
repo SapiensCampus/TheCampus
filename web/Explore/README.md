@@ -24,7 +24,7 @@ There is nothing to build. The files in this folder are the site.
 
 The student app build (`npm run build` in `web/`) copies this folder to `web/dist/Explore/`, which Firebase Hosting publishes. After a deploy, Explore is at `/Explore/`; the root URL `/` opens the React app. Pushing to `main` deploys automatically.
 
-The React home page imports the meetup photos in `assets/meetups/`, so renaming or removing one breaks the app build.
+The React home page has its own meetup photos in `web/src/assets/landing/meetups/`. `web/og/home.html` uses `assets/meetups/hacktoberfest-meetup.jpg`.
 
 To host Explore on its own, point any static host at `web/Explore` as the public directory.
 

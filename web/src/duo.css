@@ -11,39 +11,7 @@
 .pad h1 { margin: 0; }
 .pad h2 { margin: 0; font-size: 22px; }
 
-/* ——— Lufy says ——— */
-.lufy-says { display: flex; align-items: flex-end; gap: 12px; }
-.lufy-says img { flex: none; object-fit: contain; }
-.bubble {
-  position: relative; padding: 14px 16px; border: var(--b); background: var(--paper);
-  box-shadow: var(--sh); font-size: 16px; line-height: 1.45;
-}
-.bubble::before {
-  content: ''; position: absolute; left: -9px; bottom: 22px; width: 14px; height: 14px;
-  background: var(--paper); border-left: var(--b); border-bottom: var(--b); transform: rotate(45deg);
-}
-
 /* ——— Lesson / onboarding frame ——— */
-.lesson, .onboard {
-  min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: var(--paper);
-  width: min(640px, 100%); margin: 0 auto;
-}
-.lesson-top, .onboard-top { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
-.lesson-x {
-  flex: none; width: 44px; height: 44px; border: var(--b); background: var(--paper);
-  font: 800 22px/1 var(--body); cursor: var(--cur-pointer);
-}
-.lesson-bar { flex: 1; height: 16px; border: var(--b); background: var(--cream); }
-.lesson-bar b { display: block; height: 100%; background: var(--y); border-right: var(--b); transition: width 240ms ease-out; }
-.lesson-bar b[style*="width: 0%"] { border-right: 0; }
-.lesson-body, .onboard-body { display: grid; align-content: start; gap: 16px; padding: 8px 16px 24px; }
-.lesson-foot {
-  position: sticky; bottom: 0; display: grid; gap: 10px; padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
-  border-top: var(--b); background: var(--cream);
-}
-.quiz-back { justify-self: start; }
-.lesson h1, .onboard h1 { margin: 0; }
-
 
 .notice { border: var(--b); background: var(--cream); padding: 14px; display: grid; gap: 10px; }
 .notice p { margin: 0; }
@@ -52,32 +20,11 @@
 .profile-head img { border: var(--b); background: var(--cream); }
 .profile-head p { margin: 2px 0; }
 
-@media (prefers-reduced-motion: reduce) {
-  .lesson-bar b { transition: none; }
-}
-
-.lesson-foot .btn, .onboard .btn, .pad .btn { justify-content: center; text-align: center; }
-.wrap-name { overflow-wrap: anywhere; }
-
-.lesson-bar:has(.seg-cell) { display: flex; gap: 4px; border: 0; background: none; height: 16px; }
-.seg-cell { flex: 1; border: var(--b); background: var(--cream); display: block; }
-.seg-cell b { border-right: 0; }
+.pad .btn { justify-content: center; text-align: center; }
 
 /* ——— Profile: a campus ID card, then the details it was made from ——— */
 .profile { gap: 28px; align-content: start; }
-.id-card {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 16px; align-items: center;
-  padding: 12px 16px 18px; border: var(--b); box-shadow: var(--shl); background: var(--y);
-}
 /* The lanyard slot. */
-.id-card::before {
-  content: ''; grid-column: 1 / -1; justify-self: center; width: 56px; height: 12px;
-  border: var(--b); border-radius: 6px; background: var(--paper);
-}
-.id-card img { border: var(--b); background: var(--paper); }
-.id-card h1 { font-size: 30px; }
-.id-card p { font-weight: 700; margin-top: 4px; }
-.id-card a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-underline-offset: 4px; }
 .profile section { display: grid; gap: 12px; min-width: 0; }
 .details-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .details { margin: 0; border: var(--b); }
@@ -89,7 +36,6 @@
 .edit-details { display: grid; gap: 16px; }
 .profile .field-label { font: 700 15px/1.4 var(--body); text-transform: none; letter-spacing: 0; }
 .profile .field-hint { font-size: 13px; color: var(--muted); }
-.sign-out { justify-self: start; }
 
 /* ——— My Program ——— */
 .program .field-label { font: 700 15px/1.4 var(--body); text-transform: none; letter-spacing: 0; }
@@ -139,47 +85,7 @@
 .program .field-hint { font-size: 13px; color: var(--muted); }
 
 /* ——— Role picker: six tiles that never move, one panel for the picked role ——— */
-.onboard.role-screen { width: min(920px, 100%); }
-.role-picker { display: grid; gap: 16px; min-width: 0; }
-.role-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.role-tiles li { display: grid; }
-.role-tile {
-  --tone: var(--y);
-  display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 4px;
-  border: var(--b); background: var(--paper); color: var(--ink); box-shadow: var(--sh); font: inherit; cursor: var(--cur-pointer);
-}
-.role-tile strong { font: 800 15px/1.2 var(--h); }
-.role-tile em, .role-stage em { font-style: normal; font-size: 12px; font-weight: 700; text-decoration: underline; }
-.role-tile[aria-pressed='true'] { background: var(--tone); box-shadow: none; transform: translate(4px, 4px); outline: 2px solid var(--ink); }
-.role-stage img { background: var(--paper); }
-.role-stage h2 { margin: 0 0 4px; font-size: 30px; }
-.role-stage .what { margin: 0; font-size: 17px; }
-.role-stage h4 + ul + h4 { margin-top: 18px; }
-.role-empty { margin: 0; display: grid; place-items: center; height: 100%; min-height: 120px; padding: 24px; border: 2px dashed var(--ink); text-align: center; font-weight: 700; }
-@media (prefers-reduced-motion: no-preference) {
-  .role-stage { animation: role-in 180ms ease-out; }
-}
-@keyframes role-in { from { opacity: 0; transform: translateY(8px); } }
 /* On phones the picked tile already shows the animal, so the panel drops it to keep the jobs in view. */
-@media (max-width: 759px) {
-  .role-tile { gap: 0; padding: 4px; }
-  .role-tile img { width: 44px; height: 44px; }
-  .role-stage img { display: none; }
-  .role-stage .top { gap: 4px; padding: 12px 14px; }
-  .role-stage h2 { font-size: 24px; margin: 0; }
-  .role-stage .what { font-size: 15px; }
-}
-@media (min-width: 760px) {
-  .role-picker { grid-template-columns: 240px minmax(0, 1fr); gap: 24px; }
-  .role-tiles { grid-template-columns: 1fr; grid-auto-rows: 1fr; }
-  .role-tile { grid-template-columns: auto 1fr auto; justify-items: start; align-items: center; align-content: center; gap: 12px; padding: 8px 12px; text-align: left; }
-  .role-tile img { width: 44px; height: 44px; }
-  .role-tile strong { font-size: 18px; }
-  .role-screen .lesson-foot { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-  .role-screen .form-error { grid-column: 1 / -1; }
-}
-.help-choose.btn { flex-direction: column; gap: 2px; white-space: normal; }
-.help-choose small { font-size: 12px; font-weight: 500; }
 .learn .tag { justify-self: start; border: 1.5px solid var(--ink); padding: 2px 8px; font-size: 12px; font-weight: 700; background: var(--y); }
 
 /* ——— Certificate: the verify page is also the printed copy ——— */

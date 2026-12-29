@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   checkInvite,
-  fetchCollegeStats,
   fetchColleges,
   fetchMe,
   fetchQuestions,
@@ -154,7 +153,6 @@ export function SessionProvider({ children }) {
   const [passoutYear, setPassoutYear] = useState('')
   const [mobile, setMobile] = useState('')
   const [nickname, setNickname] = useState('')
-  const [collegeCount, setCollegeCount] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [busyAuth, setBusyAuth] = useState(false)
   const [confirmingRole, setConfirmingRole] = useState(false)
@@ -264,7 +262,8 @@ export function SessionProvider({ children }) {
       restoreSession(warmQ)
       setLoading(false)
     }
-    Promise.all([fetchQuestions(), fetchColleges()])
+    // a copy saved in the last 10 minutes is used as it is
+    Promise.all([warmQ || fetchQuestions(), warmC?.colleges?.length ? warmC : fetchColleges()])
       .then(([qData, cData]) => {
         if (!alive) return
         applyCatalog(qData, cData)
@@ -334,20 +333,6 @@ export function SessionProvider({ children }) {
       collegeId, departmentId, passoutYear, mobile,
     })
   }, [quiz, index, answers, boostIndex, inviteCode, inviteLabel, collegeId, departmentId, passoutYear, mobile])
-
-  useEffect(() => {
-    if (!collegeId || collegeId.startsWith('new:')) {
-      setCollegeCount(null)
-      return undefined
-    }
-    let active = true
-    fetchCollegeStats(collegeId)
-      .then((data) => active && setCollegeCount(data.signedUpCount || 0))
-      .catch(() => active && setCollegeCount(null))
-    return () => {
-      active = false
-    }
-  }, [collegeId])
 
   const current = quiz[index]
   const answeredCount = Object.keys(answers).length
@@ -602,7 +587,7 @@ export function SessionProvider({ children }) {
   const value = {
     // data
     pack, colleges, departments, loading, authChecked, error, user, profile,
-    inviteCode, inviteLabel, collegeId, departmentId, passoutYear, mobile, nickname, collegeCount, selectedCollege,
+    inviteCode, inviteLabel, collegeId, departmentId, passoutYear, mobile, nickname, selectedCollege,
     quiz, index, answers, current, answeredCount, boostIndex, liveTrivia, introText, resumable,
     roleProfile, profileReady: Boolean(user) && profileFor === user.uid,
     profileError, retryProfile: () => setProfileTry((n) => n + 1),

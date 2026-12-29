@@ -39,4 +39,4 @@ function normalizeReview(input = {}) {
 /** Closed for 2026. Keep in step with NOMINATIONS_OPEN in web/src/lib/medals.js. */
 const NOMINATIONS_OPEN = false;
 
-module.exports = { AWARD_ROLES, AWARD_YEAR, NOMINATIONS_OPEN, NOMINATION_STATUSES, normalizeNomination, normalizeReview, statusOf };
+module.exports = { AWARD_ROLES, AWARD_YEAR, NOMINATIONS_OPEN, normalizeNomination, normalizeReview, statusOf };

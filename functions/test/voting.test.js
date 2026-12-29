@@ -133,3 +133,15 @@ test("one nominee can be added, changed, taken off and put back, and keeps their
   await assert.rejects(voting.saveNominee("nobody", person("Eva")), (e) => e.status === 404);
   await assert.rejects(voting.removeNominee("nobody"), (e) => e.status === 404);
 });
+
+test("the ballot's nominees are read once a minute, and again after an edit", async () => {
+  const { db, time, voting, id } = await setup();
+  const asha = id("Asha");
+  const about = async () => (await voting.ballot("s1")).nominees.find((n) => n.id === asha)?.about;
+  await db.collection("nominees").doc(asha).set({ about: "New" }, { merge: true }); // as another instance would
+  assert.strictEqual(await about(), "");
+  time.at += 60_000;
+  assert.strictEqual(await about(), "New");
+  await voting.importNominees([person("Bala")]);
+  assert.strictEqual(await about(), undefined);
+});

@@ -4,13 +4,13 @@ const { initializeApp, getApps } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const express = require("express");
-const cors = require("cors");
 const { DEFAULT_ROLE_MAP, DEFAULT_BOOSTS } = require("./data/defaults");
 const template = require("./data/questions.template.json");
 const { nameKey, approveCollege } = require("./colleges");
 const { AWARD_YEAR, NOMINATIONS_OPEN, normalizeNomination, normalizeReview, statusOf } = require("./nominations");
 
-setGlobalOptions({ region: "asia-south1" });
+// The cap keeps a traffic spike or a bot from running up the bill: 10 instances take 80 requests each at once.
+setGlobalOptions({ region: "asia-south1", maxInstances: 10 });
 
 if (!getApps().length) {
   initializeApp();
@@ -21,7 +21,6 @@ const auth = getAuth();
 const app = express();
 const router = express.Router();
 
-app.use(cors({ origin: true }));
 app.use(express.json({ limit: "1mb" }));
 
 const QUESTIONS = db.collection("questions");
@@ -280,7 +279,7 @@ router.get("/colleges", (_req, res) =>
 
 router.get("/colleges/:id/stats", (req, res) => {
   const collegeId = req.params.id;
-  return sendPublic(res, `college-stats:${collegeId}`, 30, 120, async () => {
+  return sendPublic(res, `college-stats:${collegeId}`, 600, 600, async () => {
     const snap = await USERS.where("collegeId", "==", collegeId).count().get();
     return { ok: true, collegeId, signedUpCount: snap.data().count || 0 };
   });
@@ -889,7 +888,6 @@ app.use((err, _req, res, _next) => {
 
 exports.api = onRequest(
   {
-    region: "asia-south1",
     cors: true,
     invoker: "public",
   },

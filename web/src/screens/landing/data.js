@@ -48,12 +48,6 @@ import caratlane from '../../assets/landing/partners/caratlane.webp'
 export { deck }
 
 // Figures: followers from the community team; events and colleges as shown on codesapiens.in.
-export const STATS = [
-  ['3500+', 'followers'],
-  ['50+', 'colleges'],
-  ['20+', 'events'],
-]
-
 export const SOCIALS = {
   instagram: 'https://www.instagram.com/sapiens_campus/',
   linkedin: 'https://www.linkedin.com/company/sapiens-campus',
