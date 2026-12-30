@@ -269,7 +269,8 @@ router.post("/invites/check", async (req, res) => {
 router.get("/colleges", (_req, res) =>
   sendPublic(res, "colleges", 3600, 300, async () => {
     const [colleges, departments] = await Promise.all(
-      [COLLEGES, DEPARTMENTS].map(async (collection) =>
+      // query only active colleges: most documents are unreviewed student-typed names, and each one read is billed
+      [COLLEGES.where("active", "==", true), DEPARTMENTS].map(async (collection) =>
         (await listDirectory(collection)).filter((item) => item.active).map(({ createdAt: _c, ...item }) => item)
       )
     );
