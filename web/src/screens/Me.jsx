@@ -9,6 +9,8 @@ import { Earned } from '../components/Recognition'
 import InviteFriends from '../components/InviteFriends'
 import CampusShell from '../components/CampusShell'
 import Badge, { useWebGL } from './start/Badge'
+import { linkWithPopup, linkedinProvider } from '../firebase'
+import { track } from '../lib/analytics'
 
 export default function Me() {
   const { profile, user, colleges, departments, onSignOut } = useSession()
@@ -105,12 +107,61 @@ export default function Me() {
             </dl>
           )}
         </section>
+        <ConnectLinkedIn user={user} />
         <Earned data={data} />
         <InviteFriends />
         </div>
       </div>
 
     </CampusShell>
+  )
+}
+
+function ConnectLinkedIn({ user }) {
+  const linked = () => user.providerData.find((p) => p.providerId === linkedinProvider.providerId)
+  const [account, setAccount] = useState(linked)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function connect() {
+    setBusy(true)
+    setError('')
+    try {
+      await linkWithPopup(user, linkedinProvider)
+      setAccount(linked())
+      track('linkedin_connected')
+    } catch (err) {
+      if (err.code !== 'auth/popup-closed-by-user') {
+        console.error('LinkedIn connect failed:', err.message) // carries LinkedIn's own reason, which the code alone hides
+        track('linkedin_connect_failed', { error: String(err.code || err.message).slice(0, 80) })
+        setError(
+          err.code === 'auth/credential-already-in-use'
+            ? 'That LinkedIn account is already connected to another campus account.'
+            : `Couldn’t connect LinkedIn (${err.code || err.message}). Try again.`
+        )
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="cp-panel cp-details" aria-labelledby="linkedin-h">
+      <div className="details-head">
+        <h2 id="linkedin-h">LinkedIn</h2>
+        {!account && (
+          <button type="button" className="cp-cta sm" disabled={busy} aria-busy={busy} onClick={connect}>
+            Connect LinkedIn
+          </button>
+        )}
+      </div>
+      {account ? (
+        <p role="status">Connected{account.displayName ? ` as ${account.displayName}` : ''}.</p>
+      ) : (
+        <p className="cp-muted">Link your LinkedIn account to your campus account.</p>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </section>
   )
 }
 

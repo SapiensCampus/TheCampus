@@ -8,6 +8,7 @@ const CONTACT = 'sapienscampus@gmail.com'
 const PRIVACY = [
   ['What we collect', [
     'Account: your name and email, from Google sign-in or the sign-up form.',
+    'LinkedIn, if you connect it: the name, email and photo on that account.',
     'Profile: display name, college, department, passout year, mobile number and the invite code you used.',
     'Activity: quiz answers and scores, your role, award votes, program applications, the links and files you submit, and certificates.',
     'If you finish a program: the name for your certificate and the delivery address for your goodies.',

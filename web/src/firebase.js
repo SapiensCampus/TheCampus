@@ -3,6 +3,8 @@ import {
   getAuth,
   connectAuthEmulator,
   GoogleAuthProvider,
+  OAuthProvider,
+  linkWithPopup,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -34,7 +36,13 @@ if (import.meta.env.VITE_EMULATORS) {
 export const googleProvider = new GoogleAuthProvider()
 googleProvider.setCustomParameters({ prompt: 'select_account' })
 
+// Needs the `oidc.linkedin` provider set up under Authentication in the Firebase console.
+export const linkedinProvider = new OAuthProvider('oidc.linkedin')
+linkedinProvider.addScope('profile')
+linkedinProvider.addScope('email')
+
 export {
+  linkWithPopup,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
