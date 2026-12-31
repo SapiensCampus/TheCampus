@@ -236,6 +236,10 @@ export function SignIn() {
                 {signup ? 'Log in' : 'Make an account'}
               </button>
             </p>
+            <p className="ob-switch">
+              By continuing you agree to our <a href="/terms" target="_blank">Terms</a> and{' '}
+              <a href="/privacy" target="_blank">Privacy Policy</a>.
+            </p>
           </div>
         </form>
       </section>

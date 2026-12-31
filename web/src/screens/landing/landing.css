@@ -819,6 +819,11 @@
   color: #fffdf78c;
 }
 
+.ln-legal a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 /* ——— Motion: one entrance on load, gentle sparkle, the ticker ——— */
 @media (prefers-reduced-motion: no-preference) {
 

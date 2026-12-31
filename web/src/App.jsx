@@ -76,6 +76,9 @@ const CampusPrograms = screen(() => import('./screens/CampusPrograms'))
 const Mentor = screen(() => import('./screens/Mentor'))
 const Vote = screen(() => import('./screens/Vote'))
 const Verify = screen(() => import('./screens/Verify'))
+const legal = () => import('./screens/Legal')
+const Privacy = screen(legal, 'Privacy')
+const Terms = screen(legal, 'Terms')
 const CampusShell = screen(() => import('./components/CampusShell'))
 
 /** Signed-in students with a finished profile and, for `role`, a picked role. Others go where they belong. */
@@ -103,7 +106,7 @@ function Screens() {
   // draws at once instead of leaving a blank screen on refresh while the session
   // loads. Its tree is the same one rendered after loading, so nothing remounts.
   if ((loading || !authChecked) && pathname !== '/') return <BootScene />
-  if (error && !pack) {
+  if (error && !pack && !['/privacy', '/terms'].includes(pathname)) {
     return (
       <div className="err-screen">
         <Header login={false} />
@@ -131,6 +134,8 @@ function Screens() {
           <Route path="/awards" element={<Navigate to={NOMINATIONS_OPEN ? '/campus/awards' : '/vote'} replace />} />
           <Route path="/mentor" element={<Mentor />} />
           <Route path="/verify/:id" element={<Verify />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
           <Route element={<Require />}>
             <Route path="/campus" element={<Campus />} />
             <Route path="/discover" element={<Discovery />} />

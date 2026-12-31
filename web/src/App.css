@@ -659,6 +659,22 @@ html.splash-hold :is(.sd-hero, .hp-row) *::after {
   color: var(--y);
 }
 
+.legal {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+  line-height: 1.6;
+}
+
+.legal h2 {
+  font-size: 20px;
+  margin-top: 28px;
+}
+
+.legal li {
+  margin-bottom: 8px;
+}
+
 /* ——— Responsive ——— */
 
 @media (min-width: 900px) {

@@ -512,7 +512,7 @@ export default function Landing() {
             </div>
           </div>
 
-          <p className="ln-legal">© 2026 SapiensCampus · Student-run, non-profit, since 2023</p>
+          <p className="ln-legal">© 2026 SapiensCampus · Student-run, non-profit, since 2023 · <Link to="/privacy">Privacy Policy</Link> · <Link to="/terms">Terms and Conditions</Link></p>
         </div>
 
         {/* bottom of the page: type and a garden grows out of the letters */}
