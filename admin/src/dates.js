@@ -12,7 +12,7 @@ export const roleName = (id) => id.charAt(0).toUpperCase() + id.slice(1)
 
 /** The role mascots, the same files the student app shows. */
 const ANIMALS = { builders: 'beaver', hackers: 'fox', creators: 'peacock', connectors: 'dolphin', leaders: 'wolf', planners: 'spider' }
-export const roleAvatar = (id) => `/avatars/${id}-${ANIMALS[id]}.svg`
+export const roleAvatar = (id) => `/mascots/${id}-${ANIMALS[id]}.webp`
 
 export const weekReady = (w) => Boolean(w.goal && w.passCriteria)
 

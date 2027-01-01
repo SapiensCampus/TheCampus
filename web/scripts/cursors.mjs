@@ -57,7 +57,7 @@ const drawn = Object.entries(cursors).map(([k, [body, x, y, back]]) => `    --cu
 const spin = (name, frame, x, y, back) =>
   `@keyframes ${name} {\n${Array.from({ length: FRAMES }, (_, i) => `  ${n((i / FRAMES) * 100)}%${i ? '' : ', 100%'} { cursor: ${uri(frame(i))} ${x} ${y}, ${back}; }`).join('\n')}\n}`
 
-writeFileSync(new URL('../src/cursors.css', import.meta.url), `/* Made by scripts/cursors.mjs: change it there, then run \`npm run cursors\`.
+const css = `/* Made by scripts/cursors.mjs: change it there, then run \`npm run cursors\`.
    Use var(--cur-pointer) and friends in place of the plain cursor names. */
 :root {
 ${native}
@@ -86,7 +86,8 @@ html { cursor: var(--cur-default); }
 }
 ${spin('cur-progress', progress, 3, 3, 'progress')}
 ${spin('cur-wait', wait, 16, 16, 'wait')}
-`)
+`
+for (const file of ['../src/cursors.css', '../../admin/src/cursors.css']) writeFileSync(new URL(file, import.meta.url), css)
 
 // a sheet to look at while drawing: node scripts/cursors.mjs sheet.html
 if (process.argv[2]) {

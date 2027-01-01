@@ -72,6 +72,30 @@ function Leading({ label, votes, leaders }) {
   )
 }
 
+/** One category's votes as bars. Every chart shares `max`, so lengths compare across categories. */
+function VoteChart({ label, nominees, max }) {
+  return (
+    <figure className="vote-chart">
+      <figcaption>{label}</figcaption>
+      {!nominees.length ? (
+        <p className="muted">No nominees</p>
+      ) : (
+        <ul>
+          {nominees.map((n) => (
+            <li key={n.id} title={`${n.name}: ${n.votes} vote${n.votes === 1 ? '' : 's'}`}>
+              <span className="vote-name">{n.name}</span>
+              <span className="vote-track" aria-hidden="true">
+                <i style={{ width: `${(n.votes / max) * 100}%` }} />
+              </span>
+              <strong>{n.votes}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+    </figure>
+  )
+}
+
 /** Sapiens Awards voting: when it runs, who is on the ballot, and the count. Students never see the count. */
 export default function VotingAdmin() {
   const { busy: saving, flash, run, setError } = useAction()
@@ -85,6 +109,7 @@ export default function VotingAdmin() {
   const opens = times?.opens ?? (data ? localValue(data.opensAt) : '')
   const closes = times?.closes ?? (data ? localValue(data.closesAt) : '')
   const live = data?.nominees || []
+  const most = Math.max(1, ...live.filter((n) => n.active).map((n) => n.votes))
 
   async function saveTimes(e) {
     e.preventDefault()
@@ -137,6 +162,19 @@ export default function VotingAdmin() {
         <ul className="leading-grid">
           {standings(live).map((row) => <Leading key={row.id} {...row} />)}
         </ul>
+      </Window>
+
+      <Window title="Votes by category">
+        <div className="vote-charts">
+          {Object.entries(CATEGORIES).map(([id, label]) => (
+            <VoteChart
+              key={id}
+              label={label}
+              max={most}
+              nominees={live.filter((n) => n.roleId === id && n.active).sort((a, b) => b.votes - a.votes)}
+            />
+          ))}
+        </div>
       </Window>
 
       <Window title="Voting times">
