@@ -16,42 +16,42 @@ import './App.css'
 /** The console's pages, in menu order. `isSuper` only hides what the API would refuse. */
 const TABS = [
   {
-    id: 'users', label: 'Users', mono: 'Students', title: 'Users', sticker: 'Directory ✳',
+    id: 'users', label: 'Users', mono: 'Students', title: 'Users', mascot: 'hackers-fox',
     desc: 'Signed-up students with scores and join date in one place.',
     render: (isSuper) => <UsersAdmin canManage={isSuper} />,
   },
   {
-    id: 'questions', label: 'Questions', mono: 'RIASEC pack', title: 'Questions', sticker: 'Pack editor ✳', mint: true,
+    id: 'questions', label: 'Questions', mono: 'RIASEC pack', title: 'Questions', mascot: 'creators-peacock',
     desc: 'Create, edit, import and export the question pack that powers discovery.',
     render: (isSuper) => <QuestionsAdmin canDelete={isSuper} />,
   },
   {
-    id: 'invites', label: 'Invites', mono: 'Access', title: 'Invite codes', sticker: 'Gate ✳', mint: true,
+    id: 'invites', label: 'Invites', mono: 'Access', title: 'Invite codes', mascot: 'leaders-wolf',
     desc: 'Campus codes and each student’s own code for friends: who made it, how many joined, the limit and an on/off switch.',
     render: (isSuper) => <InvitesAdmin isSuper={isSuper} />,
   },
   {
-    id: 'programs', label: 'Programs', mono: 'Mentorship', title: 'Programs', sticker: '4 weeks ✳',
+    id: 'programs', label: 'Programs', mono: 'Mentorship', title: 'Programs', mascot: 'builders-beaver',
     desc: 'Create a 4-week mentorship program, then add a tribe for each role.',
     render: (isSuper) => <ProgramAdmin canCreate={isSuper} />,
   },
   {
-    id: 'awards', label: 'Awards', mono: 'Student of the Year', title: 'Award nominations', sticker: 'Self-nominated ✳', mint: true,
+    id: 'awards', label: 'Awards', mono: 'Student of the Year', title: 'Award nominations', mascot: 'connectors-dolphin',
     desc: 'Students who nominated themselves for each of the six awards, with their proof link and notes.',
     render: () => <NominationsAdmin />,
   },
   {
-    id: 'voting', label: 'Voting', mono: 'Sapiens Awards 2026', title: 'Award voting', sticker: 'One vote per category ✳',
+    id: 'voting', label: 'Voting', mono: 'Sapiens Awards 2026', title: 'Award voting', mascot: 'planners-spider',
     desc: 'When voting runs, the nominees on the ballot and the votes so far. Students never see the counts.',
     render: () => <VotingAdmin />,
   },
   {
-    id: 'colleges', label: 'Colleges', mono: 'Directory', title: 'Colleges & departments', sticker: 'Campus map ✳',
+    id: 'colleges', label: 'Colleges', mono: 'Directory', title: 'Colleges & departments', mascot: 'connectors-dolphin',
     desc: 'Independent lists of college names and department names for student signup.',
     render: () => <DirectoryAdmin />,
   },
   {
-    id: 'campus', label: 'Settings', mono: 'Config', title: 'Settings', sticker: 'Connect ✳',
+    id: 'campus', label: 'Settings', mono: 'Config', title: 'Settings', mascot: 'builders-beaver',
     desc: 'The campus WhatsApp group that students join after finishing the mentorship.',
     render: () => <SettingsAdmin />,
   },
@@ -132,7 +132,7 @@ export default function App() {
 
   const isSuper = role === 'superadmin'
   const page = TABS.find((t) => t.id === tab)
-  const navItems = TABS.map((t, i) => (
+  const navItems = TABS.map((t) => (
     <button
       key={t.id}
       type="button"
@@ -143,7 +143,6 @@ export default function App() {
         setMenuOpen(false)
       }}
     >
-      <span className="nav-ico">0{i + 1}</span>
       {t.label}
     </button>
   ))
@@ -193,11 +192,11 @@ export default function App() {
         <main className="main">
           <div className="page-head">
             <div>
-              <p className="mono">{page.mono}</p>
+              <p className="kicker">{page.mono}</p>
               <h1>{page.title}</h1>
               <p>{page.desc}</p>
             </div>
-            <span className={`sticker${page.mint ? ' mint' : ''}`}>{page.sticker}</span>
+            <img className="mascot-av" src={`/mascots/${page.mascot}.webp`} alt="" />
           </div>
           {page.render(isSuper)}
         </main>

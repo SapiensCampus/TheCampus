@@ -8,11 +8,6 @@ export function Window({ title, titleId, actions, children, className = '' }) {
   return (
     <section className="window">
       <div className="window-bar">
-        <div className="window-dots" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
         <div className="title" id={titleId}>{title}</div>
         {actions}
       </div>

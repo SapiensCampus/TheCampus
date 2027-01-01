@@ -337,7 +337,7 @@ function ProgramPage({ program, data, colleges, onOpen, onSaved, onBack }) {
       <div>
         <button type="button" className="back" onClick={onBack}>← All programs</button>
       </div>
-      <header className="program-head">
+      <header className="program-head banner hero">
         <div>
           <h2>{program.title}</h2>
           <p>{showDate(program.startDate)} to {showDate(program.endDate)}</p>
@@ -408,7 +408,7 @@ function ProgramCard({ program, onOpen }) {
   const toReview = program.tribes.reduce((n, t) => n + (t.toReview || 0), 0)
   return (
     <li className="program-card">
-      <div className="program-head">
+      <div className="program-head banner">
         <div>
           <h3>
             <button type="button" onClick={onOpen}>{program.title}</button>
@@ -422,7 +422,7 @@ function ProgramCard({ program, onOpen }) {
           const tribe = program.tribes.find((t) => t.roleId === id)
           return (
             <li key={id} className={`${id}${tribe ? '' : ' vacant'}`}>
-              <img src={roleAvatar(id)} alt="" width="28" height="28" />
+              <img src={roleAvatar(id)} alt="" width="56" height="56" />
               <span>
                 <b>{roleName(id)}</b>
                 {!tribe ? 'No tribe' : tribe.shortlistedAt ? 'Shortlisted' : tribe.signupOpen ? 'Open' : 'Hidden'}
