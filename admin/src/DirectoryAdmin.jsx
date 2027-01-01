@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { approveCollege, createCollege, createDepartment, listColleges, updateCollege, updateDepartment } from './api'
+import { approveCollege, createCollege, createDepartment, deleteCollege, listCollegeStudents, listColleges, updateCollege, updateDepartment } from './api'
 import { Pager, Stat, Window, useAction, useData, usePage } from './ui'
 
 /** One list of names: add an entry, switch it off and on, or correct a student-typed one. */
-function Directory({ title, noun, placeholder, items, busy, onAdd, onToggle, onApprove }) {
+function Directory({ title, noun, placeholder, items, busy, onAdd, onToggle, onApprove, onDelete }) {
   const [name, setName] = useState('')
   const [edit, setEdit] = useState(null) // { id, name } of the row being corrected
   const { rows, pager } = usePage(items)
@@ -87,6 +87,11 @@ function Directory({ title, noun, placeholder, items, busy, onAdd, onToggle, onA
                                 Edit
                               </button>
                             )}
+                            {item.pending && onDelete && (
+                              <button type="button" className="btn sm ghost" disabled={busy} onClick={() => onDelete(item)}>
+                                Delete
+                              </button>
+                            )}
                           </>
                         )}
                       </div>
@@ -113,7 +118,18 @@ const LISTS = [
   { key: 'departments', title: 'Departments', noun: 'department', placeholder: 'e.g. Computer Science', create: createDepartment, update: updateDepartment },
 ]
 
-export default function DirectoryAdmin() {
+/** Names everyone who goes with the college, so the confirm is about real accounts. */
+function confirmDelete(college, students) {
+  const who = students.map((s) => `• ${s.name || 'No name'} (${s.email || s.uid})`).slice(0, 15)
+  if (students.length > who.length) who.push(`…and ${students.length - who.length} more`)
+  return window.confirm(
+    students.length
+      ? `Delete "${college.name}" AND ${students.length} user account(s)?\n\n${who.join('\n')}\n\nTheir sign-in, profile, applications, nominations, votes, invite code and uploaded files are deleted too. This cannot be undone.`
+      : `Delete "${college.name}"? No student is under it. This cannot be undone.`
+  )
+}
+
+export default function DirectoryAdmin({ canDelete }) {
   const { busy, flash, run, setError } = useAction()
   const [data, , reload] = useData(listColleges, setError)
 
@@ -122,6 +138,14 @@ export default function DirectoryAdmin() {
       await action()
       await reload()
     }, done)
+
+  async function removeCollege(college) {
+    let students
+    if (!(await run(async () => ({ students } = await listCollegeStudents(college.id))))) return
+    if (confirmDelete(college, students)) {
+      await change(() => deleteCollege(college.id, students.length), `Deleted ${college.name}`)
+    }
+  }
 
   return (
     <>
@@ -138,6 +162,7 @@ export default function DirectoryAdmin() {
           // Student-typed colleges wait at the top for review.
           items={[...(data?.[key] || [])].sort((a, b) => b.pending - a.pending)}
           busy={busy}
+          onDelete={key === 'colleges' && canDelete ? removeCollege : undefined}
           onAdd={(name) => change(() => create({ name }), `${list.title.slice(0, -1)} created`)}
           onApprove={approve && ((id, name) => change(() => approve(id, name), 'College saved'))}
           onToggle={(item) =>

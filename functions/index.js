@@ -6,7 +6,7 @@ const { getAuth } = require("firebase-admin/auth");
 const express = require("express");
 const { DEFAULT_ROLE_MAP, DEFAULT_BOOSTS } = require("./data/defaults");
 const template = require("./data/questions.template.json");
-const { nameKey, approveCollege } = require("./colleges");
+const { nameKey, approveCollege, typedStudents, deleteTypedCollege } = require("./colleges");
 const { AWARD_YEAR, NOMINATIONS_OPEN, normalizeNomination, normalizeReview, statusOf } = require("./nominations");
 
 // The cap keeps a traffic spike or a bot from running up the bill: 10 instances take 80 requests each at once.
@@ -31,6 +31,10 @@ const INVITE_CODES = db.collection("inviteCodes");
 const COLLEGES = db.collection("colleges");
 const DEPARTMENTS = db.collection("departments");
 const USERS = db.collection("users");
+const studentFiles = () =>
+  require("firebase-admin/storage")
+    .getStorage()
+    .bucket(process.env.STORAGE_BUCKET || "sapienscampus-97b6a.firebasestorage.app");
 /** Always superadmins. Anyone else needs an `admins/{email}` document; `role: "superadmin"` lifts the limits. */
 const BOOTSTRAP_ADMIN_EMAILS = new Set(["sapienscampus@gmail.com"]);
 const AREAS = ["R", "I", "A", "S", "E", "C"];
@@ -662,6 +666,27 @@ router.post("/admin/colleges/:id/approve", requireAdmin, async (req, res) => {
   res.json({ ok: true, college });
 });
 
+router.get("/admin/colleges/:id/students", requireAdmin, async (req, res) => {
+  res.json({ ok: true, students: await typedStudents({ db, id: req.params.id }) });
+});
+
+// Superadmin only, as every DELETE is.
+router.delete("/admin/colleges/:id", requireAdmin, async (req, res) => {
+  await deleteTypedCollege({
+    db,
+    id: req.params.id,
+    count: Number(req.query.students),
+    isAdmin: async (email) => (await accessOf(email)) !== "member",
+    deleteLogin: (uid) =>
+      auth.deleteUser(uid).catch((err) => {
+        if (err.code !== "auth/user-not-found") throw err;
+      }),
+    deleteFiles: (prefix) => studentFiles().deleteFiles({ prefix }),
+  });
+  publicCache.delete("colleges");
+  res.json({ ok: true });
+});
+
 // ——— Admin: campus settings ———
 
 router.get("/admin/campus", requireAdmin, async (_req, res) => {
@@ -865,10 +890,7 @@ router.use(
       const careers = roles.find((r) => r.id === roleId)?.careers || [];
       return careers.map((c) => ({ id: c.title, title: c.title }));
     },
-    getBucket: () =>
-      require("firebase-admin/storage")
-        .getStorage()
-        .bucket(process.env.STORAGE_BUCKET || "sapienscampus-97b6a.firebasestorage.app"),
+    getBucket: studentFiles,
   })
 );
 

@@ -60,6 +60,9 @@ export const updateCollege = (id, body) =>
   })
 export const approveCollege = (id, name) =>
   request(`/api/admin/colleges/${encodeURIComponent(id)}/approve`, { method: 'POST', body: JSON.stringify({ name }) })
+export const listCollegeStudents = (id) => request(`/api/admin/colleges/${encodeURIComponent(id)}/students`)
+export const deleteCollege = (id, students) =>
+  request(`/api/admin/colleges/${encodeURIComponent(id)}?students=${students}`, { method: 'DELETE' })
 export const createDepartment = (body) =>
   request('/api/admin/departments', { method: 'POST', body: JSON.stringify(body) })
 export const updateDepartment = (id, body) =>

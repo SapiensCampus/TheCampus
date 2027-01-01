@@ -48,7 +48,7 @@ const TABS = [
   {
     id: 'colleges', label: 'Colleges', mono: 'Directory', title: 'Colleges & departments', mascot: 'connectors-dolphin',
     desc: 'Independent lists of college names and department names for student signup.',
-    render: () => <DirectoryAdmin />,
+    render: (isSuper) => <DirectoryAdmin canDelete={isSuper} />,
   },
   {
     id: 'campus', label: 'Settings', mono: 'Config', title: 'Settings', mascot: 'builders-beaver',

@@ -46,4 +46,38 @@ async function approveCollege({ db, id, name: input, stamp }) {
   return { id: target.collegeId, name: target.collegeName };
 }
 
-module.exports = { nameKey, approveCollege };
+/** The students under a student-typed college: who goes if the entry is deleted. */
+async function typedStudents({ db, id }) {
+  const typed = await db.collection("colleges").doc(id).get();
+  if (!typed.data()?.pending) refuse("This college is no longer waiting for review. Reload the page.", 409);
+  const { docs } = await db.collection("users").where("collegeId", "==", id).get();
+  return docs.map((d) => ({ uid: d.id, name: d.data().displayName || "", email: d.data().email || "" }));
+}
+
+/**
+ * Deletes a student-typed college with its students' accounts and records. `count` is how many the admin confirmed.
+ * Each user record goes after the rest of that student's data and the college last, so a failed run can be retried.
+ */
+async function deleteTypedCollege({ db, id, count, isAdmin, deleteLogin, deleteFiles }) {
+  const students = await typedStudents({ db, id });
+  if (students.length !== count) refuse("The students under this college have changed. Try again.", 409);
+  for (const { email } of students) {
+    if (email && (await isAdmin(email.toLowerCase()))) refuse(`${email} is an admin, move them to another college first`, 409);
+  }
+  const remove = async (collection, field, value) => {
+    const col = db.collection(collection);
+    const found = await col.where(field, "==", value).get();
+    await Promise.all(found.docs.map((d) => col.doc(d.id).delete()));
+  };
+  for (const { uid, email } of students) {
+    for (const collection of ["enrollments", "nominations", "votes"]) await remove(collection, "uid", uid);
+    await remove("inviteCodes", "ownerUid", uid);
+    if (email) await remove("waitlist", "email", email.toLowerCase());
+    await deleteFiles(`submissions/${uid}/`);
+    await deleteLogin(uid);
+    await db.collection("users").doc(uid).delete();
+  }
+  await db.collection("colleges").doc(id).delete();
+}
+
+module.exports = { nameKey, approveCollege, typedStudents, deleteTypedCollege };
