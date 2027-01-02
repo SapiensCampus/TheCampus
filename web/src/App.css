@@ -831,3 +831,14 @@ html.splash-hold :is(.sd-hero, .hp-row) *::after {
     transition: none;
   }
 }
+
+/* Button focus: a paper gap, then a blue ring in place of the ink shadow, so the
+   two never stack into three black borders. The clear outline keeps a ring in
+   forced-colours mode. Classes are doubled to win over the hover shadows. */
+.ln .ln-btn.ln-btn:focus-visible,
+.cp-cta.cp-cta.cp-cta:focus-visible,
+.cp-signout.cp-signout:focus-visible,
+.fn-back.fn-back.fn-back:focus-visible {
+  outline: 3px solid transparent;
+  box-shadow: 0 0 0 3px #fffdf7, 0 0 0 6px #2563ebb3;
+}
